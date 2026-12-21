@@ -163,7 +163,7 @@ class DashboardTest extends TestCase
     {
         $this->make('filed', 2);
 
-        $res = $this->call3('/api/dashboard/vouchers', 'admin', 2);
+        $res = $this->call3('/api/dashboard/vouchers', 'admin', 3);
 
         $res->assertJsonPath('approved', ['n' => 0, 'amt' => '0.00', 'diff' => '0.00'])->assertJsonPath('avg_secs', null)->assertJsonCount(31, 'series');
         $this->assertSame(['0.00'], array_values(array_unique(array_column($res->json('series'), 'a'))));
@@ -177,7 +177,7 @@ class DashboardTest extends TestCase
         $this->make('issued', 10, ['amount_approved' => '0.10', 'approved_at' => $day(5)->setTime(9, 0)]);
         $this->make('issued', 10, ['amount_approved' => '0.20', 'approved_at' => $day(5)->setTime(10, 0)]);
         $this->make('issued', 3, ['amount_approved' => '99.50', 'approved_at' => $day(0)->setTime(8, 0)]);          // today
-        $res = $this->call3('/api/dashboard/vouchers', 'admin', 2);
+        $res = $this->call3('/api/dashboard/vouchers', 'admin', 3);
 
         $res->assertJsonPath('approved.n', 3)->assertJsonPath('approved.amt', '99.80')->assertJsonPath('approved.diff', '-0.30');
         $series = $res->json('series');
@@ -190,6 +190,30 @@ class DashboardTest extends TestCase
         $this->assertSame('0.00', $series[30]['b']);
     }
 
+    public function test_used_codes_add_up_per_day_like_approvals(): void
+    {
+        $day = fn (int $n) => now()->subDays($n);
+        $code = function (string $status, ?object $when, string $amount) {
+            $r = $this->make('used', 10);
+            DB::table('vouchers')->insert([
+                'request_id' => $r->id, 'customer_id' => $r->customer_id, 'dr_no' => $r->dr_no, 'code' => 'C'.$r->id, 'amount' => $amount,
+                'status' => $status, 'used_at' => $when, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        };
+        $code('used', $day(45), '100.10'); // the period before
+        $code('used', $day(5)->setTime(9, 0), '0.10');
+        $code('used', $day(0)->setTime(8, 0), '99.50');
+        $code('active', null, '700.00'); // not used: never counted
+
+        $res = $this->call3('/api/dashboard/vouchers', 'admin', 3);
+
+        $res->assertJsonPath('used', ['n' => 2, 'amt' => '99.60', 'diff' => '-0.50']);
+        $series = $res->json('series');
+        $this->assertSame('100.10', $series[0]['b']);
+        $this->assertSame('100.20', $series[25]['b']);
+        $this->assertSame('199.70', $series[30]['b']);
+    }
+
     public function test_the_time_to_approve_is_the_average_from_filed_to_approved(): void
     {
         $a = $this->make('issued', 3, ['amount_approved' => '10.00']);
@@ -197,7 +221,7 @@ class DashboardTest extends TestCase
         DB::table('voucher_requests')->where('id', $a->id)->update(['approved_at' => $a->created_at->copy()->addHour()]);
         DB::table('voucher_requests')->where('id', $b->id)->update(['approved_at' => $b->created_at->copy()->addHours(3)]);
 
-        $this->call3('/api/dashboard/vouchers', 'admin', 2)->assertJsonPath('avg_secs', 7200)->assertJsonPath('prev_avg_secs', null);
+        $this->call3('/api/dashboard/vouchers', 'admin', 3)->assertJsonPath('avg_secs', 7200)->assertJsonPath('prev_avg_secs', null);
     }
 
     public function test_the_home_shell_costs_one_query_and_holds_no_data(): void

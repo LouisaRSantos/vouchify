@@ -8,13 +8,13 @@ import { startPulse } from './pulse.js';
  * Previous / Next position) at the same time. Read-only: the review buttons come with slice 6c.
  * Loaded before shell.js (see the @push in request.blade.php): components must exist before Alpine starts.
  */
-const chips = { filed: 'review', returned: 'returned', endorsed: 'logistics', approved: 'logistics', issued: 'issued', rejected: 'closed', covered: 'closed' };
+const chips = { filed: 'review', returned: 'returned', endorsed: 'logistics', approved: 'logistics', issued: 'issued', used: 'used', rejected: 'closed', covered: 'closed' };
 const when = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const dayFmt = new Intl.DateTimeFormat('en-PH', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }); // a date, not a moment
 const money = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // display only; the server does the sums
 
 // How far along each stage is on the 4 eggs: Filed, Account specialist, Logistics, Voucher sent.
-const AT = { filed: 1, returned: 1, endorsed: 2, approved: 3, issued: 3, rejected: 0, covered: 0 };
+const AT = { filed: 1, returned: 1, endorsed: 2, approved: 3, issued: 3, used: 3, rejected: 0, covered: 0 };
 
 // What an event reads like in the history: "Paolo filed this request". Unknown actions show their own name.
 const WHAT = {
@@ -270,6 +270,7 @@ Alpine.data('request', (opt = {}) => ({
             endorsed: 'Logistics checks the DR and sets the voucher amount next.',
             approved: `Approved for ${r.amount_approved ? peso(r.amount_approved) : 'the amount'}. The voucher is created next.`,
             issued: 'The voucher is ready for the customer.',
+            used: 'The customer used the voucher.',
             rejected: 'This request was closed.',
             covered: 'This request was closed because another one covers the same delivery.',
         }[this.r.stage];

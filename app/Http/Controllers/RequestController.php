@@ -140,13 +140,13 @@ class RequestController extends Controller
         return response()->json(['request' => ['id' => $filed->id, 'ticket_no' => $ticket, 'stage' => 'filed']], 201);
     }
 
-    /** The list's status chips, each one the stages it covers. `used` waits for vouchers; `closed` has no chip (it is only in All). */
+    /** The list's status chips, each one the stages it covers. `closed` has no chip (it is only in All). */
     private const GROUPS = [
         'review' => ['filed'],
         'logistics' => ['endorsed', 'approved'],
         'returned' => ['returned'],
         'issued' => ['issued'],
-        'used' => [],
+        'used' => ['used'],
         'closed' => ['rejected', 'covered'],
     ];
 
@@ -204,7 +204,7 @@ class RequestController extends Controller
             'issue' => DB::raw($issueRank),
             't' => DB::raw('r.created_at'),
             'amt' => DB::raw('coalesce(r.amount_approved, 0)'),
-            'stage' => DB::raw("case r.stage when 'filed' then 0 when 'endorsed' then 1 when 'approved' then 1 when 'returned' then 2 when 'issued' then 3 else 4 end"),
+            'stage' => DB::raw("case r.stage when 'filed' then 0 when 'endorsed' then 1 when 'approved' then 1 when 'returned' then 2 when 'issued' then 3 when 'used' then 4 else 5 end"),
             default => null,
         };
 

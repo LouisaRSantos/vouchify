@@ -77,6 +77,41 @@ class Shopify
         return $this->graphql('query($code: String!) { codeDiscountNodeByCode(code: $code) { id } }', ['code' => $code])['codeDiscountNodeByCode']['id'] ?? null;
     }
 
+    /**
+     * How many times each code was used, for up to 100 discount node ids in one read (docs/shopify.md, Used or not).
+     * An id Shopify no longer knows is left out of the answer.
+     *
+     * @param  list<string>  $nodeIds
+     * @return array<string, int> node id => asyncUsageCount
+     */
+    public function usageByIds(array $nodeIds): array
+    {
+        $nodes = $this->graphql(
+            'query($ids: [ID!]!) { nodes(ids: $ids) { ... on DiscountCodeNode { id codeDiscount { ... on DiscountCodeBasic { asyncUsageCount } } } } }',
+            ['ids' => array_values($nodeIds)],
+        )['nodes'] ?? [];
+
+        $out = [];
+        foreach ($nodes as $n) {
+            if (isset($n['id'])) {
+                $out[$n['id']] = (int) ($n['codeDiscount']['asyncUsageCount'] ?? 0);
+            }
+        }
+
+        return $out;
+    }
+
+    /** The name (for example #12345) of the newest order that used the code, null when none is found yet. */
+    public function orderNameByCode(string $code): ?string
+    {
+        $nodes = $this->graphql(
+            'query($q: String!) { orders(first: 1, sortKey: CREATED_AT, reverse: true, query: $q) { nodes { name } } }',
+            ['q' => 'discount_code:"'.addcslashes($code, '"\\').'"'],
+        )['orders']['nodes'] ?? [];
+
+        return $nodes[0]['name'] ?? null;
+    }
+
     /** The customer's Shopify ID (digits, as text) found by email, null when there is none. Never a number. */
     public function customerIdByEmail(string $email): ?string
     {

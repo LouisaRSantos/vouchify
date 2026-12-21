@@ -7,7 +7,7 @@ import { startPulse } from './pulse.js';
  * ?dir= and ?page= are all answered by the server). Loaded before shell.js (see the @push in requests.blade.php):
  * components must exist before Alpine starts. Follows the prototype's reqList() / reqRow().
  */
-const chips = { filed: 'review', returned: 'returned', endorsed: 'logistics', approved: 'logistics', issued: 'issued', rejected: 'closed', covered: 'closed' };
+const chips = { filed: 'review', returned: 'returned', endorsed: 'logistics', approved: 'logistics', issued: 'issued', used: 'used', rejected: 'closed', covered: 'closed' };
 const DAY = 864e5;
 
 // [filter, label on the chip, key in the counts]

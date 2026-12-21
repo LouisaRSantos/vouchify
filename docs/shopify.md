@@ -29,6 +29,9 @@ no end date.
 ## Used or not
 A used-up code stays `status: ACTIVE`. Decide by `asyncUsageCount`:
 0 = usable, 1 or more = used. It can lag a little, so the hourly sync is fine.
+Read many at once with `nodes(ids: [...])` (up to 100, `... on DiscountCodeNode { codeDiscount { ... on DiscountCodeBasic
+{ asyncUsageCount } } }`, checked live 2026-12-21). An unknown id comes back `null`. The order that used a code comes from
+`orders(query: "discount_code:CODE")`; the app sees only recent orders (no `read_all_orders`), so an old code can return none.
 
 ## Safety on the live store
 - No bulk or looped writes without the user's explicit OK.

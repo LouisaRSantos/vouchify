@@ -78,8 +78,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - Only while the tab is visible and the person is active (10 minutes without mouse, key or touch pauses it, because a
   polling tab would keep the session alive for ever). A failed poll doubles the wait, up to 5 minutes.
 - A new screen that shows requests calls `startPulse()` in its `init()`. Anything the stamp must notice has to change
-  `voucher_requests.updated_at` (use the Eloquent `update`, or set it by hand in `DB::table`). Usage changes of vouchers
-  join the stamp with the usage sync (slice 9).
+  `voucher_requests.updated_at` (use the Eloquent `update`, or set it by hand in `DB::table`). The usage sync moves a request to `used`
+  with `updated_at`, so it joins the stamp by itself.
 - For testing, `localStorage.pulseMs` overrides the 30 s.
 
 ## Query rules

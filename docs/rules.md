@@ -64,6 +64,12 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Looped Shopify writes are allowed here only up to 10 codes a run (user's OK, 2026-12-21). Nothing else is bulk.
 - Customers never see the code in Vouchify until the voucher is `active` (the email, slice 8).
 - Known gaps (user's decision): no dashboard alert for failed vouchers, and no button to retry by hand after 5 attempts.
+- Usage (slice 9, user's decisions 2026-12-21): job `SyncVoucherUsage` (scheduler, every hour, reads only) asks Shopify for the
+  usage of the `active` vouchers, oldest `checked_at` first, 100 codes a call, at most 5 calls a run. A code with
+  `asyncUsageCount` of 1 or more makes the voucher `used` (`used_at`, and `used_order_name` when the newest order that used
+  the code is found; best effort, Shopify only shows recent orders) and the request `issued` -> `used`, with a `code_used`
+  event. A code Shopify no longer knows stays `active` with the error saved. A Shopify failure changes nothing; the next hour
+  retries. Once used, a voucher never goes back. Customers are not emailed about it.
 
 ## Customer emails (slice 8, user's decisions 2026-12-21)
 - Job `SendRequestEmails` (scheduler, every minute, at most 10 a run) reads `request_events` and mails the customer: `filed` -> received

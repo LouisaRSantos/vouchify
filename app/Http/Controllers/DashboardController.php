@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * stays inside the budget of 3 queries (docs/optimization.md):
  *   index    3: auth, requests grouped by period/stage/issue, the 20 open requests that waited longest
  *   eggs     2: auth, pcs grouped by egg type
- *   vouchers 2: auth, approvals grouped by day
+ *   vouchers 3: auth, approvals grouped by day, used codes grouped by day
  * ?days= is 7, 30 or 90 (30 when anything else). The period is whole days up to tonight's midnight (Asia/Manila), and
  * "before" is the same number of days just ahead of it. Money is DECIMAL text, never a float.
  * Who may call them: users.manage (the route group), the same permission that turns Home into the Dashboard.
@@ -136,8 +136,8 @@ class DashboardController extends Controller
 
     /**
      * What was approved, by day, for the cards and the running-totals chart. `series` has one point per day end, from
-     * where the totals stood before the period (point 0) to tonight: issued so far (a) and used so far (b). Used waits
-     * for the Shopify usage sync, so it stays at 0.00 until vouchers exist.
+     * where the totals stood before the period (point 0) to tonight: issued so far (a) and used so far (b, from
+     * `vouchers.used_at`, set by the usage sync).
      */
     public function vouchers(Request $request): JsonResponse
     {
@@ -161,17 +161,32 @@ class DashboardController extends Controller
             ->get()
             ->keyBy('k');
 
+        // the same buckets for the codes that were used, by the day the usage sync saw them used
+        $usedRows = DB::table('vouchers')
+            ->where('status', 'used')
+            ->whereNotNull('used_at')
+            ->where('used_at', '<', $to)
+            ->groupByRaw('1')
+            ->selectRaw("case when used_at < ? then 'a' when used_at < ? then 'b' else date(used_at) end as k, count(*) as n, sum(amount) as amt", [$p0, $from])
+            ->get()
+            ->keyBy('k');
+
         $money = fn ($v) => bcadd((string) ($v ?? 0), '0', 2);
         $amtOf = fn ($k) => $money($rows->get($k)?->amt);
+        $usedOf = fn ($k) => $money($usedRows->get($k)?->amt);
         $before = bcadd($amtOf('a'), $amtOf('b'), 2);
+        $usedBefore = bcadd($usedOf('a'), $usedOf('b'), 2);
 
         $series = [];
         $issued = $before;
+        $used = $usedBefore;
         for ($i = 0; $i <= $days; $i++) {
             if ($i > 0) {
-                $issued = bcadd($issued, $amtOf($from->copy()->addDays($i - 1)->toDateString()), 2);
+                $day = $from->copy()->addDays($i - 1)->toDateString();
+                $issued = bcadd($issued, $amtOf($day), 2);
+                $used = bcadd($used, $usedOf($day), 2);
             }
-            $series[] = ['d' => $from->copy()->addDays($i)->subDay()->toDateString(), 'a' => $issued, 'b' => '0.00'];
+            $series[] = ['d' => $from->copy()->addDays($i)->subDay()->toDateString(), 'a' => $issued, 'b' => $used];
         }
 
         $cur = $rows->reject(fn ($r, $k) => $k === 'a' || $k === 'b');
@@ -179,11 +194,13 @@ class DashboardController extends Controller
         $amt = $cur->reduce(fn ($c, $r) => bcadd($c, $money($r->amt), 2), '0.00');
         $prevAmt = $amtOf('b');
         $prevN = (int) $rows->get('b')?->n;
+        $curUsed = $usedRows->reject(fn ($r, $k) => $k === 'a' || $k === 'b');
+        $usedAmt = $curUsed->reduce(fn ($c, $r) => bcadd($c, $money($r->amt), 2), '0.00');
 
         return response()->json([
             'days' => $days,
             'approved' => ['n' => $n, 'amt' => $amt, 'diff' => bcsub($amt, $prevAmt, 2)],
-            'used' => ['n' => 0, 'amt' => '0.00', 'diff' => '0.00'],
+            'used' => ['n' => (int) $curUsed->sum('n'), 'amt' => $usedAmt, 'diff' => bcsub($usedAmt, $usedOf('b'), 2)],
             // average seconds from filed to approved; null when there is nothing to average
             'avg_secs' => $n ? intdiv((int) $cur->sum('secs'), $n) : null,
             'prev_avg_secs' => $prevN ? intdiv((int) $rows->get('b')->secs, $prevN) : null,

@@ -140,7 +140,7 @@ the 3 that waited longest (open the popup); why customers claimed and which eggs
 (stepped Issued and Used lines, wipe-in, hover and left/right keys, "See as a table"). Three endpoints load it at the same time (`/api/dashboard`,
 `/eggs`, `/vouchers`), each card fills as its answer arrives. Phone: period first, cards two by two, then holders, money, why, eggs.
 Differences from the prototype: no bell (no notifications yet); "Which eggs" counts BOS's returned lines per item and a claim BOS does not know yet under
-"DR not on record"; "Vouchers used" stays at 0 until the Shopify usage sync; an empty chart says "No vouchers approved yet"; "needs you" counts what
+"DR not on record"; "Vouchers used" counts vouchers the hourly usage sync saw used (`vouchers.used_at`), and the Used line of the chart follows them (`/api/dashboard/vouchers` is 3 queries); an empty chart says "No vouchers approved yet"; "needs you" counts what
 the person can act on (filed ones for a verifier, endorsed ones for an approver who did not endorse them).
 
 ## Login

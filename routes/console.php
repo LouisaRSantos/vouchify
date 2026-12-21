@@ -3,6 +3,7 @@
 use App\Jobs\CheckDrInErp;
 use App\Jobs\CreateShopifyVoucher;
 use App\Jobs\SendRequestEmails;
+use App\Jobs\SyncVoucherUsage;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -19,3 +20,6 @@ Schedule::job(new CreateShopifyVoucher)->name('create-shopify-voucher')->everyMi
 
 // Customer emails (docs/rules.md, Customer emails): received, returned, rejected, voucher. At most 10 a run, retries failures.
 Schedule::job(new SendRequestEmails)->name('send-request-emails')->everyMinute()->withoutOverlapping(10);
+
+// Usage sync (docs/shopify.md, Used or not): reads which active codes were used. Only reads Shopify; 500 codes a run at most.
+Schedule::job(new SyncVoucherUsage)->name('sync-voucher-usage')->hourly()->withoutOverlapping(10);

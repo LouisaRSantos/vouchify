@@ -61,30 +61,30 @@ class RequestListTest extends TestCase
 
     public function test_the_chips_count_every_stage_and_closed_only_counts_in_all(): void
     {
-        foreach (['filed', 'filed', 'endorsed', 'approved', 'returned', 'issued', 'rejected', 'covered'] as $stage) {
+        foreach (['filed', 'filed', 'endorsed', 'approved', 'returned', 'issued', 'used', 'rejected', 'covered'] as $stage) {
             $this->make($stage);
         }
 
         $counts = $this->list()->json('counts');
 
         $this->assertSame(
-            ['review' => 2, 'logistics' => 2, 'returned' => 1, 'issued' => 1, 'used' => 0, 'closed' => 2, 'all' => 8, 'auto' => 0],
+            ['review' => 2, 'logistics' => 2, 'returned' => 1, 'issued' => 1, 'used' => 1, 'closed' => 2, 'all' => 9, 'auto' => 0],
             $counts,
         );
     }
 
     public function test_a_stage_chip_filters_and_the_total_follows_it(): void
     {
-        foreach (['filed', 'endorsed', 'approved', 'issued'] as $stage) {
+        foreach (['filed', 'endorsed', 'approved', 'issued', 'used'] as $stage) {
             $this->make($stage);
         }
 
         $logistics = $this->list('?stage=logistics');
         $this->assertSame(['approved', 'endorsed'], collect($logistics->json('items'))->pluck('stage')->sort()->values()->all());
-        $logistics->assertJsonPath('total', 2)->assertJsonPath('counts.all', 4);
+        $logistics->assertJsonPath('total', 2)->assertJsonPath('counts.all', 5);
 
-        $this->list('?stage=used')->assertJsonPath('total', 0)->assertJsonCount(0, 'items');
-        $this->list('?stage=nonsense')->assertJsonPath('total', 4); // an unknown chip is All
+        $this->list('?stage=used')->assertJsonPath('total', 1)->assertJsonPath('items.0.status', 'Used');
+        $this->list('?stage=nonsense')->assertJsonPath('total', 5); // an unknown chip is All
     }
 
     public function test_auto_validated_has_its_own_filter_and_the_row_says_so(): void

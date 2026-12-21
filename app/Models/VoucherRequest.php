@@ -20,7 +20,7 @@ class VoucherRequest extends Model
     /** Stage to what staff see (docs/design.md, Components). */
     public const STAGE_LABELS = [
         'filed' => 'To verify', 'returned' => 'Returned', 'endorsed' => 'Logistics', 'approved' => 'Approved',
-        'issued' => 'Ready', 'rejected' => 'Closed', 'covered' => 'Closed',
+        'issued' => 'Ready', 'used' => 'Used', 'rejected' => 'Closed', 'covered' => 'Closed',
     ];
 
     /**
