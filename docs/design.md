@@ -45,7 +45,7 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
 - A role's pages come from its permissions, never from its name. The list lives in `config/pages.php`; a page
   shows in the nav only once its route exists. `GET /api/me` returns the nav and the account; the Blade shell has no data.
 - The account menu (avatar button) is the prototype's pop-up: yolk header with avatar, name, email and role, then
-  an **Appearance** row (Light, Dark, Auto; Auto follows the device and is the default), then **Log out**. The choice is
+  an **Appearance** row (Light, Dark, Auto; Auto follows the device and is the default), then **Log out**. Tighter than the prototype (user's request, 2026-12-21): 22 rem wide, a slim header, 2.75 rem rows. The choice is
   kept in the browser (`localStorage` `vouchify-theme`, no query) and applied by a head script before first paint.
   The login page stays light in every case, as in the prototype. The store link and Language rows come with later slices. Prototype pages: Home (Dashboard for admin),
   Orders, Requests, Vouchers, Customers, RA records, File a request, Reference data, People and roles, Activity.
