@@ -53,4 +53,52 @@ Alpine.data('eggLoader', (threeUrl) => ({
     },
 }));
 
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/*
+ * Sign-in form: JSON to POST /login, the answer shown on the card's error line. On success the egg bursts and an
+ * orange circle floods the screen (prototype "enter"), then the next page slides the flood away (layouts/guest).
+ */
+Alpine.data('signIn', () => ({
+    note: '',
+    busy: false,
+
+    async submit(form) {
+        if (this.busy) return;
+        this.busy = true;
+        this.note = '';
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                },
+                body: JSON.stringify({ email: form.email.value, password: form.password.value }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (res.ok) return await enter(body.redirect);
+            this.note = res.status === 419 ? 'This page expired. Reload it and try again.' : body.message || 'Something went wrong. Try again.';
+        } catch {
+            this.note = 'No connection. Try again.';
+        }
+        this.busy = false;
+    },
+}));
+
+async function enter(url) {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const egg = Alpine.$data(document.getElementById('login')).egg;
+        if (egg) {
+            egg.burst();
+            await wait(550);
+        }
+        document.getElementById('flood').className = 'in';
+        await wait(600);
+        sessionStorage.setItem('vf-enter', '1');
+    }
+    location.assign(url);
+}
+
 Alpine.start();

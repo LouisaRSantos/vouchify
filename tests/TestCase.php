@@ -3,6 +3,7 @@
 namespace Tests;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,10 @@ abstract class TestCase extends BaseTestCase
 
         // A slow test request must not write to the real storage/logs/budget.log.
         config(['logging.channels.budget.path' => storage_path('framework/testing/budget.log')]);
+
+        // Each real request is a fresh PHP process. Forget Eloquent's per-process column cache, so query counts
+        // here match production (a $guarded model reads its table's columns once per process).
+        (fn () => static::$guardableColumns = [])->bindTo(null, Model::class)();
     }
 
     /**

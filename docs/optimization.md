@@ -5,6 +5,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 ## Goals
 - Max 3 database queries per HTTP request, counting session and auth, on every connection (`erp` too).
 - Max 200 ms server time per request on localhost.
+  One exception: sign-in (`POST /login`) may take 600 ms, because the bcrypt check (cost 12) alone takes about
+  300 ms. Security wins over speed there (user's decision, 2026-12-21). Its 3-query limit stays.
+  No other route gets an exception without the user's OK.
 - A module and its data on screen in under 1 second on localhost.
 
 ## Setup that makes the budget possible
@@ -21,6 +24,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | --- | --- | --- | --- |
 | Page shell (Blade) | 1 | 0 | 1 |
 | JSON endpoint | 1 | up to 2 | 3 |
+| Sign-in submit | 0 | find user, `last_login_at`, log | 3 |
+| Sign-out | 1 | log | 2 |
 
 - Auth is 1 query: the user row, by session id.
 - Permission checks cost 0: read role permissions from the file cache (key by role id) and clear that
@@ -39,6 +44,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 ## Query rules
 - Select only the columns needed. Aggregate in SQL, not in PHP.
 - Eager load or join. Turn on `Model::preventLazyLoading()` outside production.
+- Models use `$fillable` (or `forceFill`), never `$guarded`: `$guarded` makes Eloquent read the table's
+  columns once per process, and every real request is a new process. `TestCase` resets that cache so tests see it.
+- Sign out with `logoutCurrentDevice()`, not `logout()`: `logout()` spends a query cycling the remember token.
 - Insert and catch the unique-key violation. Do not check first and then insert.
 - Do not run `exists()` and then `get()` on the same data. One query.
 - Index every column used in a `WHERE`, `JOIN` or `ORDER BY` of a hot route.

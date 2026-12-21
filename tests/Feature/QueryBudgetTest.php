@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Exceptions\QueryBudgetExceeded;
+use App\Http\Middleware\QueryBudget;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\ExpectationFailedException;
@@ -70,6 +72,25 @@ class QueryBudgetTest extends TestCase
             $this->assertFileExists($path);
             $this->assertStringContainsString('Slow request', file_get_contents($path));
             $this->assertStringContainsString('/t/slow', file_get_contents($path));
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function test_a_route_that_raises_its_own_time_limit_is_not_logged_under_it(): void
+    {
+        Route::get('/t/slow-allowed', function (Request $request) {
+            $request->attributes->set(QueryBudget::SLOW_MS_ATTRIBUTE, 600);
+            usleep(250_000);
+
+            return 'ok';
+        });
+        $path = storage_path('framework/testing/budget-'.uniqid().'.log');
+        config(['logging.channels.budget.path' => $path]);
+
+        try {
+            $this->get('/t/slow-allowed')->assertOk();
+            $this->assertFileDoesNotExist($path);
         } finally {
             @unlink($path);
         }

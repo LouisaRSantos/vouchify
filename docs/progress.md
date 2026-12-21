@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 2b, sign-in works. Post the plan and wait for the OK before building.
+**Next:** Slice 2b+, Continue with Google. Post the plan and wait for the OK before building.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -17,7 +17,7 @@ reorder or split them when planning.
 - [x] 2a. Look and login page (done 2026-12-21) (`docs/design.md` is written): plain-CSS tokens and base, self-hosted fonts,
   Alpine, guest layout, `GET /login` with the 3D egg loaded lazily (self-hosted three.min.js r128, SVG egg
   first). The form shows but does not submit yet.
-- [ ] 2b. Sign-in works: login and logout, `activity_logs`, first-admin command, placeholder signed-in home
+- [x] 2b. Sign-in works (done 2026-12-21): login and logout, `activity_logs`, first-admin command, placeholder signed-in home
 - [ ] 2b+. Continue with Google (staff only): Socialite, signs in only an existing active user by email, never
   creates one. Google's "G" button above the form with an "or" divider, logo self-hosted as inline SVG. Needs a
   Google OAuth client in `.env` (the user adds it). Customers wait on the customer sign-in Open item.

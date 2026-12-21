@@ -1,5 +1,5 @@
 /* Login screen. Source: docs/design/prototype.html.
-   The flat egg shows first. The 3D canvas fades in over it once it is ready (#login.ready). */
+   The egg space starts empty; the 3D canvas fades in when ready (#login.ready), the flat egg is the fallback (#login.flat). */
 #login {
     --shell: #fff0da;
     --shell2: #f1d3a6;
@@ -117,6 +117,55 @@
 #stub .tear::after {
     left: auto;
     right: -0.8rem;
+}
+
+/* sign-in flood (prototype #flood): grows from the egg, then slides up off the next page */
+#flood {
+    position: fixed;
+    inset: 0;
+    background: var(--yolk);
+    z-index: 9;
+    clip-path: circle(0 at var(--x, 35%) var(--y, 50%));
+    pointer-events: none;
+}
+
+#flood.in {
+    clip-path: circle(150vmax at var(--x, 35%) var(--y, 50%));
+    transition: clip-path 0.6s cubic-bezier(0.6, 0, 0.8, 0.4);
+}
+
+.entering #flood { animation: flood-out 0.6s cubic-bezier(0.2, 0.7, 0.1, 1) both; }
+
+@keyframes flood-out {
+    from { clip-path: inset(0); }
+    to { clip-path: inset(0 0 100% 0); }
+}
+
+/* placeholder signed-in page (slice 2b); the staff layout replaces it in 2c */
+#home {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 1.25rem;
+}
+
+#home .card {
+    background: #fff;
+    border-radius: 1rem;
+    padding: 1.75rem;
+    display: grid;
+    gap: 0.75rem;
+    justify-items: start;
+    width: min(100%, 24rem);
+    box-shadow: 0 1rem 0 -0.2rem #2b1a0d1f;
+}
+
+#home .card svg { width: 3rem; height: 3rem; }
+
+#home h2 {
+    font: 800 1.5rem / 1.1 var(--disp);
+    font-stretch: 115%;
 }
 
 @media (max-width: 820px) {

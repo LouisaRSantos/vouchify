@@ -83,10 +83,10 @@ class LoginPageTest extends TestCase
         $this->assertFileExists(public_path('vendor/three-r128/LICENSE'));
     }
 
-    public function test_the_home_address_redirects_to_login_in_no_queries(): void
+    public function test_the_root_address_redirects_to_home_in_no_queries(): void
     {
         $response = $this->assertMaxQueries(0, fn () => $this->get('/'));
 
-        $response->assertRedirect('/login');
+        $response->assertRedirect('/home');
     }
 }

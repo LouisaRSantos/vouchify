@@ -12,8 +12,7 @@
             <b><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>Vouchify</b>
             <span>Broken or missing eggs in your delivery? Turn them into a voucher.</span>
         </div>
-        <form id="stub" novalidate x-data="{ note: '' }"
-              @submit.prevent="note = 'Sign-in is switched on in the next slice.'">
+        <form id="stub" method="post" action="{{ url('/login') }}" novalidate x-data="signIn" @submit.prevent="submit($el)">
             <h2>Sign in</h2>
             <label for="email">Email
                 <input id="email" name="email" type="email" autocomplete="username" required>
@@ -22,7 +21,7 @@
                 <input id="password" name="password" type="password" autocomplete="current-password" required>
             </label>
             <p class="err" role="alert" :hidden="!note" x-text="note" hidden></p>
-            <button class="btn">Sign in</button>
+            <button class="btn" :disabled="busy" x-text="busy ? 'Signing in…' : 'Sign in'">Sign in</button>
             <div class="tear"></div>
             <p class="hint">Trouble signing in? Ask your admin.</p>
         </form>

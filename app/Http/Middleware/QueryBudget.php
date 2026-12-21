@@ -19,6 +19,9 @@ class QueryBudget
 
     public const SLOW_MS = 200;
 
+    /** Request attribute a route sets to raise its own time limit (only sign-in, see docs/optimization.md). */
+    public const SLOW_MS_ATTRIBUTE = 'budget.slow_ms';
+
     private bool $active = false;
 
     private float $dbMs = 0.0;
@@ -71,7 +74,7 @@ class QueryBudget
             $queries,
         ));
 
-        if ($totalMs > self::SLOW_MS) {
+        if ($totalMs > $request->attributes->get(self::SLOW_MS_ATTRIBUTE, self::SLOW_MS)) {
             Log::channel('budget')->warning('Slow request', [
                 'method' => $request->method(),
                 'path' => '/'.ltrim($request->path(), '/'),
