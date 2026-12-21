@@ -5,7 +5,7 @@
 
 @push('assets')
     {{-- before shell.js: the "reqs" component must exist when Alpine starts --}}
-    @vite(['resources/js/requests.js', 'resources/css/lists.css', 'resources/css/requests.css'])
+    @vite(['resources/js/requests.js', 'resources/js/request.js', 'resources/css/lists.css', 'resources/css/requests.css', 'resources/css/request.css'])
 @endpush
 
 @section('content')
@@ -94,4 +94,13 @@
             </div>
         </div>
     </div>
+    {{-- The request as a popup (the prototype's admin): request.js fills it when a row asks for it. Same body as the page. --}}
+    <dialog class="rqm" x-data="request({ pop: true })" @rq-open.window="show($event.detail)" @click="$event.target === $el && $el.close()" aria-label="Request">
+        <div class="mhd">
+            <b x-text="r?.ticket ?? ''"></b>
+            @include('partials.request-stepper')
+            <button class="rnd" type="button" @click="$el.closest('dialog').close()" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        @include('partials.request-body', ['page' => false])
+    </dialog>
 @endsection

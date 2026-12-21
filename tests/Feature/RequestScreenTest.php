@@ -60,4 +60,13 @@ class RequestScreenTest extends TestCase
         $this->as('admin')->get('/requests/abc')->assertNotFound();
         $this->as('admin')->get('/requests/new')->assertOk()->assertDontSee('x-data="request"', false);
     }
+
+    public function test_the_list_page_carries_the_popup_and_the_full_page_does_not_double_it(): void
+    {
+        $admin = $this->as('admin');
+
+        // the popup is part of the list shell (one query, no request data), the page has the body but no dialog
+        $this->assertMaxQueries(2, fn () => $admin->get('/requests')->assertOk()->assertSee('class="rqm"', false)->assertSee('request({ pop: true })', false)->assertDontSee('RTV-'));
+        $this->as('admin')->get('/requests/1')->assertOk()->assertSee('x-data="request"', false)->assertSee('Back to Requests')->assertDontSee('class="rqm"', false);
+    }
 }

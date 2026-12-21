@@ -109,6 +109,13 @@ row. Staff see the word BOS; customers never will. Differences from the prototyp
 yet.", slice 4d), the side panel is text only until the review buttons (6c), and the Customer row shows the BOS code
 because BOS has no email (no tick, with a note while codes are unmapped). Phone: the panel sits above History.
 
+**As a popup (user's request, 2026-12-21):** with the sidebar layout (the prototype's admin) a row on the Requests list opens the same body in a
+dialog (`dialog.rqm`, 72 rem by 48 rem, a full-width 94% sheet on a phone) instead of the page. Its sticky top row has the
+request number, Previous / "i of n" / Next (they swap the content in place; the eggs play again) and a round X. Esc, the X and a
+click on the backdrop close it. The address does not change, as in the prototype. Ctrl, Cmd, Shift or a middle click on the name
+still opens `/requests/{id}` as a page, which is also what other roles get. The body is one partial
+(`partials/request-body`) used by both.
+
 ## Login
 Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open
 once, then stays open and turning. A click closes it into a whole egg; another click opens it again. (The

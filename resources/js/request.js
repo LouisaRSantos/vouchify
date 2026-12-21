@@ -31,21 +31,38 @@ const KIND = { filed: 'ok', approved: 'ok', returned: 'no', rejected: 'no' };
 const peso = (v) => '₱' + money.format(Number(v));
 const day = (d) => (d ? dayFmt.format(new Date(d)) : '');
 
-Alpine.data('request', () => ({
+// The full page (x-data="request": the id is in the address) or the popup on the Requests list (request({ pop: true }):
+// the list asks for a request with the "rq-open" event, and Previous / Next swap the content in place).
+Alpine.data('request', (opt = {}) => ({
+    pop: !!opt.pop,
     r: null, // the request, once loaded
     events: null,
     nav: null, // { newer, older, pos, total }
     gone: false,
     err: '',
     id: Number(location.pathname.match(/\/requests\/(\d+)/)?.[1]),
+    seq: 0, // the newest ask wins: a slow answer for the request just stepped away from is dropped
 
-    async init() {
+    init() {
+        if (!this.pop) this.load();
+    },
+
+    show(id) {
+        this.$el.showModal();
+        this.go(id);
+    },
+
+    async load() {
+        const seq = ++this.seq;
+        this.r = this.nav = this.events = null; // the eggs start from the first one again
+        this.gone = false;
+        this.err = '';
         const [a, b] = await Promise.all([call('GET', `/api/requests/${this.id}`), call('GET', `/api/requests/${this.id}/history`)]);
-        if (!a || !b) return; // signed out: sent to the login page
+        if (!a || !b || seq !== this.seq) return; // signed out (sent to the login page), or a newer ask is running
         if (a.status === 404) return (this.gone = true);
         if (!a.ok) return (this.err = 'Could not load this request. Reload the page.');
         this.r = a.data.request;
-        document.title = `${this.r.ticket} · Vouchify`;
+        if (!this.pop) document.title = `${this.r.ticket} · Vouchify`;
         if (b.ok) {
             this.nav = b.data.nav;
             this.events = b.data.events.map((e) => ({
@@ -61,7 +78,13 @@ Alpine.data('request', () => ({
     },
 
     go(id) {
-        if (id) location.assign(`/requests/${id}`);
+        if (!id) return;
+        if (this.pop) {
+            this.id = id;
+            this.load();
+        } else {
+            location.assign(`/requests/${id}`);
+        }
     },
 
     chip: (stage) => 's-' + (chips[stage] ?? 'review'),

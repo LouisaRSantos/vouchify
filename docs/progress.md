@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 6b-3 part 2 (the request as a popup for admin on desktop). The user wants 6b-3 done before 6c. Post the plan and wait for the OK before building.
+**Next:** Slice 6b-3 part 3 (the admin Dashboard). The user wants 6b-3 done before 6c. Post the plan and wait for the OK before building.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -57,7 +57,7 @@ reorder or split them when planning.
     Detail 3 queries, history plus position 3 queries. Staff only see "BOS"; see `docs/rules.md`, Roles.
   - [ ] 6b-3. Match the prototype's admin desktop look (user's request, 2026-12-21: "build it as is from the proto including the animations"; a UI part that looks wrong gets pointed out, not changed).
     - [x] Part 1 (done 2026-12-21): the sidebar from 5 pages, the top pill (path, turns into page search on hover; page search opens with / or Ctrl+K), the Requests list as in the prototype (avatars, Issue, Filed, Amount, Status, chips with counts, sortable headers, 10 a page with a pager). `GET /api/requests` is now 3 queries. Left out: the bell (no notifications yet), the "From RA" filter (no RA yet).
-    - [ ] Part 2: the request opens as a popup over the list for admin on desktop (Previous / Next / X).
+    - [x] Part 2 (done 2026-12-21): the request opens as a popup over the list with the sidebar layout (desktop and phone), Previous / Next / X, one shared body partial; no new routes or queries.
     - [ ] Part 3: the admin Dashboard.
   - [ ] 6c. Review actions: Return (remarks, optional reason), Endorse, Approve (Logistics sets the amount), Send back to
     the AS; endorser cannot approve; auto-approve when `erp_status = ok` (`auto_approve_limit` becomes an optional cap,

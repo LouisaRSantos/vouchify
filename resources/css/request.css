@@ -179,7 +179,7 @@ dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 /* ---------- phone ---------- */
 @media (max-width: 820px) {
     /* the prototype hides this row and uses the top bar's back button, which is not built: keep a slim back link */
-    .stp { display: none; }
+    .crumb .stp { display: none; }
     .bk { min-height: 2.4rem; padding-right: 1rem; font-size: 0.9375rem; }
     .bk .ic { width: 1.9rem; height: 1.9rem; padding: 0.4rem; }
     .crumb { margin-bottom: 0.6rem; }
@@ -194,4 +194,67 @@ dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
     .steps svg { width: 2rem; height: 2.4rem; }
     .steps li { font-size: max(13px, 0.8125rem); }
     dl { grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); gap: 0.45rem 0.8rem; }
+}
+
+/* ---------- the popup on the Requests list (the prototype's admin) ---------- */
+dialog.rqm {
+    width: min(72rem, 94vw);
+    height: min(48rem, 94dvh);
+    max-height: none;
+    padding: 0;
+    container-type: inline-size;
+}
+
+dialog.rqm::backdrop { background: #2b1a0db8; }
+
+.rqm .band { padding: 1rem 1.5rem; }
+.rqm .band.white { border-top: 1px solid var(--line); }
+.rqm .det { max-width: none; }
+
+.mhd {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.7rem 1rem 0.7rem 1.5rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--sheet);
+}
+
+.mhd > b {
+    flex: 1;
+    overflow-wrap: anywhere;
+    font-family: var(--disp);
+    font-size: 1rem;
+    font-stretch: 112%;
+    font-weight: 800;
+}
+
+.mhd .stp button { min-height: 2.4rem; background: var(--soft); font-size: 0.875rem; }
+.mhd .stp button:hover:enabled { background: light-dark(#fff3e0, #4a3a2e); }
+
+.rnd {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: var(--soft);
+    transition: background-color 0.2s ease-in-out;
+}
+
+.rnd:hover { background: light-dark(#ffe3ba, #5a3a12); }
+
+@media (max-width: 820px) {
+    .rqm .band { padding: 0.9rem 1.1rem; }
+}
+
+@media (max-width: 600px) {
+    dialog.rqm { width: 100vw; height: 94dvh; max-height: 94dvh !important; }
+    .mhd { padding-left: 1.1rem; }
+    .mhd .stp button span { display: none; }
+    .mhd .stp button { padding-inline: 0.6rem; }
 }

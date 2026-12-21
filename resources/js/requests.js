@@ -88,9 +88,17 @@ Alpine.data('reqs', () => ({
         return this.pageCount > 1 ? `Showing ${from}–${from + n - 1} of ${this.total}` : `Showing ${n} of ${this.counts?.all ?? n}`;
     },
 
-    // the whole row opens the request; the name inside it is a real link for the keyboard and for open-in-new-tab
+    // The whole row opens the request; the name inside it is a real link for the keyboard and for open-in-new-tab.
+    // With the sidebar layout (the prototype's admin) it opens as a popup (request.js); Ctrl, Cmd, Shift or a middle click
+    // still goes to the page.
     open(e, id) {
-        if (!e.target.closest('a')) location.assign(`/requests/${id}`);
+        if (e.target.closest('a') && (e.ctrlKey || e.metaKey || e.shiftKey || e.button)) return;
+        if (!this.side) {
+            if (!e.target.closest('a')) location.assign(`/requests/${id}`);
+            return;
+        }
+        e.preventDefault();
+        dispatchEvent(new CustomEvent('rq-open', { detail: id }));
     },
 
     chip: (stage) => 's-' + (chips[stage] ?? 'review'),
