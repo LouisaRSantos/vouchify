@@ -68,7 +68,7 @@ class RequestListTest extends TestCase
         $counts = $this->list()->json('counts');
 
         $this->assertSame(
-            ['review' => 2, 'logistics' => 2, 'returned' => 1, 'issued' => 1, 'used' => 1, 'closed' => 2, 'all' => 9, 'auto' => 0],
+            ['review' => 2, 'logistics' => 1, 'returned' => 1, 'issued' => 1, 'used' => 1, 'closed' => 2, 'all' => 9, 'auto' => 0],
             $counts,
         );
     }
@@ -76,15 +76,55 @@ class RequestListTest extends TestCase
     public function test_a_stage_chip_filters_and_the_total_follows_it(): void
     {
         foreach (['filed', 'endorsed', 'approved', 'issued', 'used'] as $stage) {
-            $this->make($stage);
+            $this->make($stage, ['endorsed_at' => now()]);
         }
 
         $logistics = $this->list('?stage=logistics');
-        $this->assertSame(['approved', 'endorsed'], collect($logistics->json('items'))->pluck('stage')->sort()->values()->all());
-        $logistics->assertJsonPath('total', 2)->assertJsonPath('counts.all', 5);
+        $this->assertSame(['approved', 'endorsed', 'filed', 'issued', 'used'], collect($logistics->json('items'))->pluck('stage')->sort()->values()->all());
+        $logistics->assertJsonPath('total', 5)->assertJsonPath('counts.logistics', 1)->assertJsonPath('counts.all', 5);
 
         $this->list('?stage=used')->assertJsonPath('total', 1)->assertJsonPath('items.0.status', 'Used');
         $this->list('?stage=nonsense')->assertJsonPath('total', 5); // an unknown chip is All
+    }
+
+    public function test_the_logistics_tab_lists_every_endorsed_request_pending_first_with_the_decision(): void
+    {
+        $sentBack = $this->make('filed', ['endorsed_at' => now()->subDays(3)]);
+        $approved = $this->make('issued', ['endorsed_at' => now()->subDays(2), 'amount_approved' => '10.00']);
+        $pending = $this->make('endorsed', ['endorsed_at' => now()->subDay()]);
+        $backAndReturned = $this->make('returned', ['endorsed_at' => now()->subDays(4)]);
+        $this->make('filed');                                        // never endorsed
+        $this->make('rejected', ['endorsed_at' => now()]);           // closed
+        $this->make('covered', ['endorsed_at' => now()]);
+
+        $tab = $this->list('?stage=logistics');
+        $items = collect($tab->json('items'));
+
+        $this->assertSame($pending->id, $items[0]['id']);            // Pending first, then newest
+        $this->assertEquals(
+            [$pending->id => 'pending', $approved->id => 'approved', $backAndReturned->id => 'sent_back', $sentBack->id => 'sent_back'],
+            $items->pluck('logistics', 'id')->all(),
+        );
+        $tab->assertJsonPath('total', 4)->assertJsonPath('counts.logistics', 1)->assertJsonPath('counts.all', 7);
+
+        // the other tabs carry the field too, empty for a request that never reached Logistics
+        $review = collect($this->list('?stage=review')->json('items'))->firstWhere('stage', 'filed');
+        $this->assertTrue(array_key_exists('logistics', $review) && $review['logistics'] === null);
+    }
+
+    public function test_the_logistics_tab_follows_the_search_the_sort_and_the_scope(): void
+    {
+        $paolo = User::factory()->create(['role_id' => Role::where('code', 'account_specialist')->value('id')]);
+        $mine = $this->make('issued', ['endorsed_at' => now(), 'account_specialist_id' => $paolo->id], 'Zed Zulu');
+        $this->make('issued', ['endorsed_at' => now()], 'Amy Abad');
+
+        $this->list('?stage=logistics&q=Zulu')->assertJsonPath('total', 1)->assertJsonPath('counts.logistics', 0);
+        $this->assertSame('Amy Abad', $this->list('?stage=logistics&sort=name&dir=asc')->json('items.0.customer'));
+
+        Role::cached($paolo->role_id);
+        app('auth')->forgetGuards();
+        $own = $this->assertMaxQueries(3, fn () => $this->withSession(['login_web_'.sha1(SessionGuard::class) => $paolo->id])->getJson('/api/requests?stage=logistics')->assertOk());
+        $own->assertJsonPath('total', 1)->assertJsonPath('items.0.id', $mine->id)->assertJsonPath('items.0.logistics', 'approved');
     }
 
     public function test_auto_validated_has_its_own_filter_and_the_row_says_so(): void

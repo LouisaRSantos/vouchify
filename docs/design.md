@@ -95,6 +95,9 @@ prototype, until the slice that needs them:
   Amount, Status), an avatar per row, "Auto validated" under what was claimed, "Today / 1 day ago" for the age, "Not set"
   for an amount, 10 rows a page with "Showing 1–10 of 18" and a pager. Phone: the chip row scrolls sideways and a row
   is avatar, name, status and age on one grid. A row (or the customer name) opens the request screen.
+  **Logistics tab (user's request, 2026-12-21):** lists every request that was ever endorsed (not rejected or covered), Pending first,
+  with a "Logistics" column (Pending blue, Approved green, Sent back red, the existing chip colours). The chip's number counts only
+  what waits for Logistics. On a phone the decision chip sits under the status chip. Other tabs are unchanged.
   Differences for now: "Used" shows 0 until vouchers exist, no "From RA" filter until RA, the header keeps a
   "File a request" button (the prototype's admin has none), and the chip counts do not change with the search (the
   footer total does).

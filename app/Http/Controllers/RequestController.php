@@ -140,22 +140,42 @@ class RequestController extends Controller
         return response()->json(['request' => ['id' => $filed->id, 'ticket_no' => $ticket, 'stage' => 'filed']], 201);
     }
 
-    /** The list's status chips, each one the stages it covers. `closed` has no chip (it is only in All). */
+    /**
+     * The list's status chips, each one the stages it covers. `closed` has no chip (it is only in All).
+     * The Logistics chip counts only what waits for Logistics; its tab lists everything that reached it (TAB_LOGISTICS).
+     */
     private const GROUPS = [
         'review' => ['filed'],
-        'logistics' => ['endorsed', 'approved'],
+        'logistics' => ['endorsed'],
         'returned' => ['returned'],
         'issued' => ['issued'],
         'used' => ['used'],
         'closed' => ['rejected', 'covered'],
     ];
 
+    /** The Logistics tab: every request with an endorsement in these stages. Never a rejected or covered one. */
+    private const TAB_LOGISTICS = ['endorsed', 'approved', 'issued', 'used', 'filed', 'returned'];
+
     private const PER_PAGE = 10;
+
+    /** Logistics' decision, from the stage and whether it was ever endorsed: pending, approved, sent_back, or null. */
+    private static function decision(string $stage, mixed $endorsedAt): ?string
+    {
+        return match (true) {
+            $endorsedAt === null => null,
+            $stage === 'endorsed' => 'pending',
+            in_array($stage, ['approved', 'issued', 'used'], true) => 'approved',
+            in_array($stage, ['filed', 'returned'], true) => 'sent_back',
+            default => null,
+        };
+    }
 
     /**
      * One page of 10, newest first unless sorted. ?q= searches ticket, order, DR and customer name; ?page= pages;
      * ?stage= is a chip (review, logistics, returned, issued, used, closed) or `auto`; ?sort= is name, issue, t, amt or
      * stage with ?dir=asc|desc. `counts` is for the chips (not narrowed by the search), `total` is what matches.
+     * The Logistics chip's number is what waits for Logistics; its tab lists every endorsed request, Pending first,
+     * each item with `logistics` = pending, approved or sent_back.
      * Without requests.view_all only the requests assigned to the user (account_specialist_id, indexed) come back,
      * search included. Unassigned requests are seen by view_all only.
      */
@@ -174,10 +194,10 @@ class RequestController extends Controller
             ->whereNull('r.deleted_at')
             ->when($own, fn ($query) => $query->where('r.account_specialist_id', $request->user()->id));
 
-        // 1: how many per stage (and per auto-validated flag), and how many of those match the search
+        // 1: how many per stage (per auto-validated flag, and whether it was ever endorsed), and how many match the search
         $rows = $base()
-            ->groupBy('r.stage', 'r.auto_validated')
-            ->selectRaw($q === '' ? 'r.stage, r.auto_validated as auto, count(*) as n, count(*) as hit' : "r.stage, r.auto_validated as auto, count(*) as n, sum(case when {$match} then 1 else 0 end) as hit", $q === '' ? [] : $args)
+            ->groupBy('r.stage', 'r.auto_validated', DB::raw('r.endorsed_at is not null'))
+            ->selectRaw(($q === '' ? 'r.stage, r.auto_validated as auto, (r.endorsed_at is not null) as e, count(*) as n, count(*) as hit' : "r.stage, r.auto_validated as auto, (r.endorsed_at is not null) as e, count(*) as n, sum(case when {$match} then 1 else 0 end) as hit"), $q === '' ? [] : $args)
             ->get();
         $counts = [];
         $hits = [];
@@ -186,8 +206,10 @@ class RequestController extends Controller
             $counts[$key] = (int) $in->sum('n');
             $hits[$key] = (int) $in->sum('hit');
         }
-        $counts['all'] = array_sum($counts);
-        $hits['all'] = array_sum($hits);
+        $counts['all'] = (int) $rows->sum('n'); // not a sum of the chips: the Logistics tab overlaps them
+        $hits['all'] = (int) $rows->sum('hit');
+        $tab = $rows->where('e', 1)->whereIn('stage', self::TAB_LOGISTICS);
+        $hits['logistics'] = (int) $tab->sum('hit');
         $counts['auto'] = (int) $rows->where('auto', 1)->sum('n');
         $hits['auto'] = (int) $rows->where('auto', 1)->sum('hit');
 
@@ -210,12 +232,14 @@ class RequestController extends Controller
 
         $list = $base()
             ->when($q !== '', fn ($query) => $query->whereRaw($match, $args))
-            ->when(isset(self::GROUPS[$stage]), fn ($query) => $query->whereIn('r.stage', self::GROUPS[$stage] ?: ['-']))
+            ->when($stage === 'logistics', fn ($query) => $query->whereNotNull('r.endorsed_at')->whereIn('r.stage', self::TAB_LOGISTICS))
+            ->when(isset(self::GROUPS[$stage]) && $stage !== 'logistics', fn ($query) => $query->whereIn('r.stage', self::GROUPS[$stage] ?: ['-']))
             ->when($stage === 'auto', fn ($query) => $query->where('r.auto_validated', true))
             ->when($sort !== null, fn ($query) => $query->orderBy($sort, $request->query('dir') === 'desc' ? 'desc' : 'asc'))
+            ->when($sort === null && $stage === 'logistics', fn ($query) => $query->orderByRaw("case r.stage when 'endorsed' then 0 else 1 end")) // Pending first
             ->orderByDesc('r.id')
             ->forPage($page, self::PER_PAGE)
-            ->select('r.id', 'r.ticket_no', 'r.dr_no', 'r.shopify_order_name as order', 'r.issue_type_id', 'r.pcs_claimed as pcs', 'r.stage', 'r.created_at', 'r.amount_approved', 'r.auto_validated', 'r.source', 'c.name as customer')
+            ->select('r.id', 'r.ticket_no', 'r.dr_no', 'r.shopify_order_name as order', 'r.issue_type_id', 'r.pcs_claimed as pcs', 'r.stage', 'r.endorsed_at', 'r.created_at', 'r.amount_approved', 'r.auto_validated', 'r.source', 'c.name as customer')
             ->get();
 
         return response()->json([
@@ -229,6 +253,7 @@ class RequestController extends Controller
                 'pcs' => $r->pcs,
                 'stage' => $r->stage,
                 'status' => VoucherRequest::STAGE_LABELS[$r->stage],
+                'logistics' => self::decision($r->stage, $r->endorsed_at),
                 'amount' => $r->amount_approved === null ? null : bcadd((string) $r->amount_approved, '0', 2), // DECIMAL as a string (never a float), or null while not set
                 'auto' => (bool) $r->auto_validated,
                 'source' => $r->source,

@@ -9,6 +9,8 @@ import { startPulse } from './pulse.js';
  */
 const chips = { filed: 'review', returned: 'returned', endorsed: 'logistics', approved: 'logistics', issued: 'issued', used: 'used', rejected: 'closed', covered: 'closed' };
 const DAY = 864e5;
+// the Logistics tab's column: [label, chip colour]
+const DECISIONS = { pending: ['Pending', 's-logistics'], approved: ['Approved', 's-issued'], sent_back: ['Sent back', 's-returned'] };
 
 // [filter, label on the chip, key in the counts]
 const CHIPS = [['', 'All', 'all'], ['review', 'To verify', 'review'], ['logistics', 'Logistics', 'logistics'], ['returned', 'Returned', 'returned'], ['issued', 'Ready', 'issued'], ['used', 'Used', 'used']];
@@ -105,6 +107,9 @@ Alpine.data('reqs', () => ({
         e.preventDefault();
         dispatchEvent(new CustomEvent('rq-open', { detail: id }));
     },
+
+    decision: (d) => DECISIONS[d]?.[0] ?? '',
+    decisionChip: (d) => DECISIONS[d]?.[1] ?? '',
 
     chip: (stage) => 's-' + (chips[stage] ?? 'review'),
 

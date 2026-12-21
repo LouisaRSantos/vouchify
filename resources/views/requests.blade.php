@@ -53,10 +53,11 @@
                                     <button type="button" @click="sortBy(c[0])"><span x-text="c[1]"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
                                 </th>
                             </template>
+                            <th class="lg" x-show="stage === 'logistics'"><span>Logistics</span></th>
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-for="i in (items ? 0 : 6)" :key="i"><tr class="sk" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td><td><i></i></td><td><i class="s"></i></td></tr></template>
+                        <template x-for="i in (items ? 0 : 6)" :key="i"><tr class="sk" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td><td><i></i></td><td><i class="s"></i></td><td class="lg" x-show="stage === 'logistics'"><i class="s"></i></td></tr></template>
                         <template x-for="r in items ?? []" :key="r.id">
                             <tr class="go" @click="open($event, r.id)">
                                 <td class="a">
@@ -71,7 +72,8 @@
                                 </td>
                                 <td class="e" x-text="age(r.filed_at)"></td>
                                 <td class="num dk"><b x-show="r.amount" x-text="peso(r.amount)"></b><span class="mute" x-show="!r.amount">Not set</span></td>
-                                <td class="c"><span class="st" :class="chip(r.stage)" x-text="r.status"></span></td>
+                                <td class="c"><span class="st" :class="chip(r.stage)" x-text="r.status"></span><span class="st lgp" :class="decisionChip(r.logistics)" x-show="stage === 'logistics' && r.logistics" x-text="decision(r.logistics)"></span></td>
+                                <td class="lg" x-show="stage === 'logistics'"><span class="st" :class="decisionChip(r.logistics)" x-show="r.logistics" x-text="decision(r.logistics)"></span></td>
                             </tr>
                         </template>
                         <template x-if="items && !items.length">

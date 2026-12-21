@@ -45,6 +45,10 @@
 
 .mute { color: var(--mute); }
 
+/* the Logistics tab's decision: its own column on a wide list, beside the status chip on a narrow card */
+.mt.rq .lgp { display: none; }
+.mt.rq th.lg { text-align: left; }
+
 .po { display: none; }
 
 .ids {
@@ -173,6 +177,9 @@ td .src {
     }
 
     .mt.rq .dk { display: none; }
+    .mt.rq td.lg { display: none; }
+    .mt.rq .lgp { display: inline-flex; }
+    .mt.rq td.c:has(.lgp:not([style*='none'])) { display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; }
     .mt.rq .a { grid-area: 1 / 1; }
     .mt.rq .b { grid-area: 2 / 1; padding-left: 3.35rem; text-align: left; }
     .mt.rq .c { grid-area: 1 / 2; text-align: right; }
