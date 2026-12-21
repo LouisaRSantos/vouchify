@@ -7,7 +7,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - Max 200 ms server time per request on localhost.
   One exception: sign-in (`POST /login`) may take 600 ms, because the bcrypt check (cost 12) alone takes about
   300 ms. Security wins over speed there (user's decision, 2026-12-21). Its 3-query limit stays.
-  No other route gets an exception without the user's OK.
+  The Google callback (`GET /auth/google/callback`) may take 1500 ms: it makes two calls to Google that we do not
+  control (user's OK, 2026-12-21). Its 3-query limit stays. No other route gets an exception without the user's OK.
 - A module and its data on screen in under 1 second on localhost.
 
 ## Setup that makes the budget possible
@@ -26,6 +27,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | JSON endpoint | 1 | up to 2 | 3 |
 | Sign-in submit | 0 | find user, `last_login_at`, log | 3 |
 | Sign-out | 1 | log | 2 |
+| Google redirect | 0 | none | 0 |
+| Google callback | 0 | find user, `last_login_at`, log | 3 |
 
 - Auth is 1 query: the user row, by session id.
 - Permission checks cost 0: read role permissions from the file cache (key by role id) and clear that

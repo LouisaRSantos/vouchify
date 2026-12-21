@@ -3,7 +3,7 @@
 Business rules, one place each. Tables, columns, the stage table, background jobs and special cases are in `docs/vouchify-phase1.md`; they are not repeated here. Shopify rules are in `docs/shopify.md`.
 
 ## Roles
-- Customer, Account Specialist (AS), Logistics, Admin. Staff sign in with email + password.
+- Customer, Account Specialist (AS), Logistics, Admin. Staff sign in with email + password, or with Google (`docs/design.md`, Login). Google never creates an account: only an existing active user whose email Google has verified.
 - Code checks permissions, never role names.
 - Customer sign-in is undecided. Do not build it until asked.
 

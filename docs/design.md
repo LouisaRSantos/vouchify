@@ -63,7 +63,7 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
 Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open
 once, then stays open and turning. A click closes it into a whole egg; another click opens it again. (The
 prototype loops whole and open every 9 s; changed with the user's OK, 2026-12-21.) A white voucher-stub card on the right: dotted
-perforation with side notches, email, password, error line. On a phone the egg sits on top and the card is a
+perforation with side notches, a white outlined "Continue with Google" pill (inline "G" logo) and an "or" rule above email and password (shown only when Google is set up), error line. On a phone the egg sits on top and the card is a
 compact bottom sheet, only as tall as its content (tighter than the prototype, user's OK 2026-12-21). After sign-in an orange circle floods the screen, then the app appears.
 
 ## Components

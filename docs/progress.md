@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 2b+, Continue with Google. Post the plan and wait for the OK before building.
+**Next:** Slice 2c, permission checks and the staff layout. Post the plan and wait for the OK before building.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -18,7 +18,7 @@ reorder or split them when planning.
   Alpine, guest layout, `GET /login` with the 3D egg loaded lazily (self-hosted three.min.js r128, SVG egg
   first). The form shows but does not submit yet.
 - [x] 2b. Sign-in works (done 2026-12-21): login and logout, `activity_logs`, first-admin command, placeholder signed-in home
-- [ ] 2b+. Continue with Google (staff only): Socialite, signs in only an existing active user by email, never
+- [x] 2b+. Continue with Google (done 2026-12-21; needs `GOOGLE_*` in `.env` to show) (staff only): Socialite, signs in only an existing active user by email, never
   creates one. Google's "G" button above the form with an "or" divider, logo self-hosted as inline SVG. Needs a
   Google OAuth client in `.env` (the user adds it). Customers wait on the customer sign-in Open item.
 - [ ] 2c. Permission checks (file cache) and the real staff layout: sidebar, phone bar with the egg dock

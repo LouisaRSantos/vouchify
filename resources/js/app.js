@@ -59,9 +59,25 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
  * Sign-in form: JSON to POST /login, the answer shown on the card's error line. On success the egg bursts and an
  * orange circle floods the screen (prototype "enter"), then the next page slides the flood away (layouts/guest).
  */
+const googleErrors = {
+    google_off: 'Google sign-in is not set up yet.',
+    google_cancelled: 'Google sign-in was cancelled.',
+    google_failed: 'Google sign-in did not work. Try again.',
+    google_denied: "This Google account can't sign in. Ask your admin.",
+};
+
 Alpine.data('signIn', () => ({
     note: '',
     busy: false,
+
+    init() {
+        // errors from /auth/google come back as /login?e=<code>
+        const code = new URLSearchParams(location.search).get('e');
+        if (code in googleErrors) {
+            this.note = googleErrors[code];
+            history.replaceState(null, '', location.pathname);
+        }
+    },
 
     async submit(form) {
         if (this.busy) return;
