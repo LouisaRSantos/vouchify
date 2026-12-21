@@ -116,6 +116,19 @@ click on the backdrop close it. The address does not change, as in the prototype
 still opens `/requests/{id}` as a page, which is also what other roles get. The body is one partial
 (`partials/request-body`) used by both.
 
+## The Dashboard
+Home for whoever holds `users.manage` (the nav calls it Dashboard; `/api/me` gives that page the `dash` icon and `shell.js` `isDash` decides, so the shell
+stays at 1 query and holds no data). `home.blade.php` + `dashboard.js` + `dashboard.css`, the prototype's `dash()` and its final cascade, animations kept:
+period 7 / 30 / 90 days (default 30) with "Compared with the N days before" or "No earlier N days to compare with yet"; the orange "N requests need you /
+Open the oldest" bar (opens the request popup); four cards (Vouchers approved in orange, Vouchers used, Eggs claimed, Time to approve) whose numbers roll
+over 650 ms, each with a change against the period before; who holds the open requests (bars; a click opens `/requests?stage=review|logistics|returned`) and
+the 3 that waited longest (open the popup); why customers claimed and which eggs (bars that regrow on a period change); the running-totals money chart
+(stepped Issued and Used lines, wipe-in, hover and left/right keys, "See as a table"). Three endpoints load it at the same time (`/api/dashboard`,
+`/eggs`, `/vouchers`), each card fills as its answer arrives. Phone: period first, cards two by two, then holders, money, why, eggs.
+Differences from the prototype: no bell (no notifications yet); "Which eggs" counts BOS's returned lines per item and a claim BOS does not know yet under
+"DR not on record"; "Vouchers used" stays at 0 until the Shopify usage sync; an empty chart says "No vouchers approved yet"; "needs you" counts what
+the person can act on (filed ones for a verifier, endorsed ones for an approver who did not endorse them).
+
 ## Login
 Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open
 once, then stays open and turning. A click closes it into a whole egg; another click opens it again. (The

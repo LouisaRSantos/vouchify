@@ -35,6 +35,9 @@ Alpine.data('reqs', () => ({
     timer: 0,
 
     init() {
+        // the Dashboard links here with ?stage= (a chip it knows); anything else is ignored
+        const s = new URLSearchParams(location.search).get('stage');
+        if (OPTIONS.some((o) => o[0] === s) || CHIPS.some((c) => c[0] === s)) this.stage = s;
         this.load();
     },
 

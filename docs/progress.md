@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 6b-3 part 3 (the admin Dashboard). The user wants 6b-3 done before 6c. Post the plan and wait for the OK before building.
+**Next:** Slice 6c (the review actions) is still to plan; the user decides when. Slice 6b-3 is done.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -55,10 +55,10 @@ reorder or split them when planning.
     Previous / Next with "i of n". Needs `bos_received_date` and `bos_cust_no` on the request, filled by `CheckDrInErp`.
     Customer row: request email against the BOS code, "Code not mapped yet", no tick (BOS has no email). No proof photos (4d).
     Detail 3 queries, history plus position 3 queries. Staff only see "BOS"; see `docs/rules.md`, Roles.
-  - [ ] 6b-3. Match the prototype's admin desktop look (user's request, 2026-12-21: "build it as is from the proto including the animations"; a UI part that looks wrong gets pointed out, not changed).
+  - [x] 6b-3. Match the prototype's admin desktop look (user's request, 2026-12-21: "build it as is from the proto including the animations"; a UI part that looks wrong gets pointed out, not changed).
     - [x] Part 1 (done 2026-12-21): the sidebar from 5 pages, the top pill (path, turns into page search on hover; page search opens with / or Ctrl+K), the Requests list as in the prototype (avatars, Issue, Filed, Amount, Status, chips with counts, sortable headers, 10 a page with a pager). `GET /api/requests` is now 3 queries. Left out: the bell (no notifications yet), the "From RA" filter (no RA yet).
     - [x] Part 2 (done 2026-12-21): the request opens as a popup over the list with the sidebar layout (desktop and phone), Previous / Next / X, one shared body partial; no new routes or queries.
-    - [ ] Part 3: the admin Dashboard.
+    - [x] Part 3 (done 2026-12-21): the admin Dashboard on Home for `users.manage` (`docs/design.md`, The Dashboard). Home shell 1 query; `GET /api/dashboard` 3, `/eggs` 2, `/vouchers` 2. Left out: the bell. Used stays 0 until the Shopify usage sync.
   - [ ] 6c. Review actions: Return (remarks, optional reason), Endorse, Approve (Logistics sets the amount), Send back to
     the AS; endorser cannot approve; auto-approve when `erp_status = ok` (`auto_approve_limit` becomes an optional cap,
     0 = no cap; the confirmed-code condition waits for the customer slices; update `docs/rules.md`, Requests). One

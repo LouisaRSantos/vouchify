@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\ReferenceController;
 use App\Http\Controllers\RequestController;
@@ -23,6 +24,13 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
     // placeholder until the staff layout (slice 2c)
     Route::view('/home', 'home')->name('home');
     Route::get('/api/me', MeController::class);
+
+    // The admin Dashboard: three small endpoints, loaded together (docs/optimization.md). users.manage is what makes Home the Dashboard.
+    Route::middleware('can:users.manage')->prefix('api/dashboard')->group(function () {
+        Route::get('/', [DashboardController::class, 'index']);
+        Route::get('/eggs', [DashboardController::class, 'eggs']);
+        Route::get('/vouchers', [DashboardController::class, 'vouchers']);
+    });
 
     // Reference data (docs/design.md, Components). The pages are shells; the lists come from /api/{kind}.
     Route::middleware('can:reference.manage')->group(function () {

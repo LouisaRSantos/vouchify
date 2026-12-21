@@ -97,6 +97,11 @@ Alpine.data('shell', () => ({
         }
     },
 
+    // Home is the Dashboard for whoever holds users.manage: /api/me gives that page the 'dash' icon
+    get isDash() {
+        return this.pages.find((p) => p.key === 'home')?.icon === 'dash';
+    },
+
     get title() {
         return this.pages.find((p) => p.key === this.key)?.label ?? '';
     },

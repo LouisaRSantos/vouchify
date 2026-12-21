@@ -40,6 +40,10 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/requests` | 1 | counts per stage (and matches for the search) 1, one page of 10 (sorted, filtered) 1; scoped to the user's own requests without `requests.view_all` | 3 |
 | `GET /api/requests/{id}` | 1 | the request joined with customer and specialist 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |
 | `GET /api/requests/{id}/history` | 1 | visibility and Previous / Next position in one query 1, the events 1 | 3 (2 for a hidden id: 404) |
+| Home shell (the Dashboard for admins) | 1 | 0 (who sees it is decided in the browser from `/api/me`) | 1 |
+| `GET /api/dashboard` (`users.manage`) | 1 | requests grouped by period, stage, issue 1, the 20 open ones that waited longest 1 | 3 |
+| `GET /api/dashboard/eggs` | 1 | pcs per item (BOS lines) 1 | 2 |
+| `GET /api/dashboard/vouchers` | 1 | approvals grouped by day 1 | 2 |
 
 - Auth is 1 query: the user row, by session id.
 - Permission checks cost 0: `Role::cached($roleId)` holds a role's name and permission codes in the file cache

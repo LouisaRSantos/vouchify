@@ -271,7 +271,8 @@ body:has(#app.side) {
     }
 
     /* the pill above (#hub) is the page's first row */
-    .side main > .band:first-child {
+    .side main > .band:first-child,
+    .side main > template:first-child ~ div > .band:first-child {
         padding-top: 0.5rem;
         padding-bottom: 0.8rem;
     }
