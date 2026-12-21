@@ -9,13 +9,13 @@
  * key        id used by the front end (icon, current tab)
  * label      nav text; 'alt' => [permission, label] swaps it for someone who holds that permission
  * group      Work, Reference data or System (the sidebar headings)
- * permission null = every signed-in staff member
+ * permission null = every signed-in staff member; a list = any one of them is enough
  * route      route name
  */
 return [
     'pages' => [
         ['key' => 'home', 'label' => 'Home', 'alt' => ['users.manage', 'Dashboard'], 'group' => 'Work', 'permission' => null, 'route' => 'home'],
-        ['key' => 'requests', 'label' => 'Requests', 'group' => 'Work', 'permission' => 'requests.view_all', 'route' => 'requests.index'],
+        ['key' => 'requests', 'label' => 'Requests', 'group' => 'Work', 'permission' => ['requests.view_all', 'requests.view_own'], 'route' => 'requests.index'],
         ['key' => 'vouchers', 'label' => 'Vouchers', 'group' => 'Work', 'permission' => 'vouchers.view', 'route' => 'vouchers.index'],
         ['key' => 'customers', 'label' => 'Customers', 'group' => 'Work', 'permission' => 'customers.manage', 'route' => 'customers.index'],
         ['key' => 'ras', 'label' => 'RA records', 'group' => 'Work', 'permission' => 'ra.manage', 'route' => 'ras.index'],

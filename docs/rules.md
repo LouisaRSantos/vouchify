@@ -5,6 +5,11 @@ Business rules, one place each. Tables, columns, the stage table, background job
 ## Roles
 - Customer, Account Specialist (AS), Logistics, Admin. Staff sign in with email + password, or with Google (`docs/design.md`, Login). Google never creates an account: only an existing active user whose email Google has verified.
 - Code checks permissions, never role names.
+- Who sees which requests (user's decision, 2026-12-21): `requests.view_all` (Admin, Logistics) sees every request;
+  `requests.view_own` (Account Specialist) sees only requests whose `account_specialist_id` is them, and never an
+  unassigned one. Customers will see only their own (waits for customer sign-in). The list and the request screen both follow this.
+- Customers never see the words BOS or ERP, anywhere (screens, emails). They see the system's result in general
+  terms, like "Checked by the system" or "Auto validated". Staff screens may say BOS.
 - Customer sign-in is undecided. Do not build it until asked.
 
 ## Requests

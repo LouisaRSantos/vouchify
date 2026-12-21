@@ -14,6 +14,7 @@ class RoleAndPermissionSeeder extends Seeder
         'requests.verify' => ['Verify requests', 'Work'],
         'requests.approve' => ['Approve requests', 'Work'],
         'requests.view_all' => ['View all requests', 'Work'],
+        'requests.view_own' => ['View requests assigned to them', 'Work'],
         'vouchers.view' => ['View vouchers', 'Work'],
         'ra.manage' => ['Manage RA requests', 'Work'],
         'customers.manage' => ['Manage customers', 'Reference data'],
@@ -26,9 +27,9 @@ class RoleAndPermissionSeeder extends Seeder
     private const ROLES = [
         'admin' => ['Admin', null],
         'account_specialist' => ['Account Specialist', [
-            'requests.file', 'requests.verify', 'requests.approve', 'requests.view_all', 'vouchers.view', 'ra.manage',
+            'requests.file', 'requests.verify', 'requests.approve', 'requests.view_own', 'vouchers.view', 'ra.manage',
         ]],
-        'logistics' => ['Logistics', ['requests.approve', 'vouchers.view']],
+        'logistics' => ['Logistics', ['requests.approve', 'requests.view_all', 'vouchers.view']],
     ];
 
     /**

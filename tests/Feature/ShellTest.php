@@ -145,14 +145,14 @@ class ShellTest extends TestCase
             ->assertJsonCount(3, 'pages')
             ->assertJsonPath('pages.0', ['key' => 'home', 'label' => 'Home', 'group' => 'Work', 'icon' => 'home', 'url' => '/home'])
             ->assertJsonPath('pages.2', ['key' => 'file', 'label' => 'File a request', 'group' => 'Work', 'icon' => 'file', 'url' => '/requests/new']);
-        $this->assertSame(['home'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
+        $this->assertSame(['home', 'requests'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
 
         // a screen appears in the nav as soon as its route exists, for the roles that hold its permission
         $this->screen('/vouchers', 'vouchers.index');
         $this->screen('/people', 'team.index');
 
         $this->assertSame(['home', 'requests', 'vouchers', 'file'], $this->signedIn($as)->getJson('/api/me')->json('pages.*.key'));
-        $this->assertSame(['home', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
+        $this->assertSame(['home', 'requests', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
     }
 
     public function test_an_admin_sees_a_dashboard_where_others_see_home(): void
@@ -171,8 +171,9 @@ class ShellTest extends TestCase
         $as = $this->userWithRole('account_specialist');
         $logistics = $this->userWithRole('logistics');
 
+        // view_own (the AS) and view_all (Logistics) both open the list; a role with neither is covered in RequestAccessTest
         $this->signedIn($as)->getJson('/api/me')->assertJsonPath('find', true)->assertJsonPath('counts', []);
-        $this->signedIn($logistics)->getJson('/api/me')->assertJsonPath('find', false);
+        $this->signedIn($logistics)->getJson('/api/me')->assertJsonPath('find', true);
     }
 
     public function test_every_page_in_the_registry_asks_for_a_real_permission_and_a_route_name(): void
@@ -180,7 +181,9 @@ class ShellTest extends TestCase
         $codes = Permission::pluck('code')->all();
 
         foreach (config('pages.pages') as $page) {
-            $this->assertTrue($page['permission'] === null || in_array($page['permission'], $codes, true), "{$page['key']} needs an unknown permission");
+            foreach ((array) $page['permission'] as $code) {
+                $this->assertContains($code, $codes, "{$page['key']} needs an unknown permission");
+            }
             $this->assertNotEmpty($page['route']);
             $this->assertContains($page['group'], ['Work', 'Reference data', 'System']);
         }

@@ -22,7 +22,7 @@ class MeController extends Controller
             if (! Route::has($page['route'])) {
                 continue; // not built yet
             }
-            if ($page['permission'] && ! $user->hasPermission($page['permission'])) {
+            if ($page['permission'] && ! collect($page['permission'])->contains(fn ($code) => $user->hasPermission($code))) {
                 continue;
             }
 
@@ -37,7 +37,7 @@ class MeController extends Controller
             'role' => $user->roleName(),
             'pages' => $pages,
             // the phone bar's egg: Find, once there is a request list to search
-            'find' => Route::has('requests.index') && $user->hasPermission('requests.view_all'),
+            'find' => Route::has('requests.index') && $user->can('requests.view'),
             // badge numbers by page key, e.g. ['requests' => 3]; nothing to count until those screens exist
             'counts' => (object) [],
         ]);

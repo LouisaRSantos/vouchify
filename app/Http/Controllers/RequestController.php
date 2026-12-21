@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
  * Requests (docs/vouchify-phase1.md).
  * Queries: options 2 (auth, the staff who can verify). store 3 (auth, insert, event); a DR already filed is 3 too
  * (auth, failed insert, select its ticket). index 2 (auth, one page).
+ * Who sees what: requests.view_all sees every request, requests.view_own only those assigned to the signed-in user.
  * There is no ERP check or BOS lookup here: the request is saved as filed (slices 5 and 6 take it on).
  */
 class RequestController extends Controller
@@ -116,7 +117,11 @@ class RequestController extends Controller
         return response()->json(['request' => ['id' => $filed->id, 'ticket_no' => $ticket, 'stage' => 'filed']], 201);
     }
 
-    /** One page of requests, newest first. ?q= searches ticket, order, DR and customer name; ?page= pages. */
+    /**
+     * One page of requests, newest first. ?q= searches ticket, order, DR and customer name; ?page= pages.
+     * Without requests.view_all only the requests assigned to the user (account_specialist_id, indexed) come back,
+     * search included. Unassigned requests are seen by view_all only.
+     */
     public function index(Request $request): JsonResponse
     {
         $q = trim((string) $request->query('q', ''));
@@ -127,6 +132,7 @@ class RequestController extends Controller
         $page = DB::table('voucher_requests as r')
             ->join('customers as c', 'c.id', '=', 'r.customer_id')
             ->whereNull('r.deleted_at')
+            ->when(! $request->user()->hasPermission('requests.view_all'), fn ($query) => $query->where('r.account_specialist_id', $request->user()->id))
             ->when($q !== '', fn ($query) => $query->whereRaw(
                 "(r.ticket_no like ? escape '!' or r.dr_no like ? escape '!' or r.shopify_order_name like ? escape '!' or c.name like ? escape '!')",
                 [$like, $like, $like, $like],

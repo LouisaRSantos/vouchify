@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 6, review flow. Post the plan and wait for the OK before building. It must settle the auto-approve rule first (see slice 5's notes).
+**Next:** Slice 6b, the request screen (read-only). Post the plan and wait for the OK before building.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -42,7 +42,20 @@ reorder or split them when planning.
   `bos_max_price_per_pc`); change them with `php artisan vouchify:set-setting`. Left for later: a Settings screen, the
   "BOS: no data yet" chip on Requests (needs the user's OK), the customer-code check (customer slices), and slice 6
   turning `ok` into approved. Open: does auto-approve still need the `auto_approve_limit` and a confirmed code? (`docs/rules.md`, Requests)
-- [ ] 6. Review flow: return, endorse, approve, covered, rejected
+- [ ] 6. Review flow, in four parts (user's decisions, 2026-12-21):
+  - [x] 6a. Who sees which requests (done 2026-12-21): `requests.view_own` added, Logistics gets `view_all`, the AS gets
+    `view_own` (one-time migration `..._000007`, same result from the seeder); the list is scoped (AS: own only), the
+    Requests page and nav open to either permission (gate `requests.view`, `pages.php` accepts a list). Customers wait for sign-in.
+  - [ ] 6b. The request screen, read-only, following the prototype's `request()` screen: header, 4 progress eggs with the
+    same labels for everyone, details, the BOS card with the comparison table (Affected, Customer, Delivered), history,
+    Previous / Next with "i of n". Needs `bos_received_date` and `bos_cust_no` on the request, filled by `CheckDrInErp`.
+    Customer row: request email against the BOS code, "Code not mapped yet", no tick (BOS has no email). No proof photos (4d).
+    Detail 3 queries, history plus position 3 queries. Staff only see "BOS"; see `docs/rules.md`, Roles.
+  - [ ] 6c. Review actions: Return (remarks, optional reason), Endorse, Approve (Logistics sets the amount), Send back to
+    the AS; endorser cannot approve; auto-approve when `erp_status = ok` (`auto_approve_limit` becomes an optional cap,
+    0 = no cap; the confirmed-code condition waits for the customer slices; update `docs/rules.md`, Requests). One
+    action route, 3 queries.
+  - [ ] 6d. Fix and resend (staff for the customer), Reject (admin), Reopen (admin). "Covered" moves to slice 10 (needs RA requests).
 - [ ] 7. Shopify voucher (`CreateShopifyVoucher`)
 - [ ] 8. Voucher email
 - [ ] 9. Usage sync (`SyncVoucherUsage`)

@@ -36,14 +36,15 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         });
     });
 
-    // Requests: filing is for people with requests.file, the list for requests.view_all
+    // Requests: filing is for people with requests.file. The list is for requests.view_all (everything) or
+    // requests.view_own (only the requests assigned to them): see RequestController::index.
     Route::middleware('can:requests.file')->group(function () {
         Route::view('/requests/new', 'file')->name('requests.create');
         Route::get('/api/requests/options', [RequestController::class, 'options']);
         Route::post('/api/customers', [CustomerController::class, 'store']);
         Route::post('/api/requests', [RequestController::class, 'store']);
     });
-    Route::middleware('can:requests.view_all')->group(function () {
+    Route::middleware('can:requests.view')->group(function () {
         Route::view('/requests', 'requests')->name('requests.index');
         Route::get('/api/requests', [RequestController::class, 'index']);
     });

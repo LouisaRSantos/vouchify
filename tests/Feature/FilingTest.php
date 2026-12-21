@@ -76,13 +76,12 @@ class FilingTest extends TestCase
 
     // ----- permission -----
 
-    public function test_filing_needs_requests_file_and_the_list_needs_view_all(): void
+    public function test_filing_needs_requests_file(): void
     {
         $this->as('logistics')->getJson('/api/requests/options')->assertForbidden();
         $this->as('logistics')->postJson('/api/customers', ['name' => 'A', 'email' => 'a@example.com'])->assertForbidden();
         $this->as('logistics')->postJson('/api/requests', $this->body())->assertForbidden();
         $this->as('logistics')->get('/requests/new')->assertForbidden();
-        $this->as('logistics')->getJson('/api/requests')->assertForbidden();
         $this->assertSame(0, VoucherRequest::count());
     }
 
