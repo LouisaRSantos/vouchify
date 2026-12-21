@@ -26,7 +26,7 @@ Details: `docs/optimization.md`.
 - Its `php.ini` (`C:\Users\HP\php84\php.ini`) needs `pdo_sqlite` and `sqlite3` (tests) and OPcache with
   `opcache.enable_cli=1` (speed, see `docs/optimization.md`). Check with `php -m`.
 - MySQL is XAMPP's. Apache is not used.
-- `php artisan serve` run the app
+- `php artisan serve --port=8765` run the app. Port 8000 is another app on this machine: never use it for this one
 - `php artisan test` run tests (in-memory SQLite, see `phpunit.xml`)
 - `php artisan test --filter=Name` run one test
 - `vendor/bin/pint --dirty` format changed files
