@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 12a (sheet import, dry run), then 12b, 14 (People and roles), 10a and 10b (RA endpoint and Covered), 15 (Customer BOS codes), 13 (System configuration); the user decides when. Slice 11 is done.
+**Next:** Slice 12a (sheet import, dry run), then the order the user chose (2026-12-21): 12b, 16 (In-place navigation), 14 (People and roles), 10a and 10b (RA endpoint and Covered), 15 (Customer BOS codes), 13 (System configuration). The user decides when to start each; no plan beyond 11 is approved yet. Slice 11 is done.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -73,3 +73,9 @@ reorder or split them when planning.
 - [ ] 13. System configuration (added by the user, 2026-12-21, runs beside slice 9): a Settings screen under System for the
   values that today need `php artisan vouchify:set-setting`. Investigate what belongs there, plan, then design and build.
   Plan not yet approved.
+- [ ] 14. People and roles (proposed 2026-12-21, not approved): the admin screen (the prototype's `team`) to create staff users and give a role (Admin, Account Specialist, Logistics), turn people on or off, and set what each role may do; every change logged. Needs the sign-in rule for new people (an initial password is the proposal). Customers are not users. Slices 10 and 12 match AS emails to users.
+- [ ] 15. Customer BOS codes (proposed 2026-12-21, not approved): table `customer_bos_codes` filled from the imported DRs (`dr_cust_no` in BOS, unconfirmed), a screen to confirm or map the rest, then the customer-code check and the "code is confirmed" condition for auto-approve. Needs the open item "AS per customer".
+- [ ] 16. In-place navigation (added by the user, 2026-12-21; was asked as "14", but 14 and 15 are already taken in **Next**):
+  moving between admin modules swaps the content area with `fetch` instead of reloading the page. Sidebar, bottom bar and
+  top bar stay; the URL and Back button keep working; each screen's script must start and clean up (polling, popups,
+  listeners). Plan first; the feel of navigation needs the user's OK (`docs/design.md`). Plan not yet approved.
