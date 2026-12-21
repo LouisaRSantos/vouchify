@@ -57,7 +57,7 @@ class RequestReviewTest extends TestCase
 
         return VoucherRequest::unguarded(fn () => VoucherRequest::create([
             'ticket_no' => "RTV-{$this->n}-{$this->n}", 'customer_id' => $c->id, 'dr_no' => "DR{$this->n}", 'customer_dr' => "DR{$this->n}",
-            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::where('code', 'breakages')->value('id'),
+            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'),
             'pcs_claimed' => 10, 'source' => 'customer', 'stage' => $stage, 'account_specialist_id' => $specialist?->id, ...$over,
         ]));
     }

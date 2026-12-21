@@ -76,7 +76,7 @@ class SyncVoucherUsageTest extends TestCase
         $req = VoucherRequest::create([
             'ticket_no' => "RTV-1-{$this->n}", 'customer_id' => $c->id, 'dr_no' => $dr, 'customer_dr' => $dr, 'shopify_order_name' => 'CRS1',
             'dr_date' => '2026-12-18', 'pcs_claimed' => 10, 'source' => 'customer', 'stage' => $stage,
-            'issue_type_id' => IssueType::where('code', 'breakages')->value('id'),
+            'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'),
         ]);
 
         return Voucher::create([

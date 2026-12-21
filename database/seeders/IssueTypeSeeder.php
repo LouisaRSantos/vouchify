@@ -10,8 +10,9 @@ class IssueTypeSeeder extends Seeder
     /** @var array<string, string> code => name shown to customers */
     private const TYPES = [
         'returned_breakages' => 'Returned breakages',
-        'breakages' => 'Breakages',
-        'underserved' => 'Underserved',
+        'un_served' => 'Un-served',
+        'wrong_sku_delivered' => 'Wrong SKU delivered',
+        'underweight' => 'Underweight',
         'others' => 'Others',
     ];
 

@@ -137,6 +137,31 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Google Sheet, ~6.6k rows since Nov 2024.
 - Re-runnable: upsert on `ticket_no`, no duplicates. Keep `customer_ID` as text.
 - Column mapping and the data checks it must report are in `docs/vouchify-phase1.md`.
+- Source (user's decisions, 2026-12-21): the live Google Sheet, tab `Form Responses`, read only through the service account
+  (`config/sheets.php`, `VOUCHIFY_GOOGLE_SHEET_ID` in `.env`, the sheet shared with the key's `client_email`). The old form keeps
+  running beside Vouchify, so 12b syncs on a schedule (switch `sheet_sync_on`), only touching `source = import` requests.
+- A DR's expected pieces and amount are the sums of `dr_ret_pcs` and `dr_ret_amount` over all its SKU lines.
+- Dry run (slice 12a, `php artisan vouchify:import-sheet --dry-run [--file=export.csv]`): writes nothing; prints the distinct
+  values and the problems, and the problem rows go to `storage/app/private/import-dry-run.csv`.
+- Import (slice 12b-1, `php artisan vouchify:import-sheet`, user's decisions 2026-12-21): `SheetImporter` upserts on `ticket_no`;
+  `voucher_requests.row_hash` (the sheet row without `sync_status` and `last_sync_check`) skips unchanged rows. A Vouchify request
+  with the same ticket is never touched; the sheet wins over `source = import` requests. Stage: approved -> `issued` when the old Shopify
+  code is linked (a voucher row), else `approved`; checker "Return To Maker" -> `returned`; approval "Return to Maker" with the checker
+  not returning -> `filed` (Logistics sent it back to the AS); checker Endorse -> `endorsed`; else `filed`. A voucher is made only when the
+  row has a Shopify discount id and a code, one per code, per DR and per request (a repeat stays a request with the flag
+  `voucher_not_created`). Imported requests are never BOS-checked, never given a new code (`CheckDrInErp` and `CreateShopifyVoucher` skip
+  `source = import`; `erp_status` stays `pending`), never mailed. Unknown customers are created (Shopify ID as text, left empty when
+  another customer has it); unknown AS and approver emails become inactive users (roles Account Specialist and Logistics, activated
+  in slice 14). A row with no ticket or a bad email is skipped and counted. The old photo links stay in the `imported` event until
+  `request_photos` exists (slice 4d). Issue types are the sheet's: Returned breakages, Un-served, Wrong SKU delivered, Underweight, Others
+  (`breakages` switched off, not deleted).
+- Sync (slice 12b-2, user's decisions 2026-12-21): job `SyncSheetRequests`, scheduler every 15 minutes, runs the same importer. Off until
+  `php artisan vouchify:set-setting sheet_sync_on on` (default off; 1 query and no Google call while off). A run that created or
+  updated nothing writes no `sync_runs` row; a Google failure is one failed row and the next run retries. A request already `used`
+  never goes back to `issued` when its sheet row is edited. Rows removed from the sheet leave their request in place.
+- Values in the sheet (2026-12-21, 5,563 rows): `type_of_concern` RETURNED BREAKAGES 5,523, UN-SERVED 20, WRONG SKU DELIVERED 15,
+  UNDERWEIGHT 5; `checker_status` Endorse, Return To Maker, Pending; `approval_status` Approved, Pending, Return to Maker; `unit` PC only.
+  Old rows hold a plain SI number (e.g. `273638`) in `si_number`, not a DR: 1,769 rows.
 
 ## Open: do not decide these silently
 When a task touches one, stop and ask. Once answered, move the rule into a section above and delete it here.
@@ -144,7 +169,6 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
 - **BOS API.** Endpoint, how it signs in, a sample response for one CRS number and for an order with two DRs.
 - **AS per customer.** Is each customer assigned one fixed AS?
 - **RA.** Are the ERP `dr_ret_*` columns the RA? If yes, an RA request is a DR with `dr_ret_pcs > 0` and no request.
-- **Sheet values.** Distinct values of `type_of_concern`, `checker_status`, `approval_status`, `unit`.
 - **Return reasons.** The list of reasons for RA-created requests. (The 7 most common ones for customer returns are seeded; one list serves both returns, no "Sent to".)
 - **Extra staff roles.** Finance, read-only viewer, others?
 - **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.

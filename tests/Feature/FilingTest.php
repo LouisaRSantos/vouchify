@@ -55,7 +55,7 @@ class FilingTest extends TestCase
             'order_reference' => 'CRS45500',
             'dr_no' => 'MADBDR0000037690',
             'dr_date' => now()->subDay()->toDateString(),
-            'issue_type_id' => IssueType::where('code', 'breakages')->value('id'),
+            'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'),
             'pcs_claimed' => 12,
             ...$over,
         ];
@@ -107,7 +107,7 @@ class FilingTest extends TestCase
         $response = $this->assertMaxQueries(2, fn () => $admin->getJson('/api/requests/options'));
 
         $response->assertOk()->assertJsonPath('today', now()->toDateString());
-        $this->assertSame(['Returned breakages', 'Breakages', 'Underserved'], array_column($response->json('issue_types'), 'name'));
+        $this->assertSame(['Returned breakages', 'Un-served', 'Wrong SKU delivered', 'Underweight'], array_column($response->json('issue_types'), 'name'));
         $names = array_column($response->json('specialists'), 'name');
         $this->assertContains('Paolo Reyes', $names);
         $this->assertNotContains('Gone', $names); // inactive
@@ -270,7 +270,7 @@ class FilingTest extends TestCase
         foreach (range(1, 27) as $n) {
             VoucherRequest::create([
                 'ticket_no' => "RTV-1-{$n}", 'customer_id' => $customer->id, 'dr_no' => "DR{$n}", 'customer_dr' => "DR{$n}", 'shopify_order_name' => 'CRS1',
-                'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::where('code', 'breakages')->value('id'), 'pcs_claimed' => $n,
+                'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'), 'pcs_claimed' => $n,
             ]);
         }
         $admin = $this->as('admin');
@@ -278,7 +278,7 @@ class FilingTest extends TestCase
         $first = $this->assertMaxQueries(3, fn () => $admin->getJson('/api/requests'));
 
         $first->assertOk()->assertJsonCount(10, 'items')->assertJsonPath('pages', 3)->assertJsonPath('total', 27)->assertJsonPath('counts.all', 27)->assertJsonPath('counts.review', 27)->assertJsonPath('items.0.ticket', 'RTV-1-27');
-        $this->assertSame(['Maria Santos', 'Breakages', 'To verify', 'filed'], [$first->json('items.0.customer'), $first->json('items.0.issue'), $first->json('items.0.status'), $first->json('items.0.stage')]);
+        $this->assertSame(['Maria Santos', 'Wrong SKU delivered', 'To verify', 'filed'], [$first->json('items.0.customer'), $first->json('items.0.issue'), $first->json('items.0.status'), $first->json('items.0.stage')]);
         $second = $this->as('admin')->getJson('/api/requests?page=3');
         $second->assertJsonCount(7, 'items')->assertJsonPath('page', 3);
     }

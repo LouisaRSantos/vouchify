@@ -59,7 +59,7 @@ class RequestFixTest extends TestCase
 
         return VoucherRequest::unguarded(fn () => VoucherRequest::create([
             'ticket_no' => "RTV-{$this->n}-1", 'customer_id' => $c->id, 'dr_no' => "MADBDR000000{$this->n}", 'customer_dr' => "MADBDR000000{$this->n}",
-            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::where('code', 'breakages')->value('id'),
+            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'),
             'pcs_claimed' => 10, 'source' => 'customer', 'stage' => 'returned', 'account_specialist_id' => $specialist?->id,
             'remarks' => 'The DR number can\'t be read.', 'endorsed_by' => $specialist?->id, 'erp_status' => 'no_data', ...$over,
         ]));
@@ -69,7 +69,7 @@ class RequestFixTest extends TestCase
     {
         return [
             'customer_id' => $r->customer_id, 'order_reference' => 'CRS99', 'dr_no' => ' madbdr 0000099 ', 'dr_date' => '2026-12-05',
-            'issue_type_id' => IssueType::where('code', 'underserved')->value('id'), 'pcs_claimed' => 12,
+            'issue_type_id' => IssueType::where('code', 'un_served')->value('id'), 'pcs_claimed' => 12,
             'account_specialist_id' => $r->account_specialist_id, 'notes' => ' two trays short ', ...$over,
         ];
     }

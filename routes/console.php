@@ -4,6 +4,7 @@ use App\Jobs\CheckDrInErp;
 use App\Jobs\CreateShopifyVoucher;
 use App\Jobs\RefreshShopifyCustomers;
 use App\Jobs\SendRequestEmails;
+use App\Jobs\SyncSheetRequests;
 use App\Jobs\SyncVoucherUsage;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -27,3 +28,6 @@ Schedule::job(new SyncVoucherUsage)->name('sync-voucher-usage')->hourly()->witho
 
 // Customer list (docs/rules.md, Customers): copies new and changed Shopify customers. Only reads Shopify.
 Schedule::job(new RefreshShopifyCustomers)->name('refresh-shopify-customers')->dailyAt('02:00')->withoutOverlapping(10);
+
+// Old Google Sheet (docs/rules.md, Old data import): copies new and changed rows of the old form. Does nothing while `sheet_sync_on` is off.
+Schedule::job(new SyncSheetRequests)->name('sync-sheet-requests')->everyFifteenMinutes()->withoutOverlapping(10);

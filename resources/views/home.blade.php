@@ -103,7 +103,7 @@
                             <div class="d-bar">
                                 <span>
                                     <template x-if="b.code === 'breakages' || b.code === 'returned_breakages'"><svg viewBox="0 0 60 72" aria-hidden="true"><use href="#e-broken"/></svg></template>
-                                    <template x-if="b.code === 'underserved'"><i class="hole"></i></template>
+                                    <template x-if="b.code === 'un_served'"><i class="hole"></i></template>
                                     <template x-if="!['breakages', 'returned_breakages', 'underserved'].includes(b.code)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="IC.other"/></svg></template>
                                     <span x-text="b.name"></span>
                                 </span>

@@ -52,7 +52,7 @@ class DashboardTest extends TestCase
 
         return VoucherRequest::unguarded(fn () => VoucherRequest::create([
             'ticket_no' => "RTV-{$this->n}-{$this->n}", 'customer_id' => $c->id, 'dr_no' => "DR{$this->n}", 'customer_dr' => "DR{$this->n}",
-            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::where('code', 'breakages')->value('id'),
+            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'),
             'pcs_claimed' => 10, 'source' => 'customer', 'stage' => $stage, 'created_at' => $at, 'updated_at' => $at, ...$over,
         ]));
     }
@@ -78,7 +78,7 @@ class DashboardTest extends TestCase
 
     public function test_the_claims_the_open_counts_and_why_customers_claimed(): void
     {
-        $under = IssueType::where('code', 'underserved')->value('id');
+        $under = IssueType::where('code', 'un_served')->value('id');
         $this->make('filed', 1);                                         // this period, 10 pcs, breakages
         $this->make('endorsed', 5, ['issue_type_id' => $under, 'pcs_claimed' => 25]);
         $this->make('returned', 3);
@@ -90,7 +90,7 @@ class DashboardTest extends TestCase
 
         $res->assertJsonPath('claims.n', 3)->assertJsonPath('claims.pcs', 45)->assertJsonPath('claims.prev_pcs', 10)
             ->assertJsonPath('open', ['review' => 2, 'logistics' => 1, 'returned' => 1])
-            ->assertJsonPath('why.0', ['name' => 'Underserved', 'code' => 'underserved', 'pcs' => 25])
+            ->assertJsonPath('why.0', ['name' => 'Un-served', 'code' => 'un_served', 'pcs' => 25])
             ->assertJsonPath('why.1.pcs', 20);
     }
 

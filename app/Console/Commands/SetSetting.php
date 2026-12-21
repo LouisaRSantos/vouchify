@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class SetSetting extends Command
 {
-    protected $signature = 'vouchify:set-setting {key : bos_price_check_on, bos_max_price_per_pc, bos_recheck_times or bos_recheck_days} {value : on|off, pesos, 08:00,13:00, or days}';
+    protected $signature = 'vouchify:set-setting {key : bos_price_check_on, bos_max_price_per_pc, bos_recheck_times, bos_recheck_days or sheet_sync_on} {value : on|off, pesos, 08:00,13:00, or days}';
 
     protected $description = 'Change a BOS check setting (until the Settings screen exists)';
 
@@ -19,7 +19,7 @@ class SetSetting extends Command
         $raw = trim((string) $this->argument('value'));
 
         $value = match ($key) {
-            'bos_price_check_on' => in_array(strtolower($raw), ['on', 'off'], true) ? strtolower($raw) === 'on' : null,
+            'bos_price_check_on', 'sheet_sync_on' => in_array(strtolower($raw), ['on', 'off'], true) ? strtolower($raw) === 'on' : null,
             'bos_max_price_per_pc' => preg_match('/^\d{1,6}(\.\d{1,2})?$/', $raw) && bccomp($raw, '0', 2) > 0 ? bcadd($raw, '0', 2) : null,
             'bos_recheck_times' => $this->times($raw),
             'bos_recheck_days' => ctype_digit($raw) && $raw >= 1 && $raw <= 60 ? (int) $raw : null,
@@ -27,7 +27,7 @@ class SetSetting extends Command
         };
 
         if ($value === null) {
-            $this->error("Cannot set '{$key}' to '{$raw}'. Keys: bos_price_check_on (on|off), bos_max_price_per_pc (pesos above 0), bos_recheck_times (up to 6 times like 08:00,13:00), bos_recheck_days (1 to 60).");
+            $this->error("Cannot set '{$key}' to '{$raw}'. Keys: bos_price_check_on (on|off), bos_max_price_per_pc (pesos above 0), bos_recheck_times (up to 6 times like 08:00,13:00), bos_recheck_days (1 to 60), sheet_sync_on (on|off).");
 
             return self::FAILURE;
         }

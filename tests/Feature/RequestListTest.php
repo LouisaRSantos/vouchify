@@ -47,7 +47,7 @@ class RequestListTest extends TestCase
 
         return VoucherRequest::unguarded(fn () => VoucherRequest::create([
             'ticket_no' => "RTV-{$this->n}-{$this->n}", 'customer_id' => $c->id, 'dr_no' => "DR{$this->n}", 'customer_dr' => "DR{$this->n}",
-            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-18', 'issue_type_id' => IssueType::where('code', 'breakages')->value('id'),
+            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-18', 'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'),
             'pcs_claimed' => 5, 'source' => 'customer', 'stage' => $stage, ...$over,
         ]));
     }
@@ -142,8 +142,8 @@ class RequestListTest extends TestCase
 
         $first = fn (string $dir) => $this->list("?sort=issue&dir={$dir}")->json('items.0.id');
 
-        $this->assertSame($breakages->id, $first('asc')); // Breakages before Others
-        $this->assertSame($others->id, $first('desc'));
+        $this->assertSame($others->id, $first('asc')); // Others before Wrong SKU delivered
+        $this->assertSame($breakages->id, $first('desc'));
     }
 
     public function test_the_amount_comes_back_as_a_string_and_null_while_not_set(): void

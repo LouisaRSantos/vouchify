@@ -46,6 +46,7 @@ class CheckDrInErp
         try {
             VoucherRequest::query()
                 ->where('stage', 'filed')
+                ->where('source', '!=', 'import') // imported requests are never BOS-checked (slice 12b)
                 ->where(fn ($q) => $q->where('erp_status', 'pending')
                     ->when($recheck, fn ($q) => $q->orWhere(fn ($q) => $q
                         ->whereIn('erp_status', ['no_data', 'no_match'])

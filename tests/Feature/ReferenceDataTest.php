@@ -108,8 +108,8 @@ class ReferenceDataTest extends TestCase
         IssueType::forgetCached();
 
         $items = $this->admin()->getJson('/api/issue-types')->json('items');
-        $this->assertSame(['returned_breakages', 'breakages', 'underserved', 'others'], array_column($items, 'code'));
-        $this->assertFalse($items[3]['is_active']);
+        $this->assertSame(['returned_breakages', 'un_served', 'wrong_sku_delivered', 'underweight', 'others'], array_column($items, 'code'));
+        $this->assertFalse($items[4]['is_active']);
         $this->assertSame([], $this->admin()->getJson('/api/return-reasons')->json('items'));
     }
 
@@ -210,7 +210,7 @@ class ReferenceDataTest extends TestCase
         IssueType::cached();
         $id = IssueType::where('code', 'others')->value('id');
 
-        $this->admin()->patchJson("/api/issue-types/{$id}", ['name' => 'BREAKAGES'])->assertStatus(422);
+        $this->admin()->patchJson("/api/issue-types/{$id}", ['name' => 'UN-SERVED'])->assertStatus(422);
 
         $admin = $this->admin();
         $this->assertMaxQueries(1, fn () => $admin->patchJson("/api/issue-types/{$id}", ['name' => 'Others', 'is_active' => true])->assertOk());

@@ -18,12 +18,12 @@ class ReferenceSchemaTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_seeder_creates_the_four_issue_types_all_active(): void
+    public function test_seeder_creates_the_five_issue_types_all_active(): void
     {
         $this->seed(IssueTypeSeeder::class);
 
         $this->assertSame(
-            ['breakages', 'others', 'returned_breakages', 'underserved'],
+            ['others', 'returned_breakages', 'un_served', 'underweight', 'wrong_sku_delivered'],
             IssueType::orderBy('code')->pluck('code')->all(),
         );
         $this->assertSame(0, IssueType::where('is_active', false)->count());
@@ -52,7 +52,7 @@ class ReferenceSchemaTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(4, IssueType::count());
+        $this->assertSame(5, IssueType::count());
         $this->assertSame(count(Setting::DEFAULTS), Setting::count());
     }
 

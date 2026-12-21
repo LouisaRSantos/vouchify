@@ -40,6 +40,7 @@ class CreateShopifyVoucher
             ->join('customers as c', 'c.id', '=', 'r.customer_id')
             ->leftJoin('vouchers as v', 'v.request_id', '=', 'r.id')
             ->where('r.stage', 'approved')
+            ->where('r.source', '!=', 'import') // imported requests never get a new code (slice 12b)
             ->whereNull('r.deleted_at')
             ->where(fn ($q) => $q->whereNull('v.id')
                 ->orWhere(fn ($q) => $q->whereIn('v.status', ['pending', 'failed'])

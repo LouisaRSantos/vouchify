@@ -53,7 +53,7 @@ class RequestDetailTest extends TestCase
         $c = Customer::firstOrCreate(['email' => 'maria@example.com'], ['name' => 'Maria Santos']);
         $r = VoucherRequest::create([
             'ticket_no' => "RTV-{$this->n}-{$this->n}", 'customer_id' => $c->id, 'dr_no' => "DR{$this->n}", 'customer_dr' => "DR{$this->n}",
-            'shopify_order_name' => 'CRS45500', 'dr_date' => '2026-12-18', 'issue_type_id' => IssueType::where('code', 'breakages')->value('id'),
+            'shopify_order_name' => 'CRS45500', 'dr_date' => '2026-12-18', 'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'),
             'pcs_claimed' => 71, 'source' => 'customer', 'stage' => 'filed', 'account_specialist_id' => $specialist?->id, 'notes' => 'Trays came cracked',
         ]);
         RequestEvent::record($r->id, 'filed', 'staff', $specialist?->id, null, 'filed');
@@ -85,8 +85,8 @@ class RequestDetailTest extends TestCase
             ->assertJsonPath('request.dr', 'DR1')
             ->assertJsonPath('request.order', 'CRS45500')
             ->assertJsonPath('request.delivered', '2026-12-18')
-            ->assertJsonPath('request.issue', 'Breakages')
-            ->assertJsonPath('request.issue_code', 'breakages')
+            ->assertJsonPath('request.issue', 'Wrong SKU delivered')
+            ->assertJsonPath('request.issue_code', 'wrong_sku_delivered')
             ->assertJsonPath('request.pcs', 71)
             ->assertJsonPath('request.notes', 'Trays came cracked')
             ->assertJsonPath('request.check.status', 'ok')

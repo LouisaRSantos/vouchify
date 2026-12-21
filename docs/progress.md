@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 12a (sheet import, dry run), then the order the user chose (2026-12-21): 12b, 16 (In-place navigation), 14 (People and roles), 10a and 10b (RA endpoint and Covered), 15 (Customer BOS codes), 13 (System configuration). The user decides when to start each; no plan beyond 11 is approved yet. Slice 11 is done.
+**Next:** the order the user chose (2026-12-21): 16 (In-place navigation), 14 (People and roles), 10a and 10b (RA endpoint and Covered), 15 (Customer BOS codes), 13 (System configuration). The user decides when to start each; no plan beyond 12 is approved yet. Slice 12 is done.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -69,7 +69,10 @@ reorder or split them when planning.
 - [x] 11. Customer refresh (`RefreshShopifyCustomers`), in two parts
   - [x] 11a. The job (done 2026-12-21): `RefreshShopifyCustomers` (nightly 02:00, reads only) and `vouchify:refresh-customers`; `Shopify::customersPage`. First live load: 1,967 read, 1,961 added, 5 without email skipped, 0 clashes. Migration `000014` then added `first_name`, `last_name`, `store_code` (the default address company, null if none); all 1,962 linked rows reloaded (1,961 first names, 1,843 store codes). No new routes. Phone is not available (app not approved). Rules in `docs/rules.md`, Customers.
   - [x] 11b. The Customers screen (done 2026-12-21): `/customers` shell (1 query) and `GET /api/customers` (3 queries: auth, counts, page; 30 to 115 ms in a sandbox), `customers.manage`. Name, email, store code and Shopify ID, search, sort, 25 a page, last sync time. Checked in headless Chromium on desktop and phone. Left out: City, Orders, Spent, Claims, vouchers, filters, Sync now (`docs/design.md`, Customers).
-- [ ] 12. Sheet import
+- [ ] 12. Sheet import, in two parts (live sheet, kept in sync because the old form keeps running beside Vouchify)
+  - [x] 12a. Dry run (done 2026-12-21): `GoogleSheet` (service account, read only), `vouchify:import-sheet --dry-run [--file=]`, `config/sheets.php`. Writes nothing; no routes. First live read: 5,563 rows, 14 s. Findings in `docs/rules.md`, Old data import.
+  - [x] 12b-1. The import (done 2026-12-21): `SheetImporter`, `vouchify:import-sheet` (without `--dry-run`), migration `000015` (`row_hash`, issue types renamed to the sheet's), imports skipped by `CheckDrInErp` and `CreateShopifyVoucher`. Local run: 5,562 requests (167 returned, 100 filed, 2 endorsed, 9 approved, 5,284 issued), 5,284 vouchers (active, the usage sync checks them), 3 customers and 4 inactive users created; 1 row skipped (email `cust`); a second run changes nothing (2 s). No routes. Rules in `docs/rules.md`, Old data import.
+  - [x] 12b-2. The scheduled sync (done 2026-12-21): job `SyncSheetRequests` every 15 minutes, setting `sheet_sync_on` (default off, set with `vouchify:set-setting`, left off by the user's choice). No `sync_runs` row for a run that changed nothing; a `used` request is never taken back. No routes.
 - [ ] 13. System configuration (added by the user, 2026-12-21, runs beside slice 9): a Settings screen under System for the
   values that today need `php artisan vouchify:set-setting`. Investigate what belongs there, plan, then design and build.
   Plan not yet approved.
