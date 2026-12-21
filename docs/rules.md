@@ -58,5 +58,6 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
 - **AS per customer.** Is each customer assigned one fixed AS?
 - **RA.** Are the ERP `dr_ret_*` columns the RA? If yes, an RA request is a DR with `dr_ret_pcs > 0` and no request.
 - **Sheet values.** Distinct values of `type_of_concern`, `checker_status`, `approval_status`, `unit`.
+- **Return reasons.** The list of reasons for RA-created requests. The table exists and is empty.
 - **Extra staff roles.** Finance, read-only viewer, others?
 - **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.

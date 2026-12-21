@@ -10,6 +10,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 ## Setup that makes the budget possible
 - `SESSION_DRIVER=file` and `CACHE_STORE=file`, in `.env.example` and in `.env`. The database
   drivers would spend the whole budget on the session alone. Claude cannot edit `.env`: ask the user to.
+- OPcache on for the local PHP, including the CLI one that `php artisan serve` uses:
+  `zend_extension=opcache`, `opcache.enable=1`, `opcache.enable_cli=1`. Without it, even `/up`
+  takes about 500 ms (framework compile); with it a bare page is about 30 ms warm.
 - `phpunit.xml` already uses `array` for both.
 - `QUEUE_CONNECTION=database` stays. Dispatching a job from a request is 1 query: count it in the plan.
 

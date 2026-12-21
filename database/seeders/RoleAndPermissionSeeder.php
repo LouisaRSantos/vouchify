@@ -1,0 +1,52 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Permission;
+use App\Models\Role;
+use Illuminate\Database\Seeder;
+
+class RoleAndPermissionSeeder extends Seeder
+{
+    /** @var array<string, array{string, string}> code => [name, group] */
+    private const PERMISSIONS = [
+        'requests.verify' => ['Verify requests', 'Work'],
+        'requests.approve' => ['Approve requests', 'Work'],
+        'requests.view_all' => ['View all requests', 'Work'],
+        'vouchers.view' => ['View vouchers', 'Work'],
+        'ra.manage' => ['Manage RA requests', 'Work'],
+        'customers.manage' => ['Manage customers', 'Reference data'],
+        'reference.manage' => ['Manage reference data', 'Reference data'],
+        'users.manage' => ['Manage users and roles', 'System'],
+        'logs.view' => ['View activity logs', 'System'],
+    ];
+
+    /** @var array<string, array{string, list<string>|null}> code => [name, default grants; null = all] */
+    private const ROLES = [
+        'admin' => ['Admin', null],
+        'account_specialist' => ['Account Specialist', [
+            'requests.verify', 'requests.approve', 'requests.view_all', 'vouchers.view', 'ra.manage',
+        ]],
+        'logistics' => ['Logistics', ['requests.approve', 'vouchers.view']],
+    ];
+
+    /**
+     * Safe to run twice. Permissions are kept in step with this list; a role gets its default
+     * grants only when it is first created, so a re-run never undoes an admin's changes.
+     */
+    public function run(): void
+    {
+        $ids = [];
+        foreach (self::PERMISSIONS as $code => [$name, $group]) {
+            $ids[$code] = Permission::updateOrCreate(['code' => $code], ['name' => $name, 'group' => $group])->id;
+        }
+
+        foreach (self::ROLES as $code => [$name, $grants]) {
+            $role = Role::firstOrCreate(['code' => $code], ['name' => $name, 'is_system' => true]);
+
+            if ($role->wasRecentlyCreated) {
+                $role->permissions()->sync($grants === null ? array_values($ids) : array_map(fn (string $c) => $ids[$c], $grants));
+            }
+        }
+    }
+}

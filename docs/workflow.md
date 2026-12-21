@@ -20,6 +20,7 @@ End by asking for the OK, in a paragraph of its own. Build nothing until the use
 ## 3. Build one small slice
 - One slice is one route, one job, or one group of tables, with its tests. If the plan needs about
   8 files or two routes, split it and propose the split.
+- A table is created in the slice that first uses it, not up front.
 - Stay inside the plan. If something unplanned comes up, stop and say so.
 - No bulk or looped writes to Shopify. No edits to `.env`. No feature the user did not ask for.
 

@@ -65,6 +65,14 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Requests over the 200 ms budget. Written by App\Http\Middleware\QueryBudget.
+        'budget' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/budget.log'),
+            'level' => 'warning',
+            'replace_placeholders' => true,
+        ],
+
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
