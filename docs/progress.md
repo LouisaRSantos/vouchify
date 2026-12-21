@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 2d, the phone bar with the egg dock. Post the plan and wait for the OK before building.
+**Next:** Slice 3, reference data screens. Post the plan and wait for the OK before building.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -23,7 +23,9 @@ reorder or split them when planning.
   Google OAuth client in `.env` (the user adds it). Customers wait on the customer sign-in Open item.
 - [x] 2c. Permission checks and the staff shell (done 2026-12-21): cached permissions (0 queries), `config/pages.php`,
   `GET /api/me`, top bar or sidebar (6+ pages), account menu, skeleton nav, placeholder home
-- [ ] 2d. Phone: top bar details and the bottom bar with the egg dock (File / Find), tabs, count badges, hides with the keyboard
+- [x] 2d. Phone bar (done 2026-12-21): tabs from `/api/me` (Me tab, or 3 + More at 6+ pages), count badges (`counts`, empty until
+  screens exist), hides with the keyboard. The Find egg shows only once `requests.index` exists (`find` in `/api/me`).
+  Left for later: Alerts tab and bell (no notifications yet), top-bar back button, Find box, File egg (customers).
 - [ ] 3. Reference data screens
 - [ ] 4. Filing a request
 - [ ] 5. ERP check (`CheckDrInErp`)

@@ -165,6 +165,19 @@ class ShellTest extends TestCase
         $this->assertSame(['key' => 'team', 'label' => 'People and roles', 'group' => 'System', 'icon' => 'team', 'url' => '/people'], $pages[1]);
     }
 
+    public function test_the_find_egg_needs_a_built_request_list_and_the_permission(): void
+    {
+        $as = $this->userWithRole('account_specialist');
+        $logistics = $this->userWithRole('logistics');
+
+        $this->signedIn($as)->getJson('/api/me')->assertJsonPath('find', false)->assertJsonPath('counts', []);
+
+        $this->screen('/requests', 'requests.index');
+
+        $this->signedIn($as)->getJson('/api/me')->assertJsonPath('find', true);
+        $this->signedIn($logistics)->getJson('/api/me')->assertJsonPath('find', false);
+    }
+
     public function test_every_page_in_the_registry_asks_for_a_real_permission_and_a_route_name(): void
     {
         $codes = Permission::pluck('code')->all();
@@ -193,6 +206,7 @@ class ShellTest extends TestCase
         $response->assertOk()
             ->assertSee('id="app"', false)
             ->assertSee('id="nav"', false)
+            ->assertSee('id="bar"', false)
             ->assertSee('Log out')
             ->assertSee('Appearance')
             ->assertSee('vouchify-theme')

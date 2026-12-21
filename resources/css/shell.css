@@ -738,3 +738,214 @@ dialog.menu::backdrop { background: #2b1a0d4d; }
         }
     }
 }
+
+/* ---------- phone bar with the egg dock (820 px and under) ---------- */
+/* Source: the prototype's final cascade. Flat tabs, an orange tick and icon on the current one, a real notch in the
+   bar with the egg in it. Without the egg (no Find yet) the bar is plain. */
+[x-cloak] { display: none !important; }
+
+#bar { display: none; }
+
+@keyframes pop { from { opacity: 0; transform: translateY(1rem) scale(0.7); } }
+
+@keyframes hop {
+    0%, 100% { transform: none; }
+    25% { transform: rotate(-8deg); }
+    50% { transform: rotate(6deg); }
+    75% { transform: rotate(-3deg); }
+}
+
+@media (max-width: 820px) {
+    #app { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom, 0px)); }
+
+    /* the Me tab replaces the avatar; with More, the avatar stays */
+    #app:not(.side) #me { display: none; }
+
+    #bar {
+        --ring: light-dark(#e3d8cb, #ffffff30);
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 4;
+        display: flex;
+        justify-content: center;
+        padding: 0 0 env(safe-area-inset-bottom, 0px);
+        filter: drop-shadow(0 -4px 10px light-dark(#6b43182e, #0009));
+        pointer-events: none;
+        transition: transform 0.45s cubic-bezier(0.3, 1.1, 0.4, 1), visibility 0s;
+    }
+
+    #bar::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: var(--sheet);
+        border-top: 1px solid var(--ring);
+    }
+
+    #bar.egg::before {
+        -webkit-mask: radial-gradient(circle 2.35rem at 50% 0, #0000 97%, #000);
+        mask: radial-gradient(circle 2.35rem at 50% 0, #0000 97%, #000);
+    }
+
+    /* hidden while the keyboard is open */
+    #bar.off {
+        transform: translateY(130%);
+        visibility: hidden;
+        transition: transform 0.3s ease-in, visibility 0s 0.3s;
+    }
+
+    #bar .tabs {
+        pointer-events: auto;
+        position: relative;
+        display: flex;
+        flex: 1 1 auto;
+        max-width: 36rem;
+        height: 4.3rem;
+        padding: 0.35rem 0.25rem;
+    }
+
+    #bar .gap { flex: 0 0 5.4rem; }
+
+    #bar .t {
+        position: relative;
+        display: grid;
+        flex: 1 1 0;
+        place-content: start center;
+        justify-items: center;
+        gap: 0.45rem;
+        padding-top: 0.85rem;
+        border-radius: 1.75rem;
+        color: var(--mute);
+        font-size: max(13px, 0.8125rem);
+        font-weight: 600;
+        line-height: 1;
+        text-decoration: none;
+        -webkit-tap-highlight-color: transparent;
+        transition: color 0.3s ease-in-out;
+        animation: pop 0.5s calc(0.12s + var(--k) * 0.06s) cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+    }
+
+    #bar .t .ic {
+        width: 1.5rem;
+        height: 1.5rem;
+        stroke-width: 1.9;
+        transition: transform 0.45s cubic-bezier(0.3, 1.8, 0.5, 1);
+    }
+
+    #bar .t:active .ic { transform: scale(0.85); }
+
+    #bar .t[aria-current] {
+        color: var(--ink);
+        font-weight: 800;
+    }
+
+    #bar .t[aria-current] .ic { color: light-dark(#e98300, #ffb84d); }
+
+    #bar .t[aria-current]::before {
+        content: '';
+        position: absolute;
+        top: -0.34rem;
+        left: 50%;
+        width: 1.6rem;
+        height: 0.22rem;
+        margin-left: -0.8rem;
+        border-radius: 0 0 0.2rem 0.2rem;
+        background: #ff9a00;
+    }
+
+    #bar :focus-visible { outline-offset: -4px; }
+
+    #bar .t[aria-current]:focus-visible { outline-color: #ff9a00; }
+
+    /* count badge */
+    #bar .cnt {
+        position: absolute;
+        top: 0.35rem;
+        right: calc(50% - 1.45rem);
+        min-width: 1.5rem;
+        height: 1.5rem;
+        padding: 0 0.4rem;
+        border-radius: 1rem;
+        background: #b3261e;
+        box-shadow: 0 0 0 0.16rem var(--sheet);
+        color: #fff;
+        font: 700 max(13px, 0.8125rem) / 1.5rem 'Plus Jakarta Sans', sans-serif;
+        font-style: normal;
+        text-align: center;
+    }
+
+    #bar .t[href='/home'] .cnt {
+        background: #ff9a00;
+        color: #2b1a0d;
+    }
+
+    /* the egg sits in the notch */
+    #bar .cta {
+        position: absolute;
+        left: 50%;
+        top: -2rem;
+        display: grid;
+        justify-items: center;
+        width: 5.4rem;
+        margin: 0 0 0 -2.7rem;
+        color: var(--ink);
+        font-size: max(13px, 0.8125rem);
+        line-height: 1;
+        pointer-events: auto;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    #bar .cta::before {
+        content: '';
+        position: absolute;
+        top: -0.35rem;
+        left: 50%;
+        width: 4.7rem;
+        height: 4.7rem;
+        margin-left: -2.35rem;
+        border-radius: 50%;
+        background: var(--sky);
+        box-shadow: inset 0 0 0 1px var(--ring), inset 0 3px 8px -4px light-dark(#6b431833, #0008);
+        clip-path: inset(50% 0 0 0);
+    }
+
+    #bar .cta > * { position: relative; }
+
+    #bar .cta .egg {
+        width: 3rem;
+        height: 3.6rem;
+        margin-top: 0.35rem;
+        overflow: visible;
+        transform-origin: 50% 92%;
+        animation: hop 0.9s 0.15s ease-in-out;
+    }
+
+    #bar .cta .ei {
+        position: absolute;
+        top: 1.55rem;
+        display: grid;
+        place-items: center;
+        min-width: 1.4rem;
+        color: #2b1a0d;
+    }
+
+    #bar .cta .ei .ic {
+        width: 1.3rem;
+        height: 1.3rem;
+        stroke-width: 2.6;
+    }
+
+    #bar .cta b {
+        margin-top: 1.2rem;
+        font-weight: 800;
+    }
+}
+
+@media (max-width: 380px) {
+    #bar.egg .t:not([aria-current]) span:not(.gap) { font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #bar, #bar .t, #bar .cta .egg { animation: none; transition: none; }
+}

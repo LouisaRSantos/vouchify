@@ -62,6 +62,38 @@
     </header>
     <main id="main" tabindex="-1">@yield('content')</main>
 
+    {{-- Phone bar (820 px and under). The tabs and the egg are drawn from GET /api/me. --}}
+    <nav id="bar" aria-label="Main" :class="{ off: typing, egg: me?.find }" x-show="me" x-cloak>
+        <div class="tabs">
+            <template x-for="(t, i) in tabs" :key="t.key">
+                <span class="tw" style="display: contents">
+                    <span class="gap" aria-hidden="true" x-show="me?.find && i === Math.ceil(tabs.length / 2)"></span>
+                    <template x-if="t.url">
+                        <a class="t new" :style="'--k:' + i" :href="t.url" :aria-current="t.key === key ? 'page' : null"
+                           :aria-label="count(t) ? t.label + ', ' + count(t) : null">
+                            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[t.icon]"/></svg>
+                            <span x-text="t.label"></span>
+                            <i class="cnt" x-show="count(t)" x-text="count(t)" aria-hidden="true"></i>
+                        </a>
+                    </template>
+                    <template x-if="!t.url">
+                        <button class="t new" :style="'--k:' + i" type="button" @click="tab(t, $el)">
+                            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[t.icon]"/></svg>
+                            <span x-text="t.label"></span>
+                        </button>
+                    </template>
+                </span>
+            </template>
+        </div>
+        <template x-if="me?.find">
+            <button class="cta" type="button" aria-label="Find a request by DR, VR or name" @click="$el.querySelector('.egg').animate([{ transform: 'none' }, { transform: 'scale(1.1,.86)', offset: .3 }, { transform: 'scale(.95,1.08) translateY(-.2rem)', offset: .6 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' })">
+                <svg class="egg" viewBox="0 0 60 72" aria-hidden="true"><circle cx="30" cy="36" r="26" fill="#ff9a00"/><path d="M56 36A26 26 0 0 1 10 52.600 26 26 0 0 0 51.500 21.500 26 26 0 0 1 56 36Z" fill="#e98300"/><ellipse cx="19" cy="25" rx="3.200" ry="6" transform="rotate(40 19 25)" fill="#ffc877"/></svg>
+                <span class="ei"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.search"/></svg></span>
+                <b>Find</b>
+            </button>
+        </template>
+    </nav>
+
     <dialog class="menu" x-ref="menu" @click="$event.target === $el && $el.close()" @close="$refs.me.removeAttribute('aria-expanded')">
         <template x-if="me">
             <div class="np">
@@ -88,6 +120,17 @@
                 </div>
             </div>
         </template>
+    </dialog>
+
+    {{-- "More" on a phone: the pages that did not fit in the bar --}}
+    <dialog class="menu" x-ref="more" @click="$event.target === $el && $el.close()" aria-label="More pages">
+        <div class="np"><div class="pl2">
+            <template x-for="p in pages.slice(3)" :key="p.key">
+                <a class="mi" :href="p.url">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[p.icon]"/></svg><span x-text="p.label"></span>
+                </a>
+            </template>
+        </div></div>
     </dialog>
 </div>
 <div id="flood" aria-hidden="true"></div>

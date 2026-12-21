@@ -36,6 +36,10 @@ class MeController extends Controller
             'email' => $user->email,
             'role' => $user->roleName(),
             'pages' => $pages,
+            // the phone bar's egg: Find, once there is a request list to search
+            'find' => Route::has('requests.index') && $user->hasPermission('requests.view_all'),
+            // badge numbers by page key, e.g. ['requests' => 3]; nothing to count until those screens exist
+            'counts' => (object) [],
         ]);
     }
 }

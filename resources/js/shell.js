@@ -18,6 +18,9 @@ const icons = {
     team: 'M9 11a3.5 3.5 0 1 0-.01 0M2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14c2.500.700 3.500 3 3.500 6',
     logs: 'M12 7v5l3 2M12 3a9 9 0 1 0 .01 0',
     exit: 'M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9.500',
+    search: 'M11 4a7 7 0 1 0 .01 0M16 16l5 5',
+    me: 'M12 4a4 4 0 1 0 .01 0M4 21c0-5 4-7 8-7s8 2 8 7',
+    more: 'M5.500 4.500h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM14.500 4.500h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM5.500 13.500h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM14.500 13.500h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z',
     sun: 'M12 8a4 4 0 1 0 .01 0M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400',
 };
 
@@ -58,6 +61,7 @@ Alpine.data('shell', () => ({
     me: null,
     pages: [],
     key: '',
+    typing: false, // a text box has focus (the keyboard is open on a phone): the bottom bar steps aside
     // the last layout, so the sidebar is already there on the first paint (the layout also sets these classes)
     side: store.get('vouchify-side') === 1,
     mini: store.get('vouchify-mini') ?? innerWidth < 1180,
@@ -66,8 +70,35 @@ Alpine.data('shell', () => ({
         return this.pages.find((p) => p.key === this.key)?.label ?? '';
     },
 
+    // phone tabs: up to 5 pages show as they are, plus Me. More pages: the first 3 plus More (Me stays in the top bar)
+    get tabs() {
+        const p = this.pages;
+        return p.length > 5
+            ? [...p.slice(0, 3), { key: 'more', label: 'More', icon: 'more' }]
+            : [...p, { key: 'me', label: 'Me', icon: 'me' }];
+    },
+
+    count(t) {
+        return this.me?.counts?.[t.key] || 0;
+    },
+
+    tab(t, el) {
+        if (t.key === 'me') this.openMenu(el);
+        else this.openMore();
+    },
+
+    openMore() {
+        const m = this.$refs.more;
+        m.className = 'menu';
+        m.style.cssText = '';
+        m.showModal();
+    },
+
     async init() {
         this.key = this.$root.dataset.k;
+        const field = (e) => e.target.closest('input:not([type=checkbox],[type=radio],[type=button],[type=submit]), textarea, select');
+        addEventListener('focusin', (e) => (this.typing = !!field(e)));
+        addEventListener('focusout', () => (this.typing = false));
 
         // the yolk bar follows the current page: after the nav draws, after the menu folds, and on resize
         this.$watch('pages', () => this.$nextTick(() => this.yolk()));
@@ -125,9 +156,8 @@ Alpine.data('shell', () => ({
     },
 
     // opens under the avatar (top bar) or above it (sidebar, bottom of the screen); a bottom sheet on phones
-    openMenu() {
+    openMenu(btn = this.$refs.me) {
         const menu = this.$refs.menu;
-        const btn = this.$refs.me;
         const q = btn.getBoundingClientRect();
         const up = q.top > innerHeight / 2;
 
@@ -137,7 +167,7 @@ Alpine.data('shell', () => ({
             : `${q.bottom + 12}px ${Math.max(12, document.documentElement.clientWidth - q.right)}px auto auto`;
         menu.style.maxHeight = (up ? q.top : innerHeight - q.bottom) - 24 + 'px';
         menu.style.transformOrigin = up ? '0 100%' : '100% 0';
-        btn.setAttribute('aria-expanded', 'true');
+        this.$refs.me.setAttribute('aria-expanded', 'true');
         menu.showModal();
     },
 }));
