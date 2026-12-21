@@ -1,0 +1,347 @@
+# Vouchify Phase 1: data and ERD
+
+Dec 20, 2026 · @Louisa
+
+## What the sample data shows
+
+The DR number is the key that ties everything together: the sheet, the ERP and the Shopify order all share it.
+
+| Finding | Evidence in the sample | What it means for the design |
+| --- | --- | --- |
+| The sheet’s `si_number` is the ERP `dr_no` | `MADBDR0000004902` in both | Join the ERP on `dr_no`, never on `dr_cust_no` (it does not match Shopify) |
+| The voucher code is built from the DR | DR `MADBDR0000004902` → code `MAD004902`; `VICBDR0000004363` → `VIC004363` | Code = first 3 letters + last 6 digits. One DR can only ever make one code, which already enforces one voucher per DR |
+| One DR has many ERP rows, one per SKU | `net_delivered` is per line item | Always group by `dr_no`; keep the per-SKU lines inside a request |
+| `dr_unit_price` is per selling unit (pack or tray), not per egg | 3 qty = 30 pcs at ₱123.30; 17 qty = 102 pcs and `dr_ret_amount` ₱1,285.20 = 17 × ₱75.60 | Price per piece = unit price × qty ÷ pcs, worked out on each ERP line, so pack sizes never need to be known. Pieces × unit price would overpay by up to 30 times |
+| Approved amounts match a per-egg price | ₱660 for 75 pcs = ₱8.80; ₱990 for 120 pcs = ₱8.25 | Amount = pieces × price per egg of that SKU, rounded to 2 decimals |
+| `order_reference` is the Shopify order name | `CRS39175` | Store it; it is how staff find the order in Shopify |
+| `customer_ID` is the Shopify customer ID, saved as a number | `917283645102` | Store Shopify IDs as text, never as a number, so long IDs are not rounded |
+| Photos are Google Drive links | `DocId=1bEWXN9…` | Import them as links; new uploads go to the app’s own storage |
+| No usage tracking today | Nothing in the sheet says a code was used | New in Vouchify: `used_at` and the order that used it, read from Shopify |
+
+**Shopify voucher settings today** (from your screenshots), which Vouchify will copy when it creates codes:
+
+- Fixed peso amount off, locked to one customer.
+- No minimum purchase.
+- Usable 1 time in total, and once per customer.
+- Combines with order discounts.
+- No end date.
+
+## ERD
+
+*Diagram: Every claim is one request on one DR, linked to both systems (Vouchify ERD · 17 tables in 4 groups, 2 outside systems)*
+
+A request is one claim on one DR. Staff reach it through their role’s permissions, and the customer masterlist ties the Shopify email and ID to the ERP customer code. Its SKU lines are copied from the ERP when it is checked, and an approved request makes exactly one voucher, which Shopify turns into a code and later reports as used.
+
+## Tables, column by column
+
+Vouchify’s own database holds 17 tables in four groups: access, master data, requests and system. The ERP stays read-only through a second Laravel connection (`erp`), and Shopify keeps owning customers, orders and discounts; Vouchify stores only their IDs.
+
+### users: staff who sign in
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| name | varchar(120) |  |
+| email | varchar(190), unique | Company email, as in `account_specialist` and `approver_email` |
+| password | varchar(255) | Hashed by Laravel |
+| role\_id | FK roles | One role per person |
+| is\_active | boolean | Turn off instead of deleting, so history keeps the name |
+| last\_login\_at | timestamp, null |  |
+
+### roles
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | int, PK |  |
+| code | varchar(40), unique | admin, account\_specialist, logistics |
+| name | varchar(60) | As shown on People and roles |
+| is\_system | boolean | Built-in roles cannot be deleted |
+
+### permissions
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | int, PK |  |
+| code | varchar(60), unique | e.g. requests.verify, requests.approve, requests.view\_all, vouchers.view, customers.manage, reference.manage, users.manage, logs.view, ra.manage |
+| name | varchar(100) |  |
+| group | varchar(40) | Work, Reference data, System: groups the checkboxes on screen |
+
+### role\_permissions: which role can do what
+
+| Column | Type | Note |
+| --- | --- | --- |
+| role\_id | FK roles | Primary key together with permission\_id |
+| permission\_id | FK permissions |  |
+
+The code checks permissions, never role names, so a new role needs no code change. Customers are not in `users`: they sign in on their own guard and only ever see their own data.
+
+### customers: the customer masterlist
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| email | varchar(190), unique | Sign-in and the Shopify match. One Shopify account per mother branch |
+| shopify\_customer\_id | varchar(32), unique, null | Text, not a number |
+| name | varchar(150) | The mother branch’s name |
+| phone | varchar(30), null |  |
+| account\_specialist\_id | FK users, null | Only if each customer has a fixed AS (question 3) |
+| is\_active | boolean |  |
+| last\_login\_at | timestamp, null |  |
+| synced\_at | timestamp, null | Last refresh from Shopify |
+
+### customer\_bos\_codes: the ERP codes under each customer
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| customer\_id | FK customers |  |
+| bos\_cust\_no | varchar(50), unique | `dr_cust_no` in `net_delivered` |
+| branch\_name | varchar(150), null |  |
+| is\_mother | boolean | The branch that owns the Shopify account |
+| source | enum: history, manual, sync | How the code was found |
+| confirmed\_at | timestamp, null | Set when an admin checks it; codes from history start unconfirmed |
+
+Together these two tables are the customer masterlist: Shopify knows the mother branch by email and ID, the ERP knows each branch by its code.
+
+The codes are filled in three steps. First, every Shopify customer is imported with no code. Next, the old sheet fills most of them (`source = history`): each row has an email and a DR, and that DR’s `dr_cust_no` in the ERP is the customer’s code. Last, an admin maps the rest by hand. Until a customer has a code, a new request is still accepted but flagged for the AS to check the DR by eye; once codes exist, a DR whose `dr_cust_no` is not one of the customer’s codes is blocked.
+
+### order\_drs: which DRs belong to a Shopify order
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| shopify\_order\_name | varchar(20), index | e.g. `CRS39175` |
+| dr\_no | varchar(50) | One order can have several DRs |
+| source | enum: bos\_api, erp | The BOS API today; `net_delivered` once it has the CRS column |
+| fetched\_at | timestamp |  |
+
+Unique on `shopify_order_name` + `dr_no`. Vouchify asks BOS once per order and keeps the answer, so filing stays fast and the claim form can list an order’s DRs for the customer to pick.
+
+### issue\_types: reference list
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | int, PK |  |
+| code | varchar(30), unique | returned\_breakages, breakages, underserved, others |
+| name | varchar(60) | As shown to customers |
+| is\_active | boolean |  |
+
+### return\_reasons
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | int, PK |  |
+| code | varchar(30), unique | For RA-created requests |
+| name | varchar(60) |  |
+| is\_active | boolean |  |
+
+### voucher\_requests: one claim on one DR
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| ticket\_no | varchar(20), unique | Keeps the old `RTV…` numbers; new ones generated |
+| customer\_id | FK customers |  |
+| dr\_no | varchar(50), index | Looked up in BOS from the Shopify order (CRS), e.g. `MADBDR0000004902` |
+| shopify\_order\_name | varchar(20), null | e.g. `CRS39175` |
+| dr\_date | date | `si_date` in the sheet |
+| issue\_type\_id | FK issue\_types |  |
+| pcs\_claimed | int | What the customer says |
+| pcs\_erp | int, null | What the ERP shows, copied at check time |
+| amount\_computed | decimal(12,2) | Sum of the request’s lines |
+| amount\_approved | decimal(12,2), null | What Logistics or the AS approves |
+| source | enum: customer, ra, import |  |
+| stage | enum: filed, returned, endorsed, approved, issued, rejected, covered |  |
+| auto\_validated | boolean | ERP pieces matched the claim |
+| account\_specialist\_id | FK users, null | Who should verify |
+| endorsed\_by, endorsed\_at | FK users, timestamp | The app checks that endorser and approver differ |
+| approved\_by, approved\_at | FK users, timestamp |  |
+| covered\_by\_id | FK voucher\_requests, null | Closed as “Covered by” another request |
+| remarks | text, null | Staff remarks shown to the customer |
+| legacy\_form\_id | varchar(100), null | `google_forms_id`, for tracing imports |
+| created\_at, updated\_at, deleted\_at | timestamps | Soft delete only |
+
+### request\_lines: the ERP SKU lines behind the amount
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| request\_id | FK voucher\_requests |  |
+| item\_code | varchar(50) | `dr_item_code` |
+| pcs | int | Pieces claimed on this SKU |
+| price\_per\_pc | decimal(12,4) | `dr_unit_price × qty ÷ pcs` from the same ERP line: net columns, or the return columns when net is 0 |
+| amount | decimal(12,2) | pcs × price\_per\_pc, rounded |
+
+The lines are copied from the ERP when the request is checked, so a later ERP change never changes an approved amount.
+
+### request\_photos
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| request\_id | FK voucher\_requests |  |
+| source | enum: upload, drive | Drive for imported rows |
+| path | varchar(255) | Storage path or Drive file ID |
+
+### vouchers: one per approved DR
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| request\_id | FK voucher\_requests, unique |  |
+| customer\_id | FK customers |  |
+| dr\_no | varchar(50), unique | The database itself blocks a second voucher on a DR |
+| code | varchar(20), unique | e.g. `MAD004902` |
+| amount | decimal(12,2) |  |
+| shopify\_discount\_id | varchar(64), unique, null | `gid://shopify/DiscountCodeNode/…` |
+| status | enum: pending, active, used, failed | pending until Shopify confirms; failed keeps the error for a retry |
+| issued\_at, emailed\_at | timestamps, null |  |
+| used\_at | timestamp, null | New: from Shopify |
+| used\_order\_name | varchar(20), null | The order that used it |
+| checked\_at | timestamp, null | Last usage check |
+
+### request\_events: the activity log
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| request\_id | FK voucher\_requests, index |  |
+| actor\_type | enum: customer, staff, system | system = ERP check, Shopify, import |
+| actor\_id | bigint, null | users.id or customers.id |
+| action | varchar(40) | filed, returned, endorsed, approved, code\_created, emailed, used… |
+| from\_stage, to\_stage | varchar(20), null |  |
+| note | text, null |  |
+| meta | json, null | e.g. the ERP pieces seen |
+| created\_at | timestamp | Never updated |
+
+### activity\_logs: everything outside a request
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| actor\_type, actor\_id | varchar(20), bigint, null | Who did it |
+| action | varchar(60) | e.g. user.created, role.permissions\_changed, setting.changed, login |
+| subject\_type, subject\_id | varchar(60), bigint, null | What it was done to |
+| meta | json, null | Before and after values |
+| ip | varchar(45), null |  |
+| created\_at | timestamp | Never updated |
+
+### sync\_runs: background jobs
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| type | varchar(40) | erp\_check, shopify\_customers, shopify\_usage, sheet\_import |
+| status | enum: running, done, failed |  |
+| started\_at, finished\_at | timestamps |  |
+| counts | json, null | e.g. rows read, created, skipped |
+| error | text, null |  |
+
+### settings: values admins change without code
+
+| Column | Type | Note |
+| --- | --- | --- |
+| key | varchar(60), PK | e.g. auto\_approve\_limit, store\_url |
+| value | json |  |
+| updated\_by | FK users, null |  |
+| updated\_at | timestamp |  |
+
+Laravel’s own tables (sessions, jobs, failed\_jobs, notifications, cache) come with the framework.
+
+## Import mapping from the Google Sheet
+
+About 6,600 rows since November 2024 import as requests with `source = import`; approved rows also make a voucher. The import must be safe to re-run: it matches on `ticket_no` and updates instead of duplicating.
+
+| Sheet column | Goes to | Rule |
+| --- | --- | --- |
+| submission\_date | voucher\_requests.created\_at |  |
+| endorsement\_date | voucher\_requests.endorsed\_at |  |
+| account\_specialist | endorsed\_by, account\_specialist\_id | Matched to users by email; unknown emails create an inactive user |
+| name, email, customer\_ID | customers | Matched on email; `customer_ID` saved as text |
+| ticket\_number | ticket\_no | The re-run key |
+| google\_forms\_id | legacy\_form\_id |  |
+| type\_of\_concern | issue\_type\_id | Matched by name, e.g. RETURNED BREAKAGES → returned\_breakages |
+| order\_reference | shopify\_order\_name |  |
+| si\_number | dr\_no |  |
+| si\_date | dr\_date |  |
+| checker\_status | stage | Endorse → endorsed (then raised by approval\_status) |
+| qty, unit, total\_egg\_in\_pcs | pcs\_claimed | Uses `total_egg_in_pcs`, so units other than PC still give pieces |
+| images | request\_photos | `source = drive`, one row per DocId |
+| approval\_status, approver\_email, approval\_date | stage, approved\_by, approved\_at | Approved → issued when a code exists |
+| approved\_amount | amount\_approved, vouchers.amount |  |
+| voucher\_code | vouchers.code |  |
+| discount\_codeID, discount\_created\_at | vouchers.shopify\_discount\_id, issued\_at |  |
+| remarks, rtm\_remarks, concern\_details | remarks, request\_events | Kept as one “imported” event so nothing is lost |
+| account\_details, activation\_date, priceruleID, auto\_voucher\_apply, auto\_approved, auto\_approved\_at, sync\_status, last\_sync\_check | request\_events.meta | Old Apps Script fields; kept for tracing, not used by the new system |
+
+After the import, one background job asks Shopify for each imported code’s usage, so old vouchers show used or unused from day one.
+
+**Data checks the import must report, not guess:** a DR that appears on two rows, an email not found in Shopify, an amount that does not match pieces × price per egg, and a `si_number` missing from the ERP.
+
+## Questions to answer before Phase 2
+
+1. **BOS API:** the endpoint, how it signs in (key, token or network only), and a sample response for one CRS number, including an order with two DRs.
+2. **Which SKU broke?** When a DR has several SKUs, does the customer say which item, or does staff split the pieces? This decides whether the claim form asks for the item.
+3. **Account specialist:** is each customer assigned to one fixed AS? If yes, `customers.account_specialist_id` fills it automatically.
+4. **RA:** are the ERP’s `dr_ret_*` columns the RA (returns encoded at the warehouse)? If yes, “auto-create from RA” means: a DR with `dr_ret_pcs > 0` and no request yet.
+5. **All the values in use:** the distinct values of `type_of_concern`, `checker_status`, `approval_status` and `unit` across the 6,600 rows, so the import maps every one.
+6. **Customer sign-in:** do customers sign in to Vouchify with their Shopify email (a one-time link by email), or only open a link sent to them?
+7. **Roles:** any staff role besides admin, account specialist and logistics, such as finance or a read-only viewer?
+
+Settled: amounts are computed per piece; one DR belongs to one customer; one Shopify order can have several DRs, found through the BOS API by CRS number for now; customer BOS codes start empty and are mapped later, first from the old sheet.
+
+# Phase 2: process flow
+
+*Diagram: Matching claims under the limit skip straight to approval (Request flow · 3 people, 4 automatic steps)*
+
+Every claim passes the same automatic ERP check; only claims that do not match, or are over the limit, need the AS and Logistics. RA requests enter at the AS and skip Logistics.
+
+## Stages: who moves a request, and what runs on its own
+
+A request moves through 5 working stages and ends issued, covered or rejected. People make the decisions; the system does every lookup, calculation, code and email.
+
+| Stage (shown as) | Who acts | Can move to | Runs on its own |
+| --- | --- | --- | --- |
+| filed (To verify) | Account specialist | returned, endorsed; approved for RA requests | On entry: order → DRs from BOS, ERP lines and amount, customer-code check, one-open-request-per-DR check |
+| returned (Needs a fix) | Customer | filed | Email to the customer with the AS’s remarks |
+| endorsed (Logistics) | Logistics | approved; back to filed with remarks | Logistics is notified |
+| approved | System | issued | Shopify code created; retried if Shopify fails |
+| issued (Ready) | Customer, at checkout | none; the voucher becomes used | Code emailed; usage checked every hour |
+| covered | Nobody | none | Closed because another request on the same DR was chosen |
+| rejected | Admin | none | Only for spam or a DR that is not the customer’s; the customer is emailed |
+
+**Auto-approval:** at filing, the system approves a request by itself when all three hold: the ERP pieces match the claim, the amount is at or under the `auto_approve_limit` setting, and the customer’s BOS code is confirmed. Anything else takes the normal path, still marked “Auto validated” when the pieces matched, so the AS and Logistics only need to look.
+
+**Rules the code enforces:** the person who endorses cannot approve; RA requests skip Logistics (the AS approves alone); every move writes a `request_events` row.
+
+## Background jobs: seven Laravel jobs do the system’s work
+
+Each job runs on Laravel’s queue or scheduler, writes a `sync_runs` row, and alerts the admins when it fails. All are safe to run twice.
+
+| Job | When it runs | What it does | Writes |
+| --- | --- | --- | --- |
+| LookupOrderDrs | Customer opens the claim form for an order | Asks the BOS API for the CRS order’s DRs (later: reads `net_delivered`) | `order_drs` |
+| CheckDrInErp | A request is filed or resent | Reads the DR’s lines, works out price per piece and the amount, compares pieces | `request_lines`, `pcs_erp`, `amount_computed`, `auto_validated` |
+| CreateShopifyVoucher | A request is approved | Checks Shopify for the DR’s code first, then creates it: fixed amount, this customer only, 1 use, combines with order discounts, no end date | `vouchers` (pending → active, or failed) |
+| SendVoucherEmail | The code is active | Emails the code and amount to the customer | `vouchers.emailed_at` |
+| SyncVoucherUsage | Every hour | Asks Shopify which active codes were used, and on which order | `vouchers.used_at`, `used_order_name` |
+| ScanErpReturns | Every hour | Finds DRs with `dr_ret_pcs > 0` and no request, and creates RA requests with `dr_ret_amount` | `voucher_requests` (source ra) |
+| RefreshShopifyCustomers | Every night | Adds new Shopify customers and updates names and emails | `customers` |
+
+Because the voucher code comes from the DR (`MAD004902`), a retry can never create a second code: the job finds the first one and carries on.
+
+## Special cases: what happens when the normal path breaks
+
+| Case | What Vouchify does |
+| --- | --- |
+| A DR already has a voucher | Filing is blocked: “This DR already has a voucher.” The unique index on `vouchers.dr_no` backs this up |
+| A DR already has an open customer request | Filing is blocked: “Already filed, see VR-…” |
+| An RA request is open and the customer files the same DR, same pieces | The customer’s request is auto-validated; the RA request closes as covered by it |
+| Same, but different pieces | Both stay open on one DR; the AS picks the right one, and the other closes as covered by it |
+| The customer has no BOS code yet | The request is accepted and flagged “Customer code not mapped”; it cannot be auto-approved |
+| The DR’s `dr_cust_no` is not one of the customer’s codes | Filing is blocked; the customer is told to contact their AS |
+| The BOS API or the ERP has no data for the order yet | The request stays filed, marked “ERP data pending”; the job retries every hour, and the AS can still continue by hand |
+| Shopify refuses or times out | The voucher is marked failed with the error, the request stays approved, the job retries, and admins see it on the dashboard |
+| A returned request is never fixed | After 14 days the customer gets a reminder; the request stays returned until they act or an admin rejects it |
+
+The 14-day reminder is a suggested default, kept as a setting.

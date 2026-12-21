@@ -1,0 +1,55 @@
+# Optimization
+
+How to meet the performance goals. These are strict, and code enforces them (see Enforcement).
+
+## Goals
+- Max 3 database queries per HTTP request, counting session and auth, on every connection (`erp` too).
+- Max 200 ms server time per request on localhost.
+- A module and its data on screen in under 1 second on localhost.
+
+## Setup that makes the budget possible
+- `SESSION_DRIVER=file` and `CACHE_STORE=file`, in `.env.example` and in `.env`. The database
+  drivers would spend the whole budget on the session alone. Claude cannot edit `.env`: ask the user to.
+- `phpunit.xml` already uses `array` for both.
+- `QUEUE_CONNECTION=database` stays. Dispatching a job from a request is 1 query: count it in the plan.
+
+## Where the 3 queries go
+| Request | Auth | Data | Total |
+| --- | --- | --- | --- |
+| Page shell (Blade) | 1 | 0 | 1 |
+| JSON endpoint | 1 | up to 2 | 3 |
+
+- Auth is 1 query: the user row, by session id.
+- Permission checks cost 0: read role permissions from the file cache (key by role id) and clear that
+  key whenever a role's permissions change.
+- Reference data (issue types, return reasons, settings) is read from the file cache, never per request.
+- If a route needs more than the table allows, redesign the route. Do not raise the limit.
+
+## Page pattern
+- Blade shells carry no data. Alpine.js calls `fetch` on load.
+- One JSON endpoint returns everything the module needs for first paint. No chain of dependent calls.
+- Show a skeleton at once, then fill it. Paginate every list. Return only the fields the screen shows.
+- Assets are built locally with Vite. No heavy JS libraries.
+
+## Query rules
+- Select only the columns needed. Aggregate in SQL, not in PHP.
+- Eager load or join. Turn on `Model::preventLazyLoading()` outside production.
+- Insert and catch the unique-key violation. Do not check first and then insert.
+- Do not run `exists()` and then `get()` on the same data. One query.
+- Index every column used in a `WHERE`, `JOIN` or `ORDER BY` of a hot route.
+- Never run external HTTP (Shopify, BOS) in a request path. Use a job.
+- ERP queries use the `erp` connection and count toward the same budget.
+
+## Enforcement
+Built in slice 0.
+- Budget middleware counts queries across all connections. In `local` and `testing` it throws on the
+  4th query, so the stack trace names the culprit.
+- A request over 200 ms is logged to `storage/logs/budget.log`, in every environment.
+- Every response carries a `Server-Timing` header with total time, database time and query count.
+- `assertMaxQueries($max, $callback)` in `tests/TestCase.php` checks queries for a closure,
+  such as a job or a service. Every new route test uses it with the number promised in the plan.
+
+## Measuring
+- Read the `Server-Timing` header in the browser Network tab, or with `curl -i`.
+- Time the module-on-screen goal in the browser, on a cold load and a warm load.
+- Check `storage/logs/budget.log` after a manual run. A new line means a slice is not done.

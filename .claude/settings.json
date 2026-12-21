@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.production)",
+      "Read(./.env.testing)",
+      "Edit(./.env)",
+      "Edit(./.env.local)",
+      "Edit(./.env.production)",
+      "Edit(./.env.testing)",
+      "Write(./.env)",
+      "Write(./.env.local)",
+      "Write(./.env.production)",
+      "Write(./.env.testing)",
+      "Bash(* .env)",
+      "Bash(* .env *)",
+      "Bash(* ./.env)",
+      "Bash(* ./.env *)",
+      "PowerShell(* .env)",
+      "PowerShell(* .env *)",
+      "PowerShell(* .\\.env)",
+      "PowerShell(* .\\.env *)",
+      "Bash(git push:*)",
+      "PowerShell(git push:*)",
+      "Bash(php artisan db:wipe:*)",
+      "PowerShell(php artisan db:wipe:*)"
+    ]
+  }
+}

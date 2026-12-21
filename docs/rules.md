@@ -1,0 +1,62 @@
+# Rules
+
+Business rules, one place each. Tables, columns, the stage table, background jobs and special cases are in `docs/vouchify-phase1.md`; they are not repeated here. Shopify rules are in `docs/shopify.md`.
+
+## Roles
+- Customer, Account Specialist (AS), Logistics, Admin. Staff sign in with email + password.
+- Code checks permissions, never role names.
+- Customer sign-in is undecided. Do not build it until asked.
+
+## Requests
+- One voucher per DR number: unique index on `vouchers.dr_no`, not only a code check.
+- Whoever endorses a request cannot approve it.
+- Stages: filed (To verify) -> returned or endorsed -> approved -> issued (Ready) -> used.
+  Side exits: covered, rejected. RA requests go straight to approved.
+- RA (auto-created) requests need AS approval only and skip Logistics.
+  An RA request and a customer claim on the same DR resolve with "Covered by".
+- Auto-approve only when all three hold: ERP pieces match the claim, the amount is at or under
+  the `auto_approve_limit` setting (starts at 0), and the customer's BOS code is confirmed.
+
+## Logging
+- Every request state change writes a `request_events` row: who, what, when, from and to stage.
+- Everything outside a request (users, roles, permissions, settings, logins) writes `activity_logs`
+  with before and after values in `meta`.
+- Log rows are never updated or deleted.
+
+## ERP (read-only, connection `erp`)
+- Never write to the ERP.
+- Table `net_delivered`: one row per SKU line of a DR. Key `dr_no`. One DR = one customer.
+- Join on `dr_no`. Never match `dr_cust_no` to Shopify.
+- A DR is found from the Shopify order reference (CRS number) through the company BOS API.
+  One CRS order can have several DRs.
+
+## Money
+- DECIMAL in the database, never float. No float arithmetic in PHP either.
+- Price per piece = `dr_unit_price` x `dr_net_qty` / `dr_net_pcs`, per ERP line.
+  Never assume pack sizes.
+- Voucher amount = claimed pieces x price per piece, rounded to 2 decimals.
+- Returns already in the ERP: use `dr_ret_amount`.
+- Time zone `Asia/Manila`.
+
+## Customers
+- One customer row per mother branch, keyed by email. Shopify customer IDs are stored as text.
+- BOS codes start empty and are mapped later. Unconfirmed code: accept the request, flag it,
+  never auto-approve.
+
+## Old data import (later)
+- Google Sheet, ~6.6k rows since Nov 2024.
+- Re-runnable: upsert on `ticket_no`, no duplicates. Keep `customer_ID` as text.
+- Column mapping and the data checks it must report are in `docs/vouchify-phase1.md`.
+
+## Open: do not decide these silently
+When a task touches one, stop and ask. Once answered, move the rule into a section above and delete it here.
+- **Voucher code from the DR.** Phase 1 reads it as first 3 letters + last 6 digits
+  (`MADBDR0000004902` -> `MAD004902`). Confirm the exact rule before coding it.
+- **Customer sign-in.** Shopify email with a one-time link, or only a link sent to them?
+- **BOS API.** Endpoint, how it signs in, a sample response for one CRS number and for an order with two DRs.
+- **Which SKU broke.** Does the customer name the item, or does staff split the pieces?
+- **AS per customer.** Is each customer assigned one fixed AS?
+- **RA.** Are the ERP `dr_ret_*` columns the RA? If yes, an RA request is a DR with `dr_ret_pcs > 0` and no request.
+- **Sheet values.** Distinct values of `type_of_concern`, `checker_status`, `approval_status`, `unit`.
+- **Extra staff roles.** Finance, read-only viewer, others?
+- **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.

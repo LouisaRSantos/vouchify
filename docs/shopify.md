@@ -1,0 +1,35 @@
+# Shopify
+
+Proven against the live store on 2026-12-20. Store `bounty-eggs-reseller.myshopify.com`.
+Voucher creation order (look up the DR's code first, then create) is in the CreateShopifyVoucher job in `docs/vouchify-phase1.md`.
+
+## Access
+- Admin GraphQL API, version `2026-10`. App "Vouchify" in the Dev Dashboard.
+- Scopes: `read_customers`, `read_orders`, `read_discounts`, `write_discounts`.
+  Protected customer data: Level 1, plus name and email.
+- Token: client credentials grant.
+  `POST https://{shop}.myshopify.com/admin/oauth/access_token`, form body
+  `grant_type=client_credentials&client_id=...&client_secret=...`.
+  Lasts about 24 h. Cache it for 23 h. On a 401, fetch a new one once and retry once.
+- Header `X-Shopify-Access-Token`.
+- Credentials come from `.env` (`SHOPIFY_SHOP`, `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET`)
+  through `config/services.php`. Never read `.env` directly in code.
+
+## Vouchers
+Create with `discountCodeBasicCreate`, matching the existing vouchers:
+fixed peso amount off, locked to one customer (`customerSelection.customers.add: [gid]`),
+`usageLimit: 1`, `appliesOncePerCustomer: true`, no minimum, combines with order discounts,
+no end date.
+- Always check `userErrors`. A non-empty list is a failure: log it, mark the voucher failed.
+- Customer IDs: copy them as text. Never retype them.
+
+## Used or not
+A used-up code stays `status: ACTIVE`. Decide by `asyncUsageCount`:
+0 = usable, 1 or more = used. It can lag a little, so the hourly sync is fine.
+
+## Safety on the live store
+- No bulk or looped writes without the user's explicit OK.
+- Tests that write to the live store: one 1-peso code named `TEST-VOUCHIFY-...`, locked to the
+  BIU Tester customer, ending the same day, deleted right after.
+- In automated tests, fake the HTTP calls (`Http::fake`). Tests never reach Shopify.
+- Shopify calls never run inside a page or JSON request. They run in jobs.
