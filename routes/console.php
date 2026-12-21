@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\CheckDrInErp;
+use App\Jobs\CreateShopifyVoucher;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -11,3 +12,6 @@ Artisan::command('inspire', function () {
 
 // BOS check (docs/rules.md, BOS): runs inline from the cron's schedule:run, no queue worker needed.
 Schedule::job(new CheckDrInErp)->name('check-dr-in-erp')->everyMinute()->withoutOverlapping(10);
+
+// Shopify codes (docs/shopify.md): makes the code of every approved request, at most 10 a run, retries failures.
+Schedule::job(new CreateShopifyVoucher)->name('create-shopify-voucher')->everyMinute()->withoutOverlapping(10);

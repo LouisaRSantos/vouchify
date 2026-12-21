@@ -9,7 +9,7 @@ The DR number is the key that ties everything together: the sheet, the ERP and t
 | Finding | Evidence in the sample | What it means for the design |
 | --- | --- | --- |
 | The sheet’s `si_number` is the ERP `dr_no` | `MADBDR0000004902` in both | Join the ERP on `dr_no`, never on `dr_cust_no` (it does not match Shopify) |
-| The voucher code is built from the DR | DR `MADBDR0000004902` → code `MAD004902`; `VICBDR0000004363` → `VIC004363` | Code = first 3 letters + last 6 digits. One DR can only ever make one code, which already enforces one voucher per DR |
+| The voucher code is built from the DR | DR `MADBDR0000004902` → code `MAD004902`; `VICBDR0000004363` → `VIC004363` | The code rule is in `docs/rules.md`, Vouchers. One DR can only ever make one code, which already enforces one voucher per DR |
 | One DR has many ERP rows, one per SKU | `net_delivered` is per line item | Always group by `dr_no`; keep the per-SKU lines inside a request |
 | `dr_unit_price` is per selling unit (pack or tray), not per egg | 3 qty = 30 pcs at ₱123.30; 17 qty = 102 pcs and `dr_ret_amount` ₱1,285.20 = 17 × ₱75.60 | Price per piece = unit price × qty ÷ pcs, worked out on each ERP line, so pack sizes never need to be known. Pieces × unit price would overpay by up to 30 times |
 | Approved amounts match a per-egg price | ₱660 for 75 pcs = ₱8.80; ₱990 for 120 pcs = ₱8.25 | Amount = pieces × price per egg of that SKU, rounded to 2 decimals |

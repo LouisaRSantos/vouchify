@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 7 (Shopify voucher, `CreateShopifyVoucher`); the user decides when. Slice 6 is done.
+**Next:** Slice 8 (voucher email, `SendVoucherEmail`); the user decides when. Slice 7 is done.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -61,7 +61,7 @@ reorder or split them when planning.
     - [x] Part 3 (done 2026-12-21): the admin Dashboard on Home for `users.manage` (`docs/design.md`, The Dashboard). Home shell 1 query; `GET /api/dashboard` 3, `/eggs` 2, `/vouchers` 2. Left out: the bell. Used stays 0 until the Shopify usage sync.
   - [x] 6c. Review actions (done 2026-12-21, one slice): Return (remarks required), Endorse, Approve (Logistics sets the amount, any amount above 0, BOS amount prefilled), Send back to the AS (remarks required); the endorser cannot approve; an AS acts only on their own requests. Auto-approve when `erp_status = ok` in `CheckDrInErp` (not when endorsed, or over the `auto_approve_limit` cap; 0 = no cap; the confirmed-code condition waits for the customer slices). `POST /api/requests/{id}/review` 3 queries; `GET /api/requests/reasons`; `actions` in the detail JSON. The side panel (no ticks), 7 common return reasons seeded (`ReturnReasonSeeder`). No emails yet (slice 8) and no voucher code yet (slice 7): approved requests wait at approved. Requests that were already `ok` and filed are not backfilled.
   - [x] 6d. Fix and resend, Reject, Reopen (done 2026-12-21, one slice): Fix and resend opens the filing form filled in at `/requests/{id}/fix` (`POST /api/requests/{id}/fix`, 3 queries; back to filed, BOS check again, ticket kept). Reject (admin, before approval, reason required) and Reopen (to filed) through the review route; new permission `requests.close` (migration `000009`, Admin only). "Covered" moves to slice 10.
-- [ ] 7. Shopify voucher (`CreateShopifyVoucher`)
+- [x] 7. Shopify voucher (done 2026-12-21, one slice by the user's choice): `vouchers` table (migration `000010`), `Voucher` model, `App\Support\Shopify` (token cached 23 h, retry on 401, find, create, customer by email, delete), `App\Support\VoucherCode` (`MAD004902`), job `CreateShopifyVoucher` on the scheduler every minute (max 10 codes a run, retry after 15 min, 5 attempts). `approved` becomes `issued`, event `code_created`; a failure keeps the request `approved` with `code_failed`. Rules in `docs/rules.md`, Vouchers. Live test passed (a 1-peso `TEST-VOUCHIFY` code for the tester, deleted). No new routes. **Known gaps (user's decision):** no dashboard alert for failed vouchers, no manual retry after 5 attempts, the code is not shown on any screen. Needs `SHOPIFY_*` in `.env` (set).
 - [ ] 8. Voucher email
 - [ ] 9. Usage sync (`SyncVoucherUsage`)
 - [ ] 10. RA scan (`ScanErpReturns`)

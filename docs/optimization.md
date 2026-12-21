@@ -84,7 +84,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - ERP queries use the `erp` connection and count toward the same budget.
 - Jobs are outside the 3-query budget but still batch: one BOS read per 200 claims (`whereIn` on the indexed `dr_no`), never
   one per claim; connections are lazy, so a run with nothing to do never touches BOS; a claim whose result did not
-  change costs one update and no event. `CheckDrInErp` over the network: about 0.9 s to connect and 0.4 s a query to BOS.
+  change costs one update and no event. `CreateShopifyVoucher`: 1 query when nothing is approved, at most 10 codes a run. `CheckDrInErp` over the network: about 0.9 s to connect and 0.4 s a query to BOS.
 
 ## Enforcement
 Built in slice 0.

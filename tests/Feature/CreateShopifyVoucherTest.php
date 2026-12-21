@@ -1,0 +1,351 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\CreateShopifyVoucher;
+use App\Models\Customer;
+use App\Models\IssueType;
+use App\Models\RequestEvent;
+use App\Models\SyncRun;
+use App\Models\Voucher;
+use App\Models\VoucherRequest;
+use App\Support\Shopify;
+use Database\Seeders\IssueTypeSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** Tests never reach Shopify: every call is faked, and a stray call fails the test (docs/shopify.md). */
+class CreateShopifyVoucherTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** @var list<array{query: string, variables: array}> every GraphQL call the fake saw */
+    private array $calls = [];
+
+    private int $tokens = 0;
+
+    private int $created = 0;
+
+    private array $over = []; // what the fake answers; a test can change it between runs
+
+    private int $unauthorized = 0; // how many GraphQL calls answer 401 before working
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(IssueTypeSeeder::class);
+        Carbon::setTestNow('2026-12-21 09:00:00');
+        config(['services.shopify' => ['shop' => 'test-shop', 'client_id' => 'id', 'client_secret' => 'secret', 'api_version' => '2026-10']]);
+        Http::preventStrayRequests();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function fakeShopify(array $over = []): void
+    {
+        $this->over = $over;
+        Http::fake(function (Request $req) {
+            $over = $this->over;
+            if (str_contains($req->url(), 'oauth/access_token')) {
+                return Http::response(['access_token' => 'tok'.++$this->tokens]);
+            }
+            if ($this->unauthorized-- > 0) {
+                return Http::response([], 401);
+            }
+            $q = $req->data()['query'];
+            $this->calls[] = ['query' => $q, 'variables' => $req->data()['variables']];
+
+            return Http::response(['data' => match (true) {
+                str_contains($q, 'codeDiscountNodeByCode') => ['codeDiscountNodeByCode' => $over['existing'] ?? null],
+                str_contains($q, 'customers(') => ['customers' => ['nodes' => $over['customers'] ?? [['id' => 'gid://shopify/Customer/777', 'email' => 'maria@example.com']]]],
+                str_contains($q, 'discountCodeBasicCreate') => ['discountCodeBasicCreate' => $over['create'] ?? ['codeDiscountNode' => ['id' => 'gid://shopify/DiscountCodeNode/'.(100 + ++$this->created)], 'userErrors' => []]],
+            }]);
+        });
+    }
+
+    private function calls(string $needle): array
+    {
+        return array_values(array_filter($this->calls, fn ($c) => str_contains($c['query'], $needle)));
+    }
+
+    private function approved(string $dr = 'MADBDR0000004902', string $amount = '660.00', array $over = [], ?Customer $customer = null): VoucherRequest
+    {
+        $customer ??= Customer::firstOrCreate(['email' => 'maria@example.com'], ['name' => 'Maria Santos']);
+
+        $req = VoucherRequest::create([
+            'ticket_no' => 'RTV-1-'.substr($dr, -6).random_int(0, 999), 'customer_id' => $customer->id, 'dr_no' => $dr, 'customer_dr' => $dr,
+            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-18', 'pcs_claimed' => 75, 'source' => 'customer', 'stage' => 'approved',
+            'issue_type_id' => IssueType::where('code', 'returned_breakages')->value('id'), ...$over,
+        ]);
+        $req->forceFill(['amount_approved' => $amount, 'approved_at' => now()])->save();
+
+        return $req;
+    }
+
+    private function run_(): void
+    {
+        app()->call([new CreateShopifyVoucher, 'handle']);
+    }
+
+    public function test_an_approved_request_gets_its_code_and_becomes_issued(): void
+    {
+        $this->fakeShopify();
+        $req = $this->approved();
+
+        $this->run_();
+
+        $v = Voucher::where('request_id', $req->id)->first();
+        $this->assertSame('MAD004902', $v->code);
+        $this->assertSame('active', $v->status);
+        $this->assertSame('660.00', $v->amount);
+        $this->assertSame('gid://shopify/DiscountCodeNode/101', $v->shopify_discount_id);
+        $this->assertNotNull($v->issued_at);
+        $this->assertSame('issued', $req->fresh()->stage);
+
+        $e = RequestEvent::where('request_id', $req->id)->where('action', 'code_created')->first();
+        $this->assertSame(['system', 'approved', 'issued'], [$e->actor_type, $e->from_stage, $e->to_stage]);
+        $this->assertSame(['created' => 1, 'adopted' => 0, 'failed' => 0], SyncRun::where('type', 'shopify_voucher')->first()->counts);
+    }
+
+    public function test_the_code_is_made_like_the_existing_vouchers(): void
+    {
+        $this->fakeShopify();
+        $this->approved();
+
+        $this->run_();
+
+        $d = $this->calls('discountCodeBasicCreate')[0]['variables']['d'];
+        $this->assertSame('MAD004902', $d['code']);
+        $this->assertSame('MAD004902', $d['title']);
+        $this->assertSame('660.00', $d['customerGets']['value']['discountAmount']['amount']);
+        $this->assertFalse($d['customerGets']['value']['discountAmount']['appliesOnEachItem']);
+        $this->assertSame(['gid://shopify/Customer/777'], $d['context']['customers']['add']);
+        $this->assertSame(1, $d['usageLimit']);
+        $this->assertTrue($d['appliesOncePerCustomer']);
+        $this->assertNull($d['endsAt']);
+        $this->assertSame(['orderDiscounts' => true, 'productDiscounts' => false, 'shippingDiscounts' => false], $d['combinesWith']);
+        $this->assertArrayNotHasKey('minimumRequirement', $d);
+    }
+
+    public function test_the_customers_shopify_id_is_found_by_email_and_saved_as_text(): void
+    {
+        $this->fakeShopify();
+        $req = $this->approved();
+
+        $this->run_();
+
+        $this->assertSame('777', Customer::find($req->customer_id)->shopify_customer_id);
+        $this->assertCount(1, $this->calls('customers('));
+    }
+
+    public function test_a_customer_with_a_shopify_id_is_not_looked_up(): void
+    {
+        $this->fakeShopify();
+        $c = Customer::create(['email' => 'maria@example.com', 'name' => 'Maria']);
+        $c->forceFill(['shopify_customer_id' => '999'])->save();
+        $this->approved(customer: $c);
+
+        $this->run_();
+
+        $this->assertCount(0, $this->calls('customers('));
+        $this->assertSame(['gid://shopify/Customer/999'], $this->calls('discountCodeBasicCreate')[0]['variables']['d']['context']['customers']['add']);
+    }
+
+    public function test_a_customer_missing_in_shopify_fails_the_voucher_and_keeps_the_request_approved(): void
+    {
+        $this->fakeShopify(['customers' => []]);
+        $req = $this->approved();
+
+        $this->run_();
+
+        $v = Voucher::where('request_id', $req->id)->first();
+        $this->assertSame('failed', $v->status);
+        $this->assertSame(1, $v->attempts);
+        $this->assertStringContainsString('not found in Shopify', $v->error);
+        $this->assertSame('approved', $req->fresh()->stage);
+        $this->assertCount(0, $this->calls('discountCodeBasicCreate'));
+        $this->assertTrue(RequestEvent::where('request_id', $req->id)->where('action', 'code_failed')->exists());
+    }
+
+    public function test_user_errors_are_a_failure(): void
+    {
+        $this->fakeShopify(['create' => ['codeDiscountNode' => null, 'userErrors' => [['field' => ['code'], 'message' => 'Code must be unique.']]]]);
+        $req = $this->approved();
+
+        $this->run_();
+
+        $v = Voucher::where('request_id', $req->id)->first();
+        $this->assertSame('failed', $v->status);
+        $this->assertNull($v->shopify_discount_id);
+        $this->assertStringContainsString('Code must be unique.', $v->error);
+        $this->assertSame('approved', $req->fresh()->stage);
+        $this->assertSame(['created' => 0, 'adopted' => 0, 'failed' => 1], SyncRun::first()->counts);
+    }
+
+    public function test_a_failed_voucher_waits_15_minutes_then_retries_and_succeeds(): void
+    {
+        $this->fakeShopify(['create' => ['codeDiscountNode' => null, 'userErrors' => [['message' => 'Down.']]]]);
+        $req = $this->approved();
+        $this->run_();
+        $this->assertCount(1, $this->calls('discountCodeBasicCreate'));
+
+        Carbon::setTestNow('2026-12-21 09:10:00');
+        $this->run_(); // too soon
+        $this->assertCount(1, $this->calls('discountCodeBasicCreate'));
+
+        $this->over = []; // Shopify is back
+        Carbon::setTestNow('2026-12-21 09:16:00');
+        $this->run_();
+
+        $this->assertSame('active', Voucher::where('request_id', $req->id)->value('status'));
+        $this->assertSame('issued', $req->fresh()->stage);
+        $this->assertSame(1, Voucher::count());
+    }
+
+    public function test_it_gives_up_after_five_attempts(): void
+    {
+        $this->fakeShopify(['create' => ['codeDiscountNode' => null, 'userErrors' => [['message' => 'No.']]]]);
+        $req = $this->approved();
+
+        for ($i = 0; $i < 7; $i++) {
+            $this->run_();
+            Carbon::setTestNow(now()->addMinutes(16));
+        }
+
+        $this->assertSame(5, Voucher::where('request_id', $req->id)->value('attempts'));
+        $this->assertCount(5, $this->calls('discountCodeBasicCreate'));
+    }
+
+    public function test_a_code_that_already_exists_in_shopify_is_linked_not_created(): void
+    {
+        $this->fakeShopify(['existing' => ['id' => 'gid://shopify/DiscountCodeNode/1389042892991']]);
+        $req = $this->approved();
+
+        $this->run_();
+
+        $this->assertCount(0, $this->calls('discountCodeBasicCreate'));
+        $this->assertSame('gid://shopify/DiscountCodeNode/1389042892991', Voucher::where('request_id', $req->id)->value('shopify_discount_id'));
+        $this->assertSame('issued', $req->fresh()->stage);
+        $this->assertTrue(RequestEvent::where('request_id', $req->id)->where('action', 'code_created')->first()->meta['adopted']);
+        $this->assertSame(1, SyncRun::first()->counts['adopted']);
+    }
+
+    public function test_running_twice_makes_one_voucher_and_one_shopify_code(): void
+    {
+        $this->fakeShopify();
+        $this->approved();
+
+        $this->run_();
+        $this->run_();
+
+        $this->assertSame(1, Voucher::count());
+        $this->assertCount(1, $this->calls('discountCodeBasicCreate'));
+        $this->assertSame(1, SyncRun::count()); // the second run found nothing to do
+    }
+
+    public function test_only_approved_requests_are_picked_up(): void
+    {
+        $this->fakeShopify();
+        foreach (['filed', 'returned', 'endorsed', 'issued', 'rejected', 'covered'] as $i => $stage) {
+            $this->approved('MADBDR000000'.(1000 + $i), over: ['stage' => $stage]);
+        }
+
+        $this->run_();
+
+        $this->assertSame(0, Voucher::count());
+        $this->assertSame([], $this->calls);
+    }
+
+    public function test_a_run_makes_at_most_ten_codes(): void
+    {
+        $this->fakeShopify();
+        foreach (range(1, 12) as $n) {
+            $this->approved('MADBDR'.str_pad((string) (2000 + $n), 10, '0', STR_PAD_LEFT));
+        }
+
+        $this->run_();
+        $this->assertSame(10, Voucher::count());
+        $this->assertCount(10, $this->calls('discountCodeBasicCreate'));
+
+        $this->run_(); // the next minute takes the rest
+        $this->assertSame(12, Voucher::count());
+        $this->assertSame(12, VoucherRequest::where('stage', 'issued')->count());
+    }
+
+    public function test_a_dr_with_no_number_fails_once_and_is_never_retried(): void
+    {
+        $this->fakeShopify();
+        $req = $this->approved('VICBDR');
+
+        $this->run_();
+
+        $v = Voucher::where('request_id', $req->id)->first();
+        $this->assertSame('failed', $v->status);
+        $this->assertNull($v->code);
+        $this->assertSame(5, $v->attempts);
+        $this->assertSame([], $this->calls);
+    }
+
+    public function test_an_expired_token_is_renewed_once_and_the_call_retried(): void
+    {
+        $this->unauthorized = 1;
+        $this->fakeShopify();
+        $this->approved();
+
+        $this->run_();
+
+        $this->assertSame(2, $this->tokens);
+        $this->assertSame('active', Voucher::first()->status);
+    }
+
+    public function test_the_token_is_cached_between_calls(): void
+    {
+        $this->fakeShopify();
+        $this->approved();
+        $this->approved('VICBDR0000004363');
+
+        $this->run_();
+
+        $this->assertSame(1, $this->tokens);
+    }
+
+    public function test_a_run_with_nothing_to_do_is_one_query_and_no_shopify_call(): void
+    {
+        $this->fakeShopify();
+
+        $this->assertMaxQueries(1, fn () => $this->run_());
+
+        $this->assertSame(0, SyncRun::count());
+        Http::assertNothingSent();
+    }
+
+    public function test_a_network_failure_is_a_failed_voucher_without_secrets(): void
+    {
+        Http::fake(fn () => throw new ConnectionException('cURL error 6 secret-host'));
+        $req = $this->approved();
+
+        $this->run_();
+
+        $v = Voucher::where('request_id', $req->id)->first();
+        $this->assertSame('failed', $v->status);
+        $this->assertStringNotContainsString('secret-host', $v->error);
+        $this->assertSame('approved', $req->fresh()->stage);
+    }
+
+    public function test_the_client_never_runs_in_a_request(): void
+    {
+        // The job is the only caller of the Shopify client (docs/optimization.md: no external HTTP in a request path).
+        $uses = collect(glob(app_path('Http/**/*.php')))->merge(glob(app_path('Http/*/*.php')))
+            ->filter(fn ($f) => str_contains(file_get_contents($f), Shopify::class) || str_contains(file_get_contents($f), 'Support\\Shopify'));
+
+        $this->assertCount(0, $uses);
+    }
+}

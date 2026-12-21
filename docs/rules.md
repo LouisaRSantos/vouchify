@@ -48,6 +48,23 @@ Business rules, one place each. Tables, columns, the stage table, background job
   setting. That setting is an optional cap: 0.00 (the start) means no cap. The "customer's BOS code is confirmed"
   condition waits for the customer slices. A claim over the cap, or at `price_check`, takes the normal path.
 
+## Vouchers (slice 7, user's decisions 2026-12-21)
+- One voucher per DR, one DR per voucher. The code is built from the DR: the site letters before `BDR` or `DR`, then the
+  DR's number padded with zeros to 6 digits (`MADBDR0000004902` -> `MAD004902`, `DDSDR0000024662` -> `DDS024662`,
+  `DR0000004280` -> `DR004280`). This is the form the old codes already use in Shopify (checked live). BOS has no
+  duplicates under it: all 94,722 DRs give distinct codes. A DR with no number (empty, `VICBDR`) gets no code: the voucher
+  is `failed` and is not retried. Trim spaces first (some BOS DRs end with one).
+- Job `CreateShopifyVoucher` (scheduler, every minute) turns each `approved` request into `issued`: it asks Shopify for the
+  code first and links it if it exists, otherwise creates it (amount = `amount_approved`). A code that already exists is
+  never created twice.
+- A customer with no Shopify ID is matched by email in Shopify (a read) and the ID is saved on the customer. No match =
+  the voucher fails with "not found in Shopify" and is retried, so adding them in Shopify fixes it.
+- Failure (Shopify refuses, times out, customer missing): voucher `failed` with the error, request stays `approved`,
+  event `code_failed`. Retried after 15 minutes, up to 5 attempts, then it waits for staff.
+- Looped Shopify writes are allowed here only up to 10 codes a run (user's OK, 2026-12-21). Nothing else is bulk.
+- Customers never see the code in Vouchify until the voucher is `active` (the email, slice 8).
+- Known gaps (user's decision): no dashboard alert for failed vouchers, and no button to retry by hand after 5 attempts.
+
 ## Logging
 - Every request state change writes a `request_events` row: who, what, when, from and to stage.
 - Everything outside a request (users, roles, permissions, settings, logins) writes `activity_logs`
@@ -99,8 +116,6 @@ Business rules, one place each. Tables, columns, the stage table, background job
 
 ## Open: do not decide these silently
 When a task touches one, stop and ask. Once answered, move the rule into a section above and delete it here.
-- **Voucher code from the DR.** Phase 1 reads it as first 3 letters + last 6 digits
-  (`MADBDR0000004902` -> `MAD004902`). Confirm the exact rule before coding it.
 - **Customer sign-in.** Shopify email with a one-time link, or only a link sent to them?
 - **BOS API.** Endpoint, how it signs in, a sample response for one CRS number and for an order with two DRs.
 - **AS per customer.** Is each customer assigned one fixed AS?

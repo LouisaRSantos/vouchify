@@ -5,15 +5,15 @@ Voucher creation order (look up the DR's code first, then create) is in the Crea
 
 ## Access
 - Admin GraphQL API, version `2026-10`. App "Vouchify" in the Dev Dashboard.
-- Scopes: `read_customers`, `read_orders`, `read_discounts`, `write_discounts`.
-  Protected customer data: Level 1, plus name and email.
+- Scopes granted: `read_customers`, `read_orders`, `write_discounts` (it also covers reading a code by name, checked live
+  2026-12-21). Protected customer data: Level 1, plus name and email.
 - Token: client credentials grant.
   `POST https://{shop}.myshopify.com/admin/oauth/access_token`, form body
   `grant_type=client_credentials&client_id=...&client_secret=...`.
   Lasts about 24 h. Cache it for 23 h. On a 401, fetch a new one once and retry once.
 - Header `X-Shopify-Access-Token`.
-- Credentials come from `.env` (`SHOPIFY_SHOP`, `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET`)
-  through `config/services.php`. Never read `.env` directly in code.
+- Credentials come from `.env` (`SHOPIFY_SHOP`, `SHOPIFY_CLIENT_ID`, `SHOPIFY_SECRET`, `SHOPIFY_API_VERSION`)
+  through `config/services.php`. Never read `.env` directly in code. The client is `App\Support\Shopify`.
 
 ## Vouchers
 Create with `discountCodeBasicCreate`, matching the existing vouchers:
@@ -21,7 +21,10 @@ fixed peso amount off, locked to one customer (`customerSelection.customers.add:
 `usageLimit: 1`, `appliesOncePerCustomer: true`, no minimum, combines with order discounts,
 no end date.
 - Always check `userErrors`. A non-empty list is a failure: log it, mark the voucher failed.
-- Customer IDs: copy them as text. Never retype them.
+- API 2026-10 takes the customer lock as `context.customers.add` (the old `customerSelection` is gone).
+- Look a code up with `codeDiscountNodeByCode` (exact). The `code:` search filter of `codeDiscountNodes` is ignored.
+- Customer IDs: copy them as text. Never retype them. `customers.shopify_customer_id` holds the digits only
+  (`9929405431999`); the `gid://shopify/Customer/` prefix is added when calling Shopify.
 
 ## Used or not
 A used-up code stays `status: ACTIVE`. Decide by `asyncUsageCount`:

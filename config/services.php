@@ -35,6 +35,14 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', '/auth/google/callback'),
     ],
 
+    // Shopify Admin API (docs/shopify.md). Used by jobs only, never inside a page request.
+    'shopify' => [
+        'shop' => env('SHOPIFY_SHOP'),
+        'client_id' => env('SHOPIFY_CLIENT_ID'),
+        'client_secret' => env('SHOPIFY_SECRET'),
+        'api_version' => env('SHOPIFY_API_VERSION', '2026-10'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
