@@ -1,0 +1,145 @@
+import Alpine from 'alpinejs';
+
+/*
+ * The signed-in staff shell. The Blade page carries no data: this reads GET /api/me (name, role, the pages this
+ * person can open) and draws the nav and the account menu. See docs/design.md, "Layout and navigation".
+ */
+
+// Icon paths from docs/design/prototype.html (24x24, stroked)
+const icons = {
+    home: 'M3.800 10.800 10.700 4.600a2 2 0 0 1 2.600 0l6.900 6.200V18a2 2 0 0 1-2 2H5.800a2 2 0 0 1-2-2zM9.500 20v-4.500a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V20',
+    dash: 'M5.500 4h3.500A1.500 1.500 0 0 1 10.500 5.500v6A1.500 1.500 0 0 1 9 13H5.500A1.500 1.500 0 0 1 4 11.500v-6A1.500 1.500 0 0 1 5.500 4zM15 11h3.500a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500H15a1.500 1.500 0 0 1-1.500-1.500v-6A1.500 1.500 0 0 1 15 11zM15 4h3.500A1.500 1.500 0 0 1 20 5.500v1A1.500 1.500 0 0 1 18.500 8H15a1.500 1.500 0 0 1-1.500-1.500v-1A1.500 1.500 0 0 1 15 4zM5.500 16h3.500a1.500 1.500 0 0 1 1.500 1.500v1A1.500 1.500 0 0 1 9 20H5.500A1.500 1.500 0 0 1 4 18.500v-1A1.500 1.500 0 0 1 5.500 16z',
+    requests: 'M7 3.500h7l5 5V18.500a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM14 3.500v5h5M9 13h6M9 16.500h4',
+    vouchers: 'M4.500 6.500h15A1.500 1.500 0 0 1 21 8v1.800a2.250 2.250 0 0 0 0 4.400V16a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 16v-1.800a2.250 2.250 0 0 0 0-4.400V8a1.500 1.500 0 0 1 1.500-1.500zM14.500 7v1.500M14.500 11v2M14.500 15.500V17',
+    customers: 'M12 4a4 4 0 1 0 .01 0M4 21c0-5 4-7 8-7s8 2 8 7',
+    ras: 'M3.500 8 12 4l8.500 4v8.500L12 20.500l-8.500-4zM3.500 8l8.500 4 8.500-4M12 12v8.500',
+    issues: 'M12 4 3 19.500h18zM12 10v4M12 17v.01',
+    reasons: 'M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3',
+    team: 'M9 11a3.5 3.5 0 1 0-.01 0M2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14c2.500.700 3.500 3 3.500 6',
+    logs: 'M12 7v5l3 2M12 3a9 9 0 1 0 .01 0',
+    exit: 'M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9.500',
+    sun: 'M12 8a4 4 0 1 0 .01 0M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400',
+};
+
+// Appearance: kept in this browser (no query). Auto removes the override, so the device's light or dark setting decides.
+const themes = [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']];
+const savedTheme = () => {
+    try {
+        const t = localStorage.getItem('vouchify-theme');
+        return t === 'light' || t === 'dark' ? t : 'auto';
+    } catch {
+        return 'auto';
+    }
+};
+
+const store = {
+    get: (key) => {
+        try {
+            return JSON.parse(localStorage.getItem(key));
+        } catch {
+            return null;
+        }
+    },
+    set: (key, value) => {
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        } catch {}
+    },
+};
+
+// Back or Forward can restore a page from the browser's memory without asking the server. For a signed-in page
+// that could show it after logging out: when that happens, reload, and the server sends a signed-out visitor to login.
+addEventListener('pageshow', (e) => e.persisted && location.reload());
+
+Alpine.data('shell', () => ({
+    icons,
+    themes,
+    theme: savedTheme(),
+    me: null,
+    pages: [],
+    key: '',
+    // the last layout, so the sidebar is already there on the first paint (the layout also sets these classes)
+    side: store.get('vouchify-side') === 1,
+    mini: store.get('vouchify-mini') ?? innerWidth < 1180,
+
+    get title() {
+        return this.pages.find((p) => p.key === this.key)?.label ?? '';
+    },
+
+    async init() {
+        this.key = this.$root.dataset.k;
+
+        // the yolk bar follows the current page: after the nav draws, after the menu folds, and on resize
+        this.$watch('pages', () => this.$nextTick(() => this.yolk()));
+        this.$watch('mini', () => setTimeout(() => this.yolk(), 340));
+        addEventListener('resize', () => this.yolk());
+        addEventListener('keydown', (e) => {
+            if (e.key === '[' && !e.target.closest('input, textarea, select, [contenteditable]')) this.fold();
+        });
+
+        try {
+            const res = await fetch('/api/me', { headers: { Accept: 'application/json' } });
+            if (res.status === 401) return location.assign('/login');
+            this.me = await res.json();
+            this.pages = this.me.pages;
+            // six or more pages get the sidebar; remember it for next time
+            this.side = this.pages.length > 5;
+            store.set('vouchify-side', this.side ? 1 : 0);
+        } catch {
+            this.me = { name: 'Account', email: '', role: '', pages: [] };
+        }
+    },
+
+    initials(name) {
+        return name
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((w) => w[0].toUpperCase())
+            .join('');
+    },
+
+    setTheme(value) {
+        this.theme = value;
+        const root = document.documentElement;
+        if (value === 'auto') delete root.dataset.theme;
+        else root.dataset.theme = value;
+        try {
+            value === 'auto' ? localStorage.removeItem('vouchify-theme') : localStorage.setItem('vouchify-theme', value);
+        } catch {}
+    },
+
+    fold() {
+        if (!this.side) return;
+        this.mini = !this.mini;
+        store.set('vouchify-mini', this.mini);
+    },
+
+    yolk() {
+        const bar = this.$refs.yolk;
+        const current = this.$root.querySelector('#nav a[aria-current]');
+        bar.hidden = !(this.side && current);
+        if (bar.hidden) return;
+        bar.style.height = current.offsetHeight - 16 + 'px';
+        bar.style.transform = `translateY(${current.offsetTop + 8}px)`;
+    },
+
+    // opens under the avatar (top bar) or above it (sidebar, bottom of the screen); a bottom sheet on phones
+    openMenu() {
+        const menu = this.$refs.menu;
+        const btn = this.$refs.me;
+        const q = btn.getBoundingClientRect();
+        const up = q.top > innerHeight / 2;
+
+        menu.className = 'menu' + (up ? ' up' : '');
+        menu.style.inset = up
+            ? `auto auto ${innerHeight - q.top + 12}px ${q.left}px`
+            : `${q.bottom + 12}px ${Math.max(12, document.documentElement.clientWidth - q.right)}px auto auto`;
+        menu.style.maxHeight = (up ? q.top : innerHeight - q.bottom) - 24 + 'px';
+        menu.style.transformOrigin = up ? '0 100%' : '100% 0';
+        btn.setAttribute('aria-expanded', 'true');
+        menu.showModal();
+    },
+}));
+
+Alpine.start();

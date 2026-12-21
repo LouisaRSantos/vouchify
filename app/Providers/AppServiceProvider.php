@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Http\Middleware\QueryBudget;
+use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -23,5 +25,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         DB::listen(fn (QueryExecuted $query) => $this->app->make(QueryBudget::class)->record($query));
+
+        // @can('vouchers.view'), $user->can(...) and the can: middleware all check permission codes against
+        // the role's cached list. Returning null (not false) lets any other gate rule still decide.
+        Gate::before(fn (User $user, string $ability) => $user->hasPermission($ability) ?: null);
     }
 }

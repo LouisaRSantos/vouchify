@@ -27,12 +27,15 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | JSON endpoint | 1 | up to 2 | 3 |
 | Sign-in submit | 0 | find user, `last_login_at`, log | 3 |
 | Sign-out | 1 | log | 2 |
+| `GET /api/me` (the shell's nav and account) | 1 | 0 warm, +1 when the role cache is cold | 1 (2 cold) |
 | Google redirect | 0 | none | 0 |
 | Google callback | 0 | find user, `last_login_at`, log | 3 |
 
 - Auth is 1 query: the user row, by session id.
-- Permission checks cost 0: read role permissions from the file cache (key by role id) and clear that
-  key whenever a role's permissions change.
+- Permission checks cost 0: `Role::cached($roleId)` holds a role's name and permission codes in the file cache
+  (key `role:{id}`, `role_id` is already on the user row). `$user->hasPermission()`, `@can` and the `can:`
+  middleware all use it. A cold cache costs 1 query once. Call `Role::forgetCache($id)` whenever a role's
+  permissions or name change (the seeder already clears every role).
 - Reference data (issue types, return reasons, settings) is read from the file cache, never per request.
 - If a route needs more than the table allows, redesign the route. Do not raise the limit.
 

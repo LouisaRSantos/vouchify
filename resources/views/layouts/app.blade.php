@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@yield('title', 'Vouchify')</title>
+    @include('partials.enter-script')
+    <script>
+        // the saved appearance (Light, Dark; Auto leaves the device's setting in charge), applied before first paint
+        try {
+            const t = localStorage.getItem('vouchify-theme');
+            if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        } catch {}
+    </script>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ Vite::asset('node_modules/@fontsource-variable/anybody/files/anybody-latin-wdth-normal.woff2') }}">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ Vite::asset('node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') }}">
+    @vite(['resources/css/app.css', 'resources/css/shell.css', 'resources/js/shell.js'])
+</head>
+<body>
+@include('partials.egg-symbols')
+{{-- The staff shell. No data here: shell.js fills the nav and the account from GET /api/me. --}}
+<div id="app" x-data="shell" data-k="@yield('page')" :class="{ side, mini: side && mini }">
+    <script>
+        // the layout used last time, so the sidebar does not jump in after the first paint
+        try {
+            const a = document.getElementById('app');
+            const mini = JSON.parse(localStorage.getItem('vouchify-mini'));
+            if (localStorage.getItem('vouchify-side') === '1') a.classList.add('side');
+            if (mini ?? innerWidth < 1180) a.classList.add('mini');
+        } catch {}
+    </script>
+    <header id="top">
+        <b><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg><span>Vouchify</span></b>
+        <strong id="ttl" aria-hidden="true" x-text="title"></strong>
+        <nav id="nav" aria-label="Main">
+            <template x-if="!me"><span class="sk-nav" aria-hidden="true"><i></i><i></i><i></i></span></template>
+            <template x-for="(p, i) in pages" :key="p.key">
+                <div class="ni">
+                    <h2 x-show="i === 0 || pages[i - 1].group !== p.group" :class="{ first: i === 0 }" x-text="p.group"></h2>
+                    <a :href="p.url" :title="side ? p.label : null" :aria-label="side ? p.label : null"
+                       :aria-current="p.key === key ? 'page' : null">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[p.icon]"/></svg>
+                        <span x-text="p.label"></span>
+                    </a>
+                </div>
+            </template>
+            <i id="yolk" x-ref="yolk" aria-hidden="true" hidden></i>
+        </nav>
+        <button id="fold" type="button" @click="fold()" :aria-label="mini ? 'Expand menu' : 'Collapse menu'"
+                :title="(mini ? 'Expand menu' : 'Collapse menu') + ' ([)'">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9.500 5v14M15.500 10l-2 2 2 2"/></svg>
+            <span x-text="mini ? 'Expand menu' : 'Collapse menu'">Collapse menu</span>
+        </button>
+        <div id="acct">
+            <button id="me" type="button" x-ref="me" aria-haspopup="dialog" @click="openMenu()"
+                    :aria-label="me ? 'Account: ' + me.name : 'Account'">
+                <i x-text="me ? initials(me.name) : ''"></i>
+                <span><template x-if="me"><span><span x-text="me.name"></span><small x-text="me.role"></small></span></template></span>
+            </button>
+        </div>
+    </header>
+    <main id="main" tabindex="-1">@yield('content')</main>
+
+    <dialog class="menu" x-ref="menu" @click="$event.target === $el && $el.close()" @close="$refs.me.removeAttribute('aria-expanded')">
+        <template x-if="me">
+            <div class="np">
+                <div class="pm">
+                    <i class="ava" x-text="initials(me.name)"></i>
+                    <div><b x-text="me.name"></b><span x-text="me.email"></span><span class="rl" x-text="me.role"></span></div>
+                </div>
+                <div class="pl2">
+                    <div class="prf">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.sun"/></svg>
+                        <span id="p-theme">Appearance</span>
+                        <div class="sg" role="group" aria-labelledby="p-theme">
+                            <template x-for="t in themes" :key="t[0]">
+                                <button type="button" @click="setTheme(t[0])" :aria-pressed="theme === t[0]" x-text="t[1]"></button>
+                            </template>
+                        </div>
+                    </div>
+                    <form method="post" action="{{ route('logout') }}">
+                        @csrf
+                        <button class="mi" type="submit">
+                            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.exit"/></svg>Log out
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </template>
+    </dialog>
+</div>
+<div id="flood" aria-hidden="true"></div>
+</body>
+</html>

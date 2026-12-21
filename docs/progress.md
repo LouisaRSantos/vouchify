@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 2c, permission checks and the staff layout. Post the plan and wait for the OK before building.
+**Next:** Slice 2d, the phone bar with the egg dock. Post the plan and wait for the OK before building.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -21,7 +21,9 @@ reorder or split them when planning.
 - [x] 2b+. Continue with Google (done 2026-12-21; needs `GOOGLE_*` in `.env` to show) (staff only): Socialite, signs in only an existing active user by email, never
   creates one. Google's "G" button above the form with an "or" divider, logo self-hosted as inline SVG. Needs a
   Google OAuth client in `.env` (the user adds it). Customers wait on the customer sign-in Open item.
-- [ ] 2c. Permission checks (file cache) and the real staff layout: sidebar, phone bar with the egg dock
+- [x] 2c. Permission checks and the staff shell (done 2026-12-21): cached permissions (0 queries), `config/pages.php`,
+  `GET /api/me`, top bar or sidebar (6+ pages), account menu, skeleton nav, placeholder home
+- [ ] 2d. Phone: top bar details and the bottom bar with the egg dock (File / Find), tabs, count badges, hides with the keyboard
 - [ ] 3. Reference data screens
 - [ ] 4. Filing a request
 - [ ] 5. ERP check (`CheckDrInErp`)

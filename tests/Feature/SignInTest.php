@@ -101,7 +101,7 @@ class SignInTest extends TestCase
         $user = $this->staff();
 
         $this->assertMaxQueries(1, fn () => $this->signedIn($user)->get('/home'))
-            ->assertOk()->assertSee('Sign out');
+            ->assertOk()->assertSee('Log out');
 
         $this->flushSession();
         app('auth')->forgetGuards();

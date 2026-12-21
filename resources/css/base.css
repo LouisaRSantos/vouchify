@@ -166,3 +166,25 @@ textarea:focus {
         transition: none !important;
     }
 }
+
+/* sign-in flood (prototype #flood): grows from the egg, then slides up off the next page */
+#flood {
+    position: fixed;
+    inset: 0;
+    background: var(--yolk);
+    z-index: 9;
+    clip-path: circle(0 at var(--x, 35%) var(--y, 50%));
+    pointer-events: none;
+}
+
+#flood.in {
+    clip-path: circle(150vmax at var(--x, 35%) var(--y, 50%));
+    transition: clip-path 0.6s cubic-bezier(0.6, 0, 0.8, 0.4);
+}
+
+.entering #flood { animation: flood-out 0.6s cubic-bezier(0.2, 0.7, 0.1, 1) both; }
+
+@keyframes flood-out {
+    from { clip-path: inset(0); }
+    to { clip-path: inset(0 0 100% 0); }
+}

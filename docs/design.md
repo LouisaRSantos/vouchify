@@ -31,7 +31,7 @@ Then compare a screenshot of the built screen with one of the prototype, at desk
 | Card | `#fff` / `#2a2019` |
 | Soft panel | `#fbf2e5` / `#3a2c21` |
 | Muted text | `#6f5d50` / `#cbbbad` |
-| Sidebar tray | `#3d2413` / `#120b07` |
+| Sidebar tray (final cascade: cream porcelain, not brown) | grain over `#efe8df` to `#e8dfd4` / `#251c16` to `#1e1611` |
 | Error | `#b3261e` / `#ff9c8d` |
 
 Admin surfaces: compact, bordered, quiet. In light mode they use near-neutral greys, so colour is left to
@@ -42,9 +42,14 @@ Anybody for the logo and headings (weight 900, width 140%). Plus Jakarta Sans fo
 Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16px, 11px + .33vw, 26px)`.
 
 ## Layout and navigation
-- A role's pages come from its permissions, never from its name. Prototype pages: Home (Dashboard for admin),
+- A role's pages come from its permissions, never from its name. The list lives in `config/pages.php`; a page
+  shows in the nav only once its route exists. `GET /api/me` returns the nav and the account; the Blade shell has no data.
+- The account menu (avatar button) is the prototype's pop-up: yolk header with avatar, name, email and role, then
+  an **Appearance** row (Light, Dark, Auto; Auto follows the device and is the default), then **Log out**. The choice is
+  kept in the browser (`localStorage` `vouchify-theme`, no query) and applied by a head script before first paint.
+  The login page stays light in every case, as in the prototype. The store link and Language rows come with later slices. Prototype pages: Home (Dashboard for admin),
   Orders, Requests, Vouchers, Customers, RA records, File a request, Reference data, People and roles, Activity.
-- **Desktop (over 820 px):** more than 5 pages gives a collapsible brown sidebar with groups Work, Reference data
+- **Desktop (over 820 px):** more than 5 pages gives a collapsible cream sidebar with groups Work, Reference data
   and System. The active item is a yolk tab with a notch. Five or fewer stay on a top bar.
 - **Phone (820 px and under):** a top bar (logo, page title, back, bell, avatar) and one full-width bar at the bottom.
   - Customer tabs: Home, Orders, Requests, Vouchers. Staff tabs: Requests, Vouchers, Alerts, Me.

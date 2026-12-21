@@ -48,5 +48,8 @@ class RoleAndPermissionSeeder extends Seeder
                 $role->permissions()->sync($grants === null ? array_values($ids) : array_map(fn (string $c) => $ids[$c], $grants));
             }
         }
+
+        // permission checks read a cached copy of each role's permissions
+        Role::forgetCache();
     }
 }

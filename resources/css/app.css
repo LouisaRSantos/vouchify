@@ -1,4 +1,4 @@
+/* Shared by every page. login.css is the guest entry, shell.css the signed-in entry. */
 @import './fonts.css';
 @import './tokens.css';
 @import './base.css';
-@import './login.css';

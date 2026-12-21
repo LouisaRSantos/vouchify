@@ -17,6 +17,9 @@
     --red: light-dark(#b3261e, #ff9c8d);
     --btn: #ff9a00;
     --btni: #2b1a0d;
+    /* surfaces (prototype v2 layer) */
+    --sh: 0 1px 2px light-dark(#3b28150f, #0006), 0 12px 28px -16px light-dark(#6b431847, #000c);
+    --rim: light-dark(#ebe2d8, #ffffff14);
     /* the voice for titles and money (prototype v2 layer) */
     --disp: Anybody, 'Plus Jakarta Sans', system-ui, sans-serif;
 }

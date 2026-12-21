@@ -37,4 +37,16 @@ class User extends Authenticatable
     {
         return $this->belongsTo(Role::class);
     }
+
+    /** Permission check from the file cache: no query when warm. Code checks permissions, never role names. */
+    public function hasPermission(string $code): bool
+    {
+        return in_array($code, Role::cached($this->role_id)['permissions'], true);
+    }
+
+    /** The role's display name, from the same cache. */
+    public function roleName(): string
+    {
+        return Role::cached($this->role_id)['name'];
+    }
 }
