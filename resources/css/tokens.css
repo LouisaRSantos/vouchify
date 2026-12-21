@@ -1,0 +1,36 @@
+/* Design tokens. Source: docs/design/prototype.html. Values and names match the prototype. */
+:root {
+    color-scheme: light dark;
+    --sky: light-dark(#f6f3ef, #1b1410);
+    --sheet: light-dark(#fff, #2a2019);
+    --soft: light-dark(#fbf2e5, #3a2c21);
+    --ink: light-dark(#2b1a0d, #f8f1ea);
+    --mute: light-dark(#6f5d50, #cbbbad);
+    --line: light-dark(#2b1a0d24, #f8f1ea2b);
+    --tray: light-dark(#3d2413, #120b07);
+    --cup: light-dark(#2b180b, #22160e);
+    --yolk: #ff9a00;
+    --tk: #ff8391;
+    --shell: #ff9a00;
+    --shell2: #e98300;
+    --glint: #ffc877;
+    --red: light-dark(#b3261e, #ff9c8d);
+    --btn: #ff9a00;
+    --btni: #2b1a0d;
+    /* the voice for titles and money (prototype v2 layer) */
+    --disp: Anybody, 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+:root[data-theme='light'] {
+    color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+    color-scheme: dark;
+}
+
+html {
+    font-size: clamp(16px, calc(11px + 0.33vw), 26px);
+    height: 100%;
+    -webkit-text-size-adjust: 100%;
+}

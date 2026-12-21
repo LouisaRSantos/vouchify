@@ -45,6 +45,7 @@ Details: `docs/optimization.md`.
 - Never read or edit `.env`. Ask the user. Config comes through `config/*.php`.
 - Never git push, and never run `db:wipe`.
 - Never build customer sign-in until asked. Never decide an item in `docs/rules.md` "Open" silently.
+- Never change the look or UX of `docs/design/prototype.html` without the user's OK.
 - Never put data in a Blade shell. Never log or print secrets.
 - Never copy a rule into a second doc. Each rule lives in one place.
 
@@ -54,6 +55,7 @@ Details: `docs/optimization.md`.
 | `docs/workflow.md` | Starting any task. It is the loop to follow |
 | `docs/progress.md` | Starting any task, and after finishing a slice. Holds the slice list and **Next** |
 | `docs/optimization.md` | Adding or changing a route, a query, a page, or a test for them |
+| `docs/design.md` | Building or changing any screen, layout, nav, component, font, colour or animation. The prototype is `docs/design/prototype.html` |
 | `docs/rules.md` | Touching requests, approval, ERP, money, customers, logging, import, or an open question |
 | `docs/shopify.md` | Touching Shopify: token, discount codes, usage sync, or a test that could reach the store |
 | `docs/vouchify-phase1.md` | Touching tables, columns, stages, background jobs, special cases or the sheet import mapping |

@@ -32,7 +32,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - Blade shells carry no data. Alpine.js calls `fetch` on load.
 - One JSON endpoint returns everything the module needs for first paint. No chain of dependent calls.
 - Show a skeleton at once, then fill it. Paginate every list. Return only the fields the screen shows.
-- Assets are built locally with Vite. No heavy JS libraries.
+- Assets are built locally with Vite. Fonts and scripts are self-hosted: no CDN, no third-party request.
+- No heavy JS library on the critical path. A heavy visual (the 3D egg) never blocks the page or its data.
+  Pattern: "Heavy visuals" in `docs/design.md`.
 
 ## Query rules
 - Select only the columns needed. Aggregate in SQL, not in PHP.

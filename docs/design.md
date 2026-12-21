@@ -1,0 +1,104 @@
+# Design
+
+The source is `docs/design/prototype.html`, a clickable demo with sample data. Its CSS and markup are the
+visual spec. Its JS logic is not: the app uses Blade shells, Alpine and `fetch` to JSON endpoints.
+
+## The rule
+The built app must look and behave like the prototype. Any visual or UX difference needs the user's OK
+first. "Simpler" or "lighter" is not a reason to change the look. When this doc and the prototype
+disagree on a detail, the prototype wins, and this doc gets fixed in the same slice.
+
+**Read the final cascade, not the first rule.** The prototype's CSS is layered: later rules override earlier
+ones. Before porting a component, check `<style id="v2">` (titles in Anybody, the phone nav, admin lists)
+and the `@media (min-width: 821px)` density block, which also changes base sizes (headings, inputs, buttons).
+Then compare a screenshot of the built screen with one of the prototype, at desktop and phone width.
+
+## Non-negotiables
+- The 3D egg on the login page (loaded lazily, see Heavy visuals).
+- The "crack the egg" voucher reveal, built when the customer screens are built.
+- The phone nav: the egg dock with the round centre button. **File** for customers, **Find** for staff and admin.
+- Admin stays neat but on-theme, with the clean phone lists for vouchers and customers.
+- UX is never sacrificed for looks. If a prototype detail hurts usability (contrast, tap size, readability),
+  raise it with the user. Do not copy it silently and do not drop it silently.
+
+## Colours (light / dark, via `light-dark()`; a theme toggle sets `data-theme`)
+| Use | Value |
+| --- | --- |
+| Yolk: actions, eggs, active nav | `#ff9a00` (shadow `#e98300`, glint `#ffc877`) |
+| Coral: vouchers | `#ff8391` |
+| Ink | `#2b1a0d` / `#f8f1ea` |
+| Page | `#f6f3ef` / `#1b1410` |
+| Card | `#fff` / `#2a2019` |
+| Soft panel | `#fbf2e5` / `#3a2c21` |
+| Muted text | `#6f5d50` / `#cbbbad` |
+| Sidebar tray | `#3d2413` / `#120b07` |
+| Error | `#b3261e` / `#ff9c8d` |
+
+Admin surfaces: compact, bordered, quiet. In light mode they use near-neutral greys, so colour is left to
+status and actions. Copy the exact admin values from the prototype CSS.
+
+## Fonts
+Anybody for the logo and headings (weight 900, width 140%). Plus Jakarta Sans for everything else.
+Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16px, 11px + .33vw, 26px)`.
+
+## Layout and navigation
+- A role's pages come from its permissions, never from its name. Prototype pages: Home (Dashboard for admin),
+  Orders, Requests, Vouchers, Customers, RA records, File a request, Reference data, People and roles, Activity.
+- **Desktop (over 820 px):** more than 5 pages gives a collapsible brown sidebar with groups Work, Reference data
+  and System. The active item is a yolk tab with a notch. Five or fewer stay on a top bar.
+- **Phone (820 px and under):** a top bar (logo, page title, back, bell, avatar) and one full-width bar at the bottom.
+  - Customer tabs: Home, Orders, Requests, Vouchers. Staff tabs: Requests, Vouchers, Alerts, Me.
+    A role with more than 5 pages gets its first 3 plus More.
+  - Tabs are flat. The current tab is bold, with an orange tick above it and an orange icon.
+    Count badges sit on Requests and Alerts.
+  - **Egg dock:** the bar is cut with a round notch in the middle and the tabs split around it. An orange egg
+    sits in the notch with an icon inside it and a bold label under it, and it hops when it appears.
+    **File** for customers who can file, **Find** (find a request by DR, VR or name) for staff and admin.
+  - The bar hides while the keyboard is open and during the file wizard, which has its own Back / Next dock.
+- Admin lists on a phone: tables turn into clean two-line rows. Vouchers has status counts, search, pickers and
+  filter chips. Customers has expandable rows with the usable vouchers inside.
+- Dialogs and menus become bottom sheets at 600 px and under.
+
+## Login
+Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open
+once, then stays open and turning. A click closes it into a whole egg; another click opens it again. (The
+prototype loops whole and open every 9 s; changed with the user's OK, 2026-12-21.) A white voucher-stub card on the right: dotted
+perforation with side notches, email, password, error line. On a phone the egg sits on top and the card is a
+compact bottom sheet, only as tall as its content (tighter than the prototype, user's OK 2026-12-21). After sign-in an orange circle floods the screen, then the app appears.
+
+## Components
+Pill button (yolk) and outlined button, 2px inputs, checkbox, switch, segmented control, card, sortable table,
+status chip, coral voucher ticket, egg tray, 4-stage progress eggs, activity timeline, avatar circles, dialog,
+drawer, popover menu, toast, find box, filter chips. Egg icons are SVG symbols (review, returned, logistics,
+issued, used, ok, broken, mark).
+- Status chips use colour plus a word, never colour alone: To verify (amber), Returned (red), Logistics (blue),
+  Ready (green), Used and Closed (grey). Customers see "Being checked" for To verify.
+- Stage to label: filed = To verify, returned = Returned, endorsed = Logistics, issued = Ready,
+  covered or rejected = Closed. Where approved shows is decided in the review slice.
+- Touch targets are at least 44 px. Focus rings stay visible. `prefers-reduced-motion` turns animation off.
+  Phones respect the safe-area insets.
+
+## Heavy visuals: never block the page or its data
+The pattern for the 3D egg, and for anything like it:
+1. The page and its form render and work first. The heavy asset is never on the critical path (under 1 s).
+2. Its space starts empty (plain background). The user asked not to see the flat egg before the 3D one
+   (2026-12-21): the two looked like different pictures.
+3. Start loading the heavy asset as soon as the page script runs, at low priority, in parallel with the rest.
+4. Fade the real thing in when it is ready. Show the SVG version (the flat egg) only as a fallback: WebGL missing,
+   loading failed, or not ready within 4 s.
+5. Reduced motion still gets the 3D egg, as a still picture with no loop.
+6. Self-host the file in the project. No CDN. Name it with its version, so it caches for a long time.
+
+The 3D egg uses `three.min.js` r128 (the version the prototype uses), kept in the project.
+The reveal uses the same pattern, loaded only on the screen that needs it.
+
+## Not built
+- The demo account picker on the login screen.
+- The "Products and prices" reference page. Price per piece comes from the ERP lines (`docs/rules.md`).
+- Customer screens (Home, Orders, Vouchers, the reveal) until customer sign-in is decided.
+- Staff filing on a customer's behalf, until it is decided (`docs/rules.md` "Open").
+
+## CSS and assets
+- Plain CSS with custom properties, ported from the prototype. Tailwind is not used for pages.
+- Each slice ports only the CSS and components its screens use, into one built file.
+- Icons and eggs are inline SVG. No image requests for them.
