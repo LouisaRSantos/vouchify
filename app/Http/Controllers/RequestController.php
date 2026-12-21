@@ -117,8 +117,22 @@ class RequestController extends Controller
         return response()->json(['request' => ['id' => $filed->id, 'ticket_no' => $ticket, 'stage' => 'filed']], 201);
     }
 
+    /** The list's status chips, each one the stages it covers. `used` waits for vouchers; `closed` has no chip (it is only in All). */
+    private const GROUPS = [
+        'review' => ['filed'],
+        'logistics' => ['endorsed', 'approved'],
+        'returned' => ['returned'],
+        'issued' => ['issued'],
+        'used' => [],
+        'closed' => ['rejected', 'covered'],
+    ];
+
+    private const PER_PAGE = 10;
+
     /**
-     * One page of requests, newest first. ?q= searches ticket, order, DR and customer name; ?page= pages.
+     * One page of 10, newest first unless sorted. ?q= searches ticket, order, DR and customer name; ?page= pages;
+     * ?stage= is a chip (review, logistics, returned, issued, used, closed) or `auto`; ?sort= is name, issue, t, amt or
+     * stage with ?dir=asc|desc. `counts` is for the chips (not narrowed by the search), `total` is what matches.
      * Without requests.view_all only the requests assigned to the user (account_specialist_id, indexed) come back,
      * search included. Unassigned requests are seen by view_all only.
      */
@@ -127,22 +141,62 @@ class RequestController extends Controller
         $q = trim((string) $request->query('q', ''));
         // `!` is the escape character: SQLite's LIKE has no default one, so say so for both databases
         $like = '%'.strtr($q, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+        $match = "(r.ticket_no like ? escape '!' or r.dr_no like ? escape '!' or r.shopify_order_name like ? escape '!' or c.name like ? escape '!')";
+        $args = [$like, $like, $like, $like];
         $types = array_column(IssueType::cached(), 'name', 'id');
+        $own = ! $request->user()->hasPermission('requests.view_all');
 
-        $page = DB::table('voucher_requests as r')
+        $base = fn () => DB::table('voucher_requests as r')
             ->join('customers as c', 'c.id', '=', 'r.customer_id')
             ->whereNull('r.deleted_at')
-            ->when(! $request->user()->hasPermission('requests.view_all'), fn ($query) => $query->where('r.account_specialist_id', $request->user()->id))
-            ->when($q !== '', fn ($query) => $query->whereRaw(
-                "(r.ticket_no like ? escape '!' or r.dr_no like ? escape '!' or r.shopify_order_name like ? escape '!' or c.name like ? escape '!')",
-                [$like, $like, $like, $like],
-            ))
+            ->when($own, fn ($query) => $query->where('r.account_specialist_id', $request->user()->id));
+
+        // 1: how many per stage (and per auto-validated flag), and how many of those match the search
+        $rows = $base()
+            ->groupBy('r.stage', 'r.auto_validated')
+            ->selectRaw($q === '' ? 'r.stage, r.auto_validated as auto, count(*) as n, count(*) as hit' : "r.stage, r.auto_validated as auto, count(*) as n, sum(case when {$match} then 1 else 0 end) as hit", $q === '' ? [] : $args)
+            ->get();
+        $counts = [];
+        $hits = [];
+        foreach (self::GROUPS as $key => $stages) {
+            $in = $rows->whereIn('stage', $stages);
+            $counts[$key] = (int) $in->sum('n');
+            $hits[$key] = (int) $in->sum('hit');
+        }
+        $counts['all'] = array_sum($counts);
+        $hits['all'] = array_sum($hits);
+        $counts['auto'] = (int) $rows->where('auto', 1)->sum('n');
+        $hits['auto'] = (int) $rows->where('auto', 1)->sum('hit');
+
+        $stage = (string) $request->query('stage', '');
+        $total = $hits[$stage === '' ? 'all' : $stage] ?? $hits['all'];
+        $pages = max(1, (int) ceil($total / self::PER_PAGE));
+        $page = min(max(1, (int) $request->query('page', 1)), $pages);
+
+        // 2: the page. Sorting by issue goes by the issue's name (the names live in the cache, not in a joined table).
+        asort($types);
+        $issueRank = 'case r.issue_type_id '.implode(' ', array_map(fn ($id, $i) => 'when '.(int) $id.' then '.$i, array_keys($types), array_keys(array_values($types)))).' else 99 end';
+        $sort = match ($request->query('sort')) {
+            'name' => DB::raw('c.name'),
+            'issue' => DB::raw($issueRank),
+            't' => DB::raw('r.created_at'),
+            'amt' => DB::raw('coalesce(r.amount_approved, 0)'),
+            'stage' => DB::raw("case r.stage when 'filed' then 0 when 'endorsed' then 1 when 'approved' then 1 when 'returned' then 2 when 'issued' then 3 else 4 end"),
+            default => null,
+        };
+
+        $list = $base()
+            ->when($q !== '', fn ($query) => $query->whereRaw($match, $args))
+            ->when(isset(self::GROUPS[$stage]), fn ($query) => $query->whereIn('r.stage', self::GROUPS[$stage] ?: ['-']))
+            ->when($stage === 'auto', fn ($query) => $query->where('r.auto_validated', true))
+            ->when($sort !== null, fn ($query) => $query->orderBy($sort, $request->query('dir') === 'desc' ? 'desc' : 'asc'))
             ->orderByDesc('r.id')
-            ->select('r.id', 'r.ticket_no', 'r.dr_no', 'r.shopify_order_name as order', 'r.issue_type_id', 'r.pcs_claimed as pcs', 'r.stage', 'r.created_at', 'c.name as customer')
-            ->simplePaginate(25);
+            ->forPage($page, self::PER_PAGE)
+            ->select('r.id', 'r.ticket_no', 'r.dr_no', 'r.shopify_order_name as order', 'r.issue_type_id', 'r.pcs_claimed as pcs', 'r.stage', 'r.created_at', 'r.amount_approved', 'r.auto_validated', 'r.source', 'c.name as customer')
+            ->get();
 
         return response()->json([
-            'items' => $page->getCollection()->map(fn ($r) => [
+            'items' => $list->map(fn ($r) => [
                 'id' => $r->id,
                 'ticket' => $r->ticket_no,
                 'customer' => $r->customer,
@@ -152,9 +206,15 @@ class RequestController extends Controller
                 'pcs' => $r->pcs,
                 'stage' => $r->stage,
                 'status' => VoucherRequest::STAGE_LABELS[$r->stage],
+                'amount' => $r->amount_approved === null ? null : bcadd((string) $r->amount_approved, '0', 2), // DECIMAL as a string (never a float), or null while not set
+                'auto' => (bool) $r->auto_validated,
+                'source' => $r->source,
                 'filed_at' => $r->created_at ? Carbon::parse($r->created_at)->toIso8601String() : null, // Asia/Manila, with its offset
             ])->values(),
-            'next' => $page->hasMorePages() ? $page->currentPage() + 1 : null,
+            'page' => $page,
+            'pages' => $pages,
+            'total' => $total,
+            'counts' => $counts,
         ]);
     }
 

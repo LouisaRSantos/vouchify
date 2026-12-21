@@ -98,14 +98,14 @@ class RequestAccessTest extends TestCase
         $this->assertSame([], $this->tickets($paolo, '?q='.urlencode($this->request($lia)->ticket_no)), 'searching for another specialist\'s ticket finds nothing');
     }
 
-    public function test_the_list_costs_two_queries_for_everyone(): void
+    public function test_the_list_costs_three_queries_for_everyone(): void
     {
         $paolo = $this->staff('account_specialist');
         $this->request($paolo);
 
         foreach ([$paolo, $this->staff('admin'), $this->staff('logistics')] as $user) {
             $signedIn = $this->signIn($user);
-            $this->assertMaxQueries(2, fn () => $signedIn->getJson('/api/requests')->assertOk());
+            $this->assertMaxQueries(3, fn () => $signedIn->getJson('/api/requests')->assertOk());
         }
     }
 

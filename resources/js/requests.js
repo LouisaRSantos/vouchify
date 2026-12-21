@@ -2,16 +2,33 @@ import Alpine from 'alpinejs';
 import { call } from './http.js';
 
 /*
- * The Requests list. The Blade page carries no data; this reads GET /api/requests (25 at a time, ?q= searches).
- * Loaded before shell.js (see the @push in requests.blade.php): components must exist before Alpine starts.
+ * The Requests list. The Blade page carries no data; this reads GET /api/requests (10 a page; ?q=, ?stage=, ?sort=,
+ * ?dir= and ?page= are all answered by the server). Loaded before shell.js (see the @push in requests.blade.php):
+ * components must exist before Alpine starts. Follows the prototype's reqList() / reqRow().
  */
 const chips = { filed: 'review', returned: 'returned', endorsed: 'logistics', approved: 'logistics', issued: 'issued', rejected: 'closed', covered: 'closed' };
-const day = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const DAY = 864e5;
+
+// [filter, label on the chip, key in the counts]
+const CHIPS = [['', 'All', 'all'], ['review', 'To verify', 'review'], ['logistics', 'Logistics', 'logistics'], ['returned', 'Returned', 'returned'], ['issued', 'Ready', 'issued'], ['used', 'Used', 'used']];
+// the select the top-bar layout gets: the stages in full, then auto-validated (the prototype's STAGE and SRC)
+const OPTIONS = [['review', 'With account specialist'], ['returned', 'Returned to customer'], ['logistics', 'With Logistics'], ['issued', 'Voucher ready'], ['used', 'Voucher used'], ['closed', 'Closed'], ['auto', 'Auto validated']];
+// [sort key, label, right-aligned]
+const COLS = [['name', 'Request'], ['issue', 'Issue'], ['t', 'Filed'], ['amt', 'Amount', 1], ['stage', 'Status']];
 
 Alpine.data('reqs', () => ({
+    chips: CHIPS,
+    options: OPTIONS,
+    cols: COLS,
     items: null, // null while loading (the page shows skeleton rows)
+    counts: null,
     q: '',
-    next: null, // the next page number, or null on the last page
+    stage: '',
+    sort: '',
+    dir: 'asc',
+    page: 1,
+    pageCount: 1, // not `pages`: that is the nav (shell) and this component sits inside it
+    total: 0,
     busy: false,
     err: '',
     seq: 0, // the newest request wins: a slow answer to an old search is dropped
@@ -21,11 +38,12 @@ Alpine.data('reqs', () => ({
         this.load();
     },
 
-    async load(more = false) {
+    async load() {
         const seq = ++this.seq;
         this.busy = true;
         this.err = '';
-        const r = await call('GET', `/api/requests?page=${more ? this.next : 1}&q=${encodeURIComponent(this.q.trim())}`);
+        const p = new URLSearchParams({ page: this.page, q: this.q.trim(), stage: this.stage, sort: this.sort, dir: this.dir });
+        const r = await call('GET', `/api/requests?${p}`);
         if (seq !== this.seq || !r) return;
         this.busy = false;
         if (!r.ok) {
@@ -33,13 +51,41 @@ Alpine.data('reqs', () => ({
             this.items ??= [];
             return;
         }
-        this.items = more ? [...this.items, ...r.data.items] : r.data.items;
-        this.next = r.data.next;
+        ({ items: this.items, counts: this.counts, page: this.page, pages: this.pageCount, total: this.total } = r.data);
     },
 
+    // a new search, stage or sort starts again at page 1
     search() {
         clearTimeout(this.timer);
-        this.timer = setTimeout(() => this.load(), 250);
+        this.timer = setTimeout(() => this.restart(), 250);
+    },
+
+    restart() {
+        this.page = 1;
+        this.load();
+    },
+
+    pick(stage) {
+        this.stage = stage;
+        this.restart();
+    },
+
+    sortBy(key) {
+        this.dir = this.sort === key && this.dir === 'asc' ? 'desc' : 'asc';
+        this.sort = key;
+        this.restart();
+    },
+
+    go(n) {
+        this.page = n;
+        this.load();
+    },
+
+    get foot() {
+        if (!this.items) return 'Loading';
+        const n = this.items.length;
+        const from = (this.page - 1) * 10 + 1;
+        return this.pageCount > 1 ? `Showing ${from}–${from + n - 1} of ${this.total}` : `Showing ${n} of ${this.counts?.all ?? n}`;
     },
 
     // the whole row opens the request; the name inside it is a real link for the keyboard and for open-in-new-tab
@@ -49,5 +95,15 @@ Alpine.data('reqs', () => ({
 
     chip: (stage) => 's-' + (chips[stage] ?? 'review'),
 
-    when: (iso) => (iso ? day.format(new Date(iso)) : ''),
+    initials: (name) => name.split(/\s+/).filter(Boolean).filter((_, i, a) => i === 0 || i === a.length - 1).map((w) => w[0]).join('').toUpperCase(),
+
+    // "Today", "1 day ago", "3 days ago" (24 hour days, as the prototype counts them)
+    age(iso) {
+        if (!iso) return '';
+        const d = Math.floor((Date.now() - new Date(iso)) / DAY);
+        return d < 1 ? 'Today' : d === 1 ? '1 day ago' : `${d} days ago`;
+    },
+
+    // DECIMAL arrives as a string like "99.00": the comma goes in by hand, so no number type touches the money
+    peso: (s) => '₱' + String(s).replace(/\B(?=(\d{3})+(?!\d))(?<!\.\d*)/g, ','),
 }));

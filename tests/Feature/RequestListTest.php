@@ -1,0 +1,172 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Customer;
+use App\Models\IssueType;
+use App\Models\Role;
+use App\Models\User;
+use App\Models\VoucherRequest;
+use Database\Seeders\IssueTypeSeeder;
+use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Tests\TestCase;
+
+/** The list behind the Requests screen: chips with counts, stage filter, sorting and 10 a page (GET /api/requests). */
+class RequestListTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private int $n = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        Cache::flush();
+        $this->seed([RoleAndPermissionSeeder::class, IssueTypeSeeder::class]);
+        IssueType::cached();
+    }
+
+    private function as(string $role, string $name = 'Staff'): static
+    {
+        $user = User::factory()->create(['name' => $name, 'role_id' => Role::where('code', $role)->value('id')]);
+        Role::cached($user->role_id);
+        app('auth')->forgetGuards();
+
+        return $this->withSession(['login_web_'.sha1(SessionGuard::class) => $user->id]);
+    }
+
+    private function make(string $stage = 'filed', array $over = [], string $customer = 'Maria Santos'): VoucherRequest
+    {
+        $this->n++;
+        $c = Customer::firstOrCreate(['email' => str_replace(' ', '.', strtolower($customer)).'@example.com'], ['name' => $customer]);
+
+        return VoucherRequest::unguarded(fn () => VoucherRequest::create([
+            'ticket_no' => "RTV-{$this->n}-{$this->n}", 'customer_id' => $c->id, 'dr_no' => "DR{$this->n}", 'customer_dr' => "DR{$this->n}",
+            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-18', 'issue_type_id' => IssueType::where('code', 'breakages')->value('id'),
+            'pcs_claimed' => 5, 'source' => 'customer', 'stage' => $stage, ...$over,
+        ]));
+    }
+
+    private function list(string $query = '', string $role = 'admin')
+    {
+        $user = $this->as($role);
+
+        return $this->assertMaxQueries(3, fn () => $user->getJson('/api/requests'.$query)->assertOk());
+    }
+
+    public function test_the_chips_count_every_stage_and_closed_only_counts_in_all(): void
+    {
+        foreach (['filed', 'filed', 'endorsed', 'approved', 'returned', 'issued', 'rejected', 'covered'] as $stage) {
+            $this->make($stage);
+        }
+
+        $counts = $this->list()->json('counts');
+
+        $this->assertSame(
+            ['review' => 2, 'logistics' => 2, 'returned' => 1, 'issued' => 1, 'used' => 0, 'closed' => 2, 'all' => 8, 'auto' => 0],
+            $counts,
+        );
+    }
+
+    public function test_a_stage_chip_filters_and_the_total_follows_it(): void
+    {
+        foreach (['filed', 'endorsed', 'approved', 'issued'] as $stage) {
+            $this->make($stage);
+        }
+
+        $logistics = $this->list('?stage=logistics');
+        $this->assertSame(['approved', 'endorsed'], collect($logistics->json('items'))->pluck('stage')->sort()->values()->all());
+        $logistics->assertJsonPath('total', 2)->assertJsonPath('counts.all', 4);
+
+        $this->list('?stage=used')->assertJsonPath('total', 0)->assertJsonCount(0, 'items');
+        $this->list('?stage=nonsense')->assertJsonPath('total', 4); // an unknown chip is All
+    }
+
+    public function test_auto_validated_has_its_own_filter_and_the_row_says_so(): void
+    {
+        $this->make('filed', ['auto_validated' => true]);
+        $this->make('filed');
+
+        $auto = $this->list('?stage=auto');
+
+        $auto->assertJsonPath('total', 1)->assertJsonPath('items.0.auto', true)->assertJsonPath('counts.auto', 1);
+    }
+
+    public function test_search_narrows_the_total_but_not_the_chip_counts(): void
+    {
+        $this->make('filed', [], 'Maria Santos');
+        $this->make('endorsed', [], 'Juan Reyes');
+        $this->make('filed', [], 'Juan Reyes');
+
+        $found = $this->list('?q=juan');
+
+        $found->assertJsonPath('total', 2)->assertJsonPath('counts.all', 3)->assertJsonPath('counts.review', 2);
+        $this->list('?q=juan&stage=review')->assertJsonPath('total', 1);
+    }
+
+    public function test_ten_a_page_with_the_page_clamped_into_range(): void
+    {
+        foreach (range(1, 23) as $i) {
+            $this->make();
+        }
+
+        $this->list('?page=3')->assertJsonCount(3, 'items')->assertJsonPath('page', 3)->assertJsonPath('pages', 3)->assertJsonPath('total', 23);
+        $this->list('?page=99')->assertJsonPath('page', 3);
+        $this->list('?page=-4')->assertJsonPath('page', 1);
+    }
+
+    public function test_it_sorts_by_name_amount_and_stage_and_ties_go_newest_first(): void
+    {
+        $a = $this->make('endorsed', ['amount_approved' => '90.00'], 'Zed Zane');
+        $b = $this->make('filed', ['amount_approved' => '99.50'], 'Ana Abad');
+        $c = $this->make('issued', [], 'Ana Abad');
+
+        $names = fn (string $q) => collect($this->list($q)->json('items'))->pluck('id')->all();
+
+        $this->assertSame([$c->id, $b->id, $a->id], $names('?sort=name&dir=asc'));
+        $this->assertSame([$a->id, $c->id, $b->id], $names('?sort=name&dir=desc'));
+        $this->assertSame([$c->id, $a->id, $b->id], $names('?sort=amt&dir=asc')); // not set counts as 0
+        $this->assertSame([$b->id, $a->id, $c->id], $names('?sort=stage&dir=asc'));
+        $this->assertSame([$c->id, $b->id, $a->id], $names('')); // default: newest first
+    }
+
+    public function test_it_sorts_by_the_issue_name(): void
+    {
+        $breakages = $this->make();
+        $others = $this->make('filed', ['issue_type_id' => IssueType::where('code', 'others')->value('id')]);
+
+        $first = fn (string $dir) => $this->list("?sort=issue&dir={$dir}")->json('items.0.id');
+
+        $this->assertSame($breakages->id, $first('asc')); // Breakages before Others
+        $this->assertSame($others->id, $first('desc'));
+    }
+
+    public function test_the_amount_comes_back_as_a_string_and_null_while_not_set(): void
+    {
+        $this->make('issued', ['amount_approved' => '1234.50']);
+        $this->make();
+
+        $items = $this->list('?sort=amt&dir=desc')->json('items');
+
+        $this->assertSame(['1234.50', null], [$items[0]['amount'], $items[1]['amount']]);
+    }
+
+    public function test_an_account_specialist_gets_counts_for_their_own_requests_only(): void
+    {
+        $paolo = User::factory()->create(['role_id' => Role::where('code', 'account_specialist')->value('id')]);
+        $this->make('filed', ['account_specialist_id' => $paolo->id]);
+        $this->make('endorsed');
+        $this->make('filed');
+
+        Role::cached($paolo->role_id);
+        app('auth')->forgetGuards();
+        $res = $this->assertMaxQueries(3, fn () => $this->withSession(['login_web_'.sha1(SessionGuard::class) => $paolo->id])->getJson('/api/requests')->assertOk());
+
+        $res->assertJsonPath('total', 1)->assertJsonPath('counts.all', 1)->assertJsonPath('counts.logistics', 0);
+    }
+}

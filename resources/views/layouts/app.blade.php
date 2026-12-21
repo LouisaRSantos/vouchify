@@ -61,6 +61,17 @@
             </button>
         </div>
     </header>
+    {{-- With the sidebar: where you are, which turns into page search on hover (the prototype's #hub). --}}
+    <div id="hub">
+        <button id="go" type="button" aria-keyshortcuts="/" aria-label="Search pages" @click="openPalette()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.search"/></svg>
+            <span class="gp">
+                <span><template x-if="pages.length && key !== 'home'"><span><span x-text="pages[0].label"></span><em>/</em></span></template><b x-text="title"></b></span>
+                <span>Search pages</span>
+            </span>
+            <kbd aria-hidden="true">/</kbd>
+        </button>
+    </div>
     <main id="main" tabindex="-1">@yield('content')</main>
 
     {{-- Phone bar (820 px and under). The tabs and the egg are drawn from GET /api/me. --}}
@@ -121,6 +132,29 @@
                 </div>
             </div>
         </template>
+    </dialog>
+
+    {{-- Page search: opens from the pill, or with / or Ctrl+K --}}
+    <dialog class="pal" x-ref="pal" aria-label="Search pages" @click="$event.target === $el && $el.close()">
+        <div class="pq">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.search"/></svg>
+            <input x-ref="palq" x-model="palQ" @input="palI = 0" @keydown="palKey($event)" placeholder="Search pages" aria-label="Search pages" autocomplete="off"
+                   role="combobox" aria-controls="pl" aria-expanded="true">
+            <kbd>Esc</kbd>
+        </div>
+        <div id="pl" role="listbox" aria-label="Pages">
+            <template x-for="(p, i) in palList" :key="p.key">
+                <div style="display: contents">
+                    <h3 x-show="i === 0 || palList[i - 1].group !== p.group" x-text="p.group"></h3>
+                    <a :href="p.url" role="option" :aria-selected="i === palI ? true : null" @mousemove="palI = i">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[p.icon]"/></svg>
+                        <span x-text="p.label"></span>
+                        <small x-show="p.key === key">You are here</small>
+                    </a>
+                </div>
+            </template>
+        </div>
+        <p class="pe" x-show="!palList.length">No page matches</p>
     </dialog>
 
     {{-- "More" on a phone: the pages that did not fit in the bar --}}

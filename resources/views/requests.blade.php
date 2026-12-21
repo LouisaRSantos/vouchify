@@ -9,7 +9,7 @@
 @endpush
 
 @section('content')
-    {{-- No data here: requests.js reads GET /api/requests. --}}
+    {{-- No data here: requests.js reads GET /api/requests. Markup follows the prototype's reqList() and reqRow(). --}}
     <div class="band">
         <div class="mod" x-data="reqs">
             <div class="mh">
@@ -28,36 +28,68 @@
                 <div class="cap">
                     <div class="find">
                         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 .01 0M16 16l5 5"/></svg>
-                        <input type="search" x-model="q" @input="search()" aria-label="Search requests" placeholder="Search ticket, DR, order or name" autocomplete="off">
+                        <input type="search" x-model="q" @input="search()" aria-label="Search name, DR or request" placeholder="Search name, DR or request" autocomplete="off">
                     </div>
+                    {{-- chips with the sidebar layout (the prototype's admin), a select for the top bar --}}
+                    <template x-if="side">
+                        <div class="sg rst" role="group" aria-label="Request stage">
+                            <template x-for="c in chips" :key="c[0]">
+                                <button type="button" :aria-pressed="stage === c[0]" @click="pick(c[0])"><span x-text="c[1]"></span><i x-text="counts?.[c[2]] ?? ''"></i></button>
+                            </template>
+                        </div>
+                    </template>
+                    <template x-if="!side">
+                        <select aria-label="Request stage" x-model="stage" @change="pick(stage)">
+                            <option value="">All stages</option>
+                            <template x-for="o in options" :key="o[0]"><option :value="o[0]" x-text="o[1]"></option></template>
+                        </select>
+                    </template>
                 </div>
                 <table class="mt rq">
                     <thead>
-                        <tr><th>Request</th><th>DR and order</th><th>What</th><th>Status</th><th class="n">Filed</th></tr>
+                        <tr>
+                            <template x-for="c in cols" :key="c[0]">
+                                <th :class="c[2] ? 'num' : ''" :aria-sort="sort === c[0] ? (dir === 'asc' ? 'ascending' : 'descending') : null">
+                                    <button type="button" @click="sortBy(c[0])"><span x-text="c[1]"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+                                </th>
+                            </template>
+                        </tr>
                     </thead>
                     <tbody>
-                        <template x-for="i in (items ? 0 : 4)" :key="i"><tr class="sk" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td><td><i class="s"></i></td><td class="n"></td></tr></template>
+                        <template x-for="i in (items ? 0 : 6)" :key="i"><tr class="sk" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td><td><i></i></td><td><i class="s"></i></td></tr></template>
                         <template x-for="r in items ?? []" :key="r.id">
                             <tr class="go" @click="open($event, r.id)">
-                                <td class="a"><b><a class="rl" :href="'/requests/' + r.id" x-text="r.customer"></a></b><small class="ids" x-text="r.ticket"></small></td>
-                                <td class="b"><span class="ids" x-text="r.dr"></span><small x-text="r.order"></small></td>
-                                <td class="c"><span x-text="r.pcs + (r.pcs === 1 ? ' pc' : ' pcs')"></span><small x-text="r.issue"></small></td>
-                                <td class="d"><span class="st" :class="chip(r.stage)" x-text="r.status"></span></td>
-                                <td class="e n" x-text="when(r.filed_at)"></td>
+                                <td class="a">
+                                    <div class="who">
+                                        <i class="ava" x-text="initials(r.customer)"></i>
+                                        <span><a class="rl" :href="'/requests/' + r.id" x-text="r.customer"></a><small class="ids" x-text="r.ticket + ', ' + r.dr"></small></span>
+                                    </div>
+                                </td>
+                                <td class="b"><span x-text="r.pcs + (r.pcs === 1 ? ' pc, ' : ' pcs, ') + r.issue.toLowerCase()"></span><template x-if="r.amount"><b class="po" x-text="', ' + peso(r.amount)"></b></template>
+                                    <span class="src" x-show="r.auto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13.500h6L10 21l8.500-10.500H12z"/></svg>Auto validated</span>
+                                    <span class="src" x-show="r.source === 'ra'"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 8 12 4l8.500 4v8.500L12 20.500l-8.500-4zM3.500 8l8.500 4 8.500-4M12 12v8.500"/></svg>From RA</span>
+                                </td>
+                                <td class="e" x-text="age(r.filed_at)"></td>
+                                <td class="num dk"><b x-show="r.amount" x-text="peso(r.amount)"></b><span class="mute" x-show="!r.amount">Not set</span></td>
+                                <td class="c"><span class="st" :class="chip(r.stage)" x-text="r.status"></span></td>
                             </tr>
                         </template>
                         <template x-if="items && !items.length">
                             <tr class="none"><td colspan="5">
-                                <span x-show="q.trim()">Nothing matches that search.</span>
-                                <span x-show="!q.trim()">No requests yet.</span>
+                                <span x-show="q.trim() || stage">No requests match. Clear the search or choose another stage.</span>
+                                <span x-show="!q.trim() && !stage">No requests yet.</span>
                             </td></tr>
                         </template>
                     </tbody>
                 </table>
                 <p class="err pad" role="alert" x-show="err" x-text="err"></p>
                 <p class="ft" role="status">
-                    <span x-text="items ? 'Showing ' + items.length + (next ? ' so far' : '') : 'Loading'"></span>
-                    <button class="link" type="button" x-show="next" :disabled="busy" @click="load(true)">Show more</button>
+                    <span x-text="foot"></span>
+                    <span class="pgr" x-show="pageCount > 1">
+                        <button type="button" :disabled="page <= 1 || busy" @click="go(page - 1)" aria-label="Previous page"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6l-6 6 6 6"/></svg></button>
+                        <span x-text="'Page ' + page + ' of ' + pageCount"></span>
+                        <button type="button" :disabled="page >= pageCount || busy" @click="go(page + 1)" aria-label="Next page"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg></button>
+                    </span>
                 </p>
             </div>
         </div>

@@ -49,8 +49,12 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   kept in the browser (`localStorage` `vouchify-theme`, no query) and applied by a head script before first paint.
   The login page stays light in every case, as in the prototype. The store link and Language rows come with later slices. Prototype pages: Home (Dashboard for admin),
   Orders, Requests, Vouchers, Customers, RA records, File a request, Reference data, People and roles, Activity.
-- **Desktop (over 820 px):** more than 5 pages gives a collapsible cream sidebar with groups Work, Reference data
-  and System. The active item is a yolk tab with a notch. Five or fewer stay on a top bar.
+- **Desktop (over 820 px):** 5 or more pages gives a collapsible cream sidebar with groups Work, Reference data
+  and System (the prototype says more than 5; user's choice, 2026-12-21, so the admin gets it with the pages built so far).
+  The active item is a yolk tab with a notch. Four or fewer stay on a top bar.
+  With the sidebar, a pill sits above the page (`#hub`): the path ("Dashboard / Requests"), which slides up to
+  "Search pages" on hover. It opens page search (also `/` or Ctrl+K): the pages by group, arrow keys and Enter.
+  The bell beside it waits for notifications.
 - **Phone (820 px and under):** a top bar (logo, page title, back, bell, avatar) and one full-width bar at the bottom.
   - Customer tabs: Home, Orders, Requests, Vouchers. Staff tabs: Requests, Vouchers, Alerts, Me.
     A role with more than 3 pages gets its first 3 plus More, so the bar never has more than 4 tabs beside the egg
@@ -86,8 +90,14 @@ prototype, until the slice that needs them:
   ("See requests", "File another") or shakes with a red cross and the reason ("Fix it" back to the form, the
   message stays under the form too). It can't be closed while sending. Reduced motion: no animation. Differences from the prototype for now: one scrolling form on a phone (no
   3-step wizard), no proof photos, no egg tray beside the form (slice 4d), and the order reference field.
-- **Requests:** search, status chips (colour plus a word), 25 rows then "Show more". Two-line rows on a phone.
-  A row (or the customer name) opens the request screen.
+- **Requests** (the prototype's admin list): title and subtitle, search, stage chips with counts (All, To verify,
+  Logistics, Returned, Ready, Used; a select instead with the top-bar layout), sortable headers (Request, Issue, Filed,
+  Amount, Status), an avatar per row, "Auto validated" under what was claimed, "Today / 1 day ago" for the age, "Not set"
+  for an amount, 10 rows a page with "Showing 1–10 of 18" and a pager. Phone: the chip row scrolls sideways and a row
+  is avatar, name, status and age on one grid. A row (or the customer name) opens the request screen.
+  Differences for now: "Used" shows 0 until vouchers exist, no "From RA" filter until RA, the header keeps a
+  "File a request" button (the prototype's admin has none), and the chip counts do not change with the search (the
+  footer total does).
 
 ## The request screen
 `request.blade.php` with `request.js` and `request.css` (the prototype's `request()` screen and its final cascade). A shell

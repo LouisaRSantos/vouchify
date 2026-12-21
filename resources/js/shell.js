@@ -67,6 +67,36 @@ Alpine.data('shell', () => ({
     side: store.get('vouchify-side') === 1,
     mini: store.get('vouchify-mini') ?? innerWidth < 1180,
 
+    // page search (the pill at the top, with the sidebar): the pages that match what was typed, in nav order
+    palQ: '',
+    palI: 0,
+
+    get palList() {
+        const q = this.palQ.trim().toLowerCase();
+        return this.pages.filter((p) => !q || p.label.toLowerCase().includes(q));
+    },
+
+    openPalette() {
+        const d = this.$refs.pal;
+        if (d.open) return;
+        this.palQ = '';
+        this.palI = 0;
+        d.showModal();
+        this.$refs.palq.focus();
+    },
+
+    palKey(e) {
+        const n = this.palList.length;
+        if (/^Arrow(Up|Down)$/.test(e.key) && n) {
+            e.preventDefault();
+            this.palI = (this.palI + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+            this.$nextTick(() => this.$refs.pal.querySelector('[aria-selected]')?.scrollIntoView({ block: 'nearest' }));
+        } else if (e.key === 'Enter' && this.palList[this.palI]) {
+            e.preventDefault();
+            location.assign(this.palList[this.palI].url);
+        }
+    },
+
     get title() {
         return this.pages.find((p) => p.key === this.key)?.label ?? '';
     },
@@ -107,7 +137,14 @@ Alpine.data('shell', () => ({
         this.$watch('mini', () => setTimeout(() => this.yolk(), 340));
         addEventListener('resize', () => this.yolk());
         addEventListener('keydown', (e) => {
-            if (e.key === '[' && !e.target.closest('input, textarea, select, [contenteditable]')) this.fold();
+            const typing = e.target.closest('input, textarea, select, [contenteditable]');
+            if (e.key === '[' && !typing) this.fold();
+            // / or Ctrl+K opens page search, with the sidebar on a desktop screen
+            const hot = (e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !e.ctrlKey && !e.metaKey && !typing);
+            if (hot && this.side && matchMedia('(min-width: 821px)').matches && !document.querySelector('dialog[open]')) {
+                e.preventDefault();
+                this.openPalette();
+            }
         });
 
         try {
@@ -115,8 +152,8 @@ Alpine.data('shell', () => ({
             if (res.status === 401) return location.assign('/login');
             this.me = await res.json();
             this.pages = this.me.pages;
-            // six or more pages get the sidebar; remember it for next time
-            this.side = this.pages.length > 5;
+            // five or more pages get the sidebar; remember it for next time
+            this.side = this.pages.length >= 5;
             store.set('vouchify-side', this.side ? 1 : 0);
         } catch {
             this.me = { name: 'Account', email: '', role: '', pages: [] };

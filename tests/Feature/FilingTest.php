@@ -264,7 +264,7 @@ class FilingTest extends TestCase
 
     // ----- list -----
 
-    public function test_the_list_is_two_queries_newest_first_with_a_next_page(): void
+    public function test_the_list_is_three_queries_newest_first_ten_a_page(): void
     {
         $customer = $this->customer();
         foreach (range(1, 27) as $n) {
@@ -275,12 +275,12 @@ class FilingTest extends TestCase
         }
         $admin = $this->as('admin');
 
-        $first = $this->assertMaxQueries(2, fn () => $admin->getJson('/api/requests'));
+        $first = $this->assertMaxQueries(3, fn () => $admin->getJson('/api/requests'));
 
-        $first->assertOk()->assertJsonCount(25, 'items')->assertJsonPath('next', 2)->assertJsonPath('items.0.ticket', 'RTV-1-27');
+        $first->assertOk()->assertJsonCount(10, 'items')->assertJsonPath('pages', 3)->assertJsonPath('total', 27)->assertJsonPath('counts.all', 27)->assertJsonPath('counts.review', 27)->assertJsonPath('items.0.ticket', 'RTV-1-27');
         $this->assertSame(['Maria Santos', 'Breakages', 'To verify', 'filed'], [$first->json('items.0.customer'), $first->json('items.0.issue'), $first->json('items.0.status'), $first->json('items.0.stage')]);
-        $second = $this->as('admin')->getJson('/api/requests?page=2');
-        $second->assertJsonCount(2, 'items')->assertJsonPath('next', null);
+        $second = $this->as('admin')->getJson('/api/requests?page=3');
+        $second->assertJsonCount(7, 'items')->assertJsonPath('page', 3);
     }
 
     public function test_the_list_searches_ticket_dr_order_and_name_and_treats_percent_as_text(): void
@@ -292,7 +292,7 @@ class FilingTest extends TestCase
 
         foreach (['37690' => 1, 'madbdr' => 1, 'CRS39175' => 1, 'RTV-45500' => 1, 'maria' => 1, 'RTV' => 2, '100%' => 1, '%' => 1, 'zzz' => 0] as $q => $count) {
             $admin = $this->as('admin');
-            $found = $this->assertMaxQueries(2, fn () => $admin->getJson('/api/requests?q='.urlencode($q)))->json('items');
+            $found = $this->assertMaxQueries(3, fn () => $admin->getJson('/api/requests?q='.urlencode($q)))->json('items');
             $this->assertCount($count, $found, "q={$q}");
         }
     }

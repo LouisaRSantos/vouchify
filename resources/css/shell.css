@@ -2,7 +2,7 @@
  * The signed-in staff shell: top bar, sidebar, account menu.
  * Source: docs/design/prototype.html. This is the FINAL cascade (base rules, then the desktop "work-tool" density
  * block, then the v2 layer), flattened, so a later rule never fights an earlier one here.
- * Six or more pages get the sidebar (#app.side, desktop only); five or fewer stay on the top bar.
+ * Five or more pages get the sidebar (#app.side, desktop only); four or fewer stay on the top bar.
  */
 
 .ic {
@@ -222,7 +222,7 @@
     html:has(#app) { font-size: 17px; }
 }
 
-/* ---------- sidebar (six or more pages) ---------- */
+/* ---------- sidebar (five or more pages) ---------- */
 /* admin surfaces: neutral inks, and a fine eggshell grain over warm porcelain lit by a soft yolk glow */
 :root:has(#app.side) {
     --sky: light-dark(#f6f2ed, #1a130f);
@@ -270,8 +270,11 @@ body:has(#app.side) {
         grid-row: 2;
     }
 
-    /* the prototype has a search row above the page here; until it is built, keep the same breathing room */
-    .side .band { padding-top: 1.8rem; }
+    /* the pill above (#hub) is the page's first row */
+    .side main > .band:first-child {
+        padding-top: 0.5rem;
+        padding-bottom: 0.8rem;
+    }
 
     .side #top {
         grid-row: 1 / span 2;
@@ -951,4 +954,192 @@ dialog.menu::backdrop { background: #2b1a0d4d; }
 
 @media (prefers-reduced-motion: reduce) {
     #bar, #bar .t, #bar .cta .egg { animation: none; transition: none; }
+}
+
+/* ---------- the pill above the page: where you are, which turns into page search ---------- */
+#hub { display: none; }
+
+@media (min-width: 821px) {
+    .side #hub {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        grid-column: 2;
+        grid-row: 1;
+        padding: 0.6rem max(1.6rem, calc(50% - 56rem)) 0;
+    }
+}
+
+#go {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: min(21rem, 100%);
+    height: 2.2rem;
+    padding: 0 0.35rem 0 0.75rem;
+    border-radius: 0.75rem;
+    background: light-dark(#ffffffc2, #ffffff0a);
+    backdrop-filter: blur(8px);
+    box-shadow: inset 0 0 0 1px light-dark(#e6ddd3, #ffffff14), 0 1px 2px light-dark(#3b28150a, #0005);
+    color: var(--mute);
+    font: 500 0.875rem 'Plus Jakarta Sans', sans-serif;
+    transition: box-shadow 0.2s ease-in-out;
+}
+
+#go:hover,
+#go:focus-visible { box-shadow: inset 0 0 0 1px light-dark(#d6cdc3, #ffffff33), 0 1px 2px light-dark(#3b28150a, #0005); }
+
+#go > svg {
+    flex: none;
+    width: 1.05rem;
+    height: 1.05rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+#go .gp {
+    flex: 1;
+    min-width: 0;
+    height: 1.3rem;
+    overflow: hidden;
+    text-align: left;
+    white-space: nowrap;
+}
+
+#go .gp > span {
+    display: block;
+    line-height: 1.3rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: transform 0.28s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+
+#go .gp b { color: var(--ink); font-weight: 600; }
+#go .gp em { margin: 0 0.35rem; font-style: normal; opacity: 0.5; }
+#go:is(:hover, :focus-visible) .gp > span { transform: translateY(-100%); }
+
+#go kbd {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 0.45rem;
+    background: var(--soft);
+    color: var(--ink);
+    font: 600 13px 'Plus Jakarta Sans', sans-serif;
+}
+
+/* page search pop-up */
+dialog.pal {
+    width: min(34rem, 92vw);
+    margin: 12vh auto auto;
+    padding: 0;
+    overflow: hidden;
+    transform: translateY(1.5rem) scale(0.97);
+}
+
+dialog.pal[open] { transform: none; }
+
+@starting-style {
+    dialog.pal[open] { opacity: 0; transform: translateY(1.5rem) scale(0.97); }
+}
+
+dialog.pal::backdrop { background: #2b1a0d4d; }
+
+.pq {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.4rem 0.6rem 0.4rem 1rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.pq svg {
+    flex: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    fill: none;
+    stroke: var(--mute);
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.pq input:not([type='checkbox'], [type='radio']) {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding-inline: 0;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    outline: 0;
+    font-size: 1rem;
+}
+
+.pq kbd {
+    padding: 0.15rem 0.45rem;
+    border-radius: 0.4rem;
+    background: var(--soft);
+    color: var(--mute);
+    font: 600 13px 'Plus Jakarta Sans', sans-serif;
+}
+
+#pl {
+    display: grid;
+    gap: 0.1rem;
+    max-height: min(24rem, 60vh);
+    padding: 0.45rem;
+    overflow-y: auto;
+}
+
+#pl h3 {
+    margin: 0.5rem 0.7rem 0.2rem;
+    color: var(--mute);
+    font: 600 13px 'Plus Jakarta Sans', sans-serif;
+}
+
+#pl > :first-child h3 { margin-top: 0.2rem; }
+
+#pl a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 0.65rem;
+    color: var(--ink);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+#pl a .ic {
+    width: 1.2rem;
+    height: 1.2rem;
+    stroke-width: 1.8;
+    color: var(--mute);
+}
+
+#pl a small { margin-left: auto; color: var(--mute); font-size: 13px; }
+#pl a[aria-selected] { background: var(--soft); }
+
+#pl a[aria-selected]::before {
+    content: '';
+    position: absolute;
+    top: 0.6rem;
+    bottom: 0.6rem;
+    left: 0;
+    width: 0.22rem;
+    border-radius: 0.2rem;
+    background: #ff9a00;
+}
+
+#pl a[aria-selected] .ic { color: #ff9a00; }
+.pe { padding: 1.2rem 1rem 1.4rem; text-align: center; color: var(--mute); }
+
+@media (prefers-reduced-motion: reduce) {
+    #go .gp > span { transition: none; }
 }
