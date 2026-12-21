@@ -124,6 +124,12 @@ else in Logistics must approve it". No tick boxes and no "Check the DR" box (a p
 screen reads again, the progress eggs move on from where they were, and the list and the Dashboard behind it reload. A returned or sent-back
 request shows its remarks in a note above the details.
 
+**Fix, reject, reopen (slice 6d).** A returned request's panel says "Fix and send again" with a **Fix and resend** button that opens
+`/requests/{id}/fix`: the filing form (same fields and look, `file.blade.php` with `fix` set), already filled in, with **Resend request**; its
+result says "Request sent again" and goes back to the request. Admins also see "Close this request" (a reason, then **Reject request**) on a
+filed, returned or endorsed request, and a rejected request shows its reason in a note and an admin-only **Reopen request** button. The
+prototype has no screen for reject or reopen: this placement is the user's approved proposal.
+
 ## The Dashboard
 Home for whoever holds `users.manage` (the nav calls it Dashboard; `/api/me` gives that page the `dash` icon and `shell.js` `isDash` decides, so the shell
 stays at 1 query and holds no data). `home.blade.php` + `dashboard.js` + `dashboard.css`, the prototype's `dash()` and its final cascade, animations kept:

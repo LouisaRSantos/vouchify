@@ -264,3 +264,4 @@ dialog.rqm::backdrop { background: #2b1a0db8; }
 #act .stack > h3 { border-top: 1px solid var(--line); padding-top: 1rem; margin: 0.2rem 0 0; }
 #act textarea { resize: vertical; min-height: 5.5rem; }
 #act .err { margin: 0; }
+#act a.btn { display: grid; place-items: center; text-decoration: none; }

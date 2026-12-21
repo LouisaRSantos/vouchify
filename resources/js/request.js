@@ -24,6 +24,7 @@ const WHAT = {
     endorsed: 'endorsed this to Logistics',
     approved: 'approved this',
     sent_back: 'sent this back to the account specialist',
+    reopened: 'reopened this request',
     rejected: 'closed this request',
     covered: 'closed this, covered by another request',
 };
@@ -51,6 +52,7 @@ Alpine.data('request', (opt = {}) => ({
     remarks: '',
     reason: '',
     reasons: [],
+    closeWhy: '', // the reason for rejecting
     busy: false,
     msg: '',
 
@@ -71,7 +73,7 @@ Alpine.data('request', (opt = {}) => ({
         this.gone = false;
         this.err = '';
         this.msg = '';
-        this.remarks = this.reason = '';
+        this.remarks = this.reason = this.closeWhy = '';
         const [a, b] = await Promise.all([call('GET', `/api/requests/${this.id}`), call('GET', `/api/requests/${this.id}/history`)]);
         if (!a || !b || seq !== this.seq) return; // signed out (sent to the login page), or a newer ask is running
         if (a.status === 404) return (this.gone = true);
@@ -115,6 +117,7 @@ Alpine.data('request', (opt = {}) => ({
         const body = { action };
         if (action === 'approve') body.amount = this.amount.trim();
         if (action === 'return' || action === 'send_back') body.remarks = this.remarks.trim();
+        if (action === 'reject') Object.assign(body, { remarks: this.closeWhy.trim(), from: this.r.stage }); // it can be rejected from several stages
         const r = await call('POST', `/api/requests/${this.id}/review`, body);
         this.busy = false;
         if (!r) return;
@@ -224,6 +227,7 @@ Alpine.data('request', (opt = {}) => ({
         if (!this.r?.remarks) return null;
         if (this.r.stage === 'returned') return { title: 'Returned to customer' };
         if (this.r.stage === 'filed') return { title: 'Sent back by Logistics' };
+        if (this.r.stage === 'rejected') return { title: 'Rejected' };
 
         return null;
     },
@@ -231,6 +235,8 @@ Alpine.data('request', (opt = {}) => ({
     // The side panel: what to do when the person may act, else where the request stands.
     get panel() {
         const r = this.r;
+        if (this.can('fix')) return { title: 'Fix and send again', text: 'Update what was asked for. Everything else you entered is kept.' };
+        if (this.can('reopen')) return { title: 'Closed', text: 'This request was rejected. Reopen it to send it back to the account specialist.' };
         if (this.can('endorse')) return { title: 'Verify this request', text: 'Endorse it to Logistics if it is right, or return it to the customer with remarks.' };
         if (this.can('approve')) {
             return { title: 'Approve the voucher', text: Number(r.check?.amount) > 0 ? 'The amount comes from BOS. Change it if the voucher should be different.' : 'BOS has no amount for this request. Enter the voucher amount.' };

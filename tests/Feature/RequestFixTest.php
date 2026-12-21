@@ -1,0 +1,188 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\CheckDrInErp;
+use App\Models\Customer;
+use App\Models\IssueType;
+use App\Models\RequestEvent;
+use App\Models\Role;
+use App\Models\Setting;
+use App\Models\User;
+use App\Models\VoucherRequest;
+use Database\Seeders\IssueTypeSeeder;
+use Database\Seeders\RoleAndPermissionSeeder;
+use Database\Seeders\SettingSeeder;
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+/** POST /api/requests/{id}/fix: staff correct a returned request for the customer and send it again. */
+class RequestFixTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private int $n = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        Cache::flush();
+        $this->seed([RoleAndPermissionSeeder::class, IssueTypeSeeder::class, SettingSeeder::class]);
+        IssueType::cached();
+    }
+
+    private function staff(string $role): User
+    {
+        $user = User::factory()->create(['role_id' => Role::where('code', $role)->value('id')]);
+        Role::cached($user->role_id);
+
+        return $user;
+    }
+
+    private function acting(User $user): static
+    {
+        app('auth')->forgetGuards();
+
+        return $this->withSession(['login_web_'.sha1(SessionGuard::class) => $user->id]);
+    }
+
+    private function returned(?User $specialist = null, array $over = []): VoucherRequest
+    {
+        $this->n++;
+        $c = Customer::firstOrCreate(['email' => "c{$this->n}@example.com"], ['name' => "Customer {$this->n}"]);
+
+        return VoucherRequest::unguarded(fn () => VoucherRequest::create([
+            'ticket_no' => "RTV-{$this->n}-1", 'customer_id' => $c->id, 'dr_no' => "MADBDR000000{$this->n}", 'customer_dr' => "MADBDR000000{$this->n}",
+            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::where('code', 'breakages')->value('id'),
+            'pcs_claimed' => 10, 'source' => 'customer', 'stage' => 'returned', 'account_specialist_id' => $specialist?->id,
+            'remarks' => 'The DR number can\'t be read.', 'endorsed_by' => $specialist?->id, 'erp_status' => 'no_data', ...$over,
+        ]));
+    }
+
+    private function body(VoucherRequest $r, array $over = []): array
+    {
+        return [
+            'customer_id' => $r->customer_id, 'order_reference' => 'CRS99', 'dr_no' => ' madbdr 0000099 ', 'dr_date' => '2026-12-05',
+            'issue_type_id' => IssueType::where('code', 'underserved')->value('id'), 'pcs_claimed' => 12,
+            'account_specialist_id' => $r->account_specialist_id, 'notes' => ' two trays short ', ...$over,
+        ];
+    }
+
+    private function fix(User $user, VoucherRequest $r, array $body, int $queries = 3)
+    {
+        $acting = $this->acting($user);
+
+        return $this->assertMaxQueries($queries, fn () => $acting->postJson("/api/requests/{$r->id}/fix", $body));
+    }
+
+    public function test_a_fixed_request_goes_back_to_filed_with_the_new_values_and_the_same_ticket(): void
+    {
+        $as = $this->staff('account_specialist');
+        $r = $this->returned($as);
+
+        $this->fix($as, $r, $this->body($r))->assertOk()->assertJsonPath('request.stage', 'filed');
+
+        $r->refresh();
+        $this->assertSame(['filed', 'RTV-'.$this->n.'-1', 'MADBDR0000099', 'CRS99', 12, 'two trays short'], [$r->stage, $r->ticket_no, $r->dr_no, $r->shopify_order_name, $r->pcs_claimed, $r->notes]);
+        $this->assertSame($r->dr_no, $r->customer_dr);
+        $this->assertSame(['2026-12-05', null, null, null, 'pending', false], [$r->dr_date->toDateString(), $r->remarks, $r->endorsed_by, $r->endorsed_at, $r->erp_status, $r->auto_validated]);
+        $e = RequestEvent::sole();
+        $this->assertSame(['fixed', 'staff', $as->id, 'returned', 'filed'], [$e->action, $e->actor_type, $e->actor_id, $e->from_stage, $e->to_stage]);
+        $this->assertSame('MADBDR0000099', $e->meta['now']['dr_no']);
+    }
+
+    public function test_the_checks_are_the_same_as_filing(): void
+    {
+        $as = $this->staff('account_specialist');
+        $r = $this->returned($as);
+
+        $this->fix($as, $r, $this->body($r, ['pcs_claimed' => 0]), 1)->assertUnprocessable()->assertJsonValidationErrors('pcs_claimed');
+        $this->fix($as, $r, $this->body($r, ['dr_no' => 'NODIGITS']), 1)->assertUnprocessable();
+        $this->fix($as, $r, $this->body($r, ['issue_type_id' => IssueType::where('code', 'others')->value('id'), 'notes' => '']), 1)->assertUnprocessable();
+        $this->assertSame(['returned', 0], [$r->refresh()->stage, RequestEvent::count()]);
+    }
+
+    public function test_a_dr_that_is_already_filed_is_refused_with_its_ticket(): void
+    {
+        $as = $this->staff('account_specialist');
+        $other = $this->returned($as);
+        $r = $this->returned($as);
+
+        $this->fix($as, $r, $this->body($r, ['dr_no' => $other->dr_no]))->assertUnprocessable()->assertJsonPath('message', "Already filed, see {$other->ticket_no}.");
+        $this->assertSame(['returned', 0], [$r->refresh()->stage, RequestEvent::count()]);
+    }
+
+    public function test_only_a_returned_request_the_person_may_see_can_be_fixed(): void
+    {
+        $as = $this->staff('account_specialist');
+        $filed = $this->returned($as, ['stage' => 'filed']);
+        $theirs = $this->returned($this->staff('account_specialist'));
+        $mine = $this->returned($as);
+
+        $this->fix($as, $filed, $this->body($filed))->assertStatus(409);
+        $this->fix($as, $theirs, $this->body($theirs))->assertNotFound();
+        $this->fix($as, $mine, $this->body($mine))->assertOk();
+        $this->fix($as, $mine, $this->body($mine, ['order_reference' => 'CRS100']))->assertStatus(409); // already filed again
+        $this->fix($this->staff('admin'), $theirs, $this->body($theirs, ['dr_no' => 'MADBDR0000077']))->assertOk();                      // Admin sees all
+    }
+
+    public function test_it_needs_the_filing_permission_and_a_signed_in_user(): void
+    {
+        $r = $this->returned();
+
+        $this->postJson("/api/requests/{$r->id}/fix", $this->body($r))->assertUnauthorized();
+        $this->fix($this->staff('logistics'), $r, $this->body($r), 1)->assertForbidden();
+        $this->assertSame('returned', $r->refresh()->stage);
+    }
+
+    public function test_the_page_is_a_shell_for_people_who_file(): void
+    {
+        $r = $this->returned();
+        $as = $this->staff('account_specialist');
+
+        $acting = $this->acting($as);
+        $this->assertMaxQueries(1, fn () => $acting->get("/requests/{$r->id}/fix")->assertOk()->assertSee('filing({ fix: true })', false)->assertSee('Fix and resend'));
+        $this->acting($this->staff('logistics'))->get("/requests/{$r->id}/fix")->assertForbidden();
+    }
+
+    public function test_the_check_job_reads_a_resent_claim_again_and_approves_it_when_bos_matches(): void
+    {
+        $as = $this->staff('account_specialist');
+        $r = $this->returned($as, ['erp_status' => 'no_match']);
+        $this->fix($as, $r, $this->body($r))->assertOk();
+        $this->assertSame('pending', $r->refresh()->erp_status);
+
+        Schema::connection('erp')->create('net_delivered', function ($t) {
+            $t->id();
+            $t->string('dr_no');
+            $t->string('dr_cust_no')->nullable();
+            $t->string('dr_item_code');
+            $t->decimal('dr_unit_price', 18, 6)->nullable();
+            $t->decimal('dr_net_qty', 18, 6)->nullable();
+            $t->decimal('dr_net_pcs', 18, 6)->nullable();
+            $t->decimal('dr_ret_qty', 18, 6)->nullable();
+            $t->decimal('dr_ret_pcs', 18, 6)->nullable();
+            $t->decimal('dr_ret_amount', 18, 6)->nullable();
+            $t->date('dr_received_date')->nullable();
+        });
+        DB::connection('erp')->table('net_delivered')->insert([
+            'dr_no' => 'MADBDR0000099', 'dr_item_code' => 'X', 'dr_unit_price' => 1, 'dr_net_qty' => 100, 'dr_net_pcs' => 100,
+            'dr_ret_qty' => 12, 'dr_ret_pcs' => 12, 'dr_ret_amount' => '100', 'dr_received_date' => '2026-12-05',
+        ]);
+        Schema::connection('bvap')->create('vw_items_dbase', function ($t) {
+            $t->string('i_bositemcode');
+            $t->text('i_ebtitemdesc');
+        });
+        Setting::find('bos_price_check_on')->update(['value' => false]);
+
+        (new CheckDrInErp)->handle();
+
+        $this->assertSame(['approved', '100.00'], [$r->refresh()->stage, $r->amount_approved]);
+    }
+}

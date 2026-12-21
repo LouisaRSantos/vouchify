@@ -15,6 +15,7 @@ class RoleAndPermissionSeeder extends Seeder
         'requests.approve' => ['Approve requests', 'Work'],
         'requests.view_all' => ['View all requests', 'Work'],
         'requests.view_own' => ['View requests assigned to them', 'Work'],
+        'requests.close' => ['Reject and reopen requests', 'Work'],
         'vouchers.view' => ['View vouchers', 'Work'],
         'ra.manage' => ['Manage RA requests', 'Work'],
         'customers.manage' => ['Manage customers', 'Reference data'],

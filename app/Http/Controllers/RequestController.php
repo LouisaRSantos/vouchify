@@ -43,11 +43,10 @@ class RequestController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    /** The checks a filed claim passes, shared by filing and by fixing a returned one. */
+    public static function rules(array $types): array
     {
-        $types = array_column(IssueType::cached(), null, 'id');
-
-        $data = $request->validate([
+        return [
             'customer_id' => 'required|integer|min:1',
             'order_reference' => ['required', 'string', 'regex:/^[A-Za-z]{0,5}\d{1,10}$/'],
             'dr_no' => 'required|string|max:50',
@@ -56,27 +55,51 @@ class RequestController extends Controller
             'pcs_claimed' => 'required|integer|min:1|max:100000',
             'account_specialist_id' => 'nullable|integer|min:1',
             'notes' => 'nullable|string|max:2000',
-        ], [
-            'order_reference.required' => 'Enter the order reference, like CRS45500.',
-            'order_reference.regex' => 'The order reference is letters then digits, like CRS45500.',
-            'dr_no.required' => 'Enter the DR number.',
-            'dr_date.required' => 'Pick the delivery date.',
-            'dr_date.before_or_equal' => 'The delivery date cannot be in the future.',
-            'pcs_claimed.min' => 'Enter at least 1 pc.',
-            'pcs_claimed.required' => 'Enter how many pcs.',
-        ]);
+        ];
+    }
 
-        $drNo = strtoupper(preg_replace('/\s+/', '', $data['dr_no']));
+    public const MESSAGES = [
+        'order_reference.required' => 'Enter the order reference, like CRS45500.',
+        'order_reference.regex' => 'The order reference is letters then digits, like CRS45500.',
+        'dr_no.required' => 'Enter the DR number.',
+        'dr_date.required' => 'Pick the delivery date.',
+        'dr_date.before_or_equal' => 'The delivery date cannot be in the future.',
+        'pcs_claimed.min' => 'Enter at least 1 pc.',
+        'pcs_claimed.required' => 'Enter how many pcs.',
+    ];
+
+    /**
+     * The DR and order as they are stored, the notes trimmed, and the ticket they would make; or the sentence to refuse with.
+     *
+     * @return array{dr: string, order: string, notes: string, ticket: string}|string
+     */
+    public static function normalize(array $data, array $types): array|string
+    {
+        $dr = strtoupper(preg_replace('/\s+/', '', $data['dr_no']));
         $order = strtoupper($data['order_reference']);
         $notes = isset($data['notes']) ? trim($data['notes']) : '';
-        $ticket = VoucherRequest::ticketFor($order, $drNo);
+        $ticket = VoucherRequest::ticketFor($order, $dr);
 
         if ($ticket === null) {
-            return $this->refuse('The DR number must end in digits, like MADBDR0000037690.');
+            return 'The DR number must end in digits, like MADBDR0000037690.';
         }
         if ($types[$data['issue_type_id']]['code'] === 'others' && $notes === '') {
-            return $this->refuse('Describe the issue in the notes.');
+            return 'Describe the issue in the notes.';
         }
+
+        return ['dr' => $dr, 'order' => $order, 'notes' => $notes, 'ticket' => $ticket];
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $types = array_column(IssueType::cached(), null, 'id');
+        $data = $request->validate(self::rules($types), self::MESSAGES);
+
+        $clean = self::normalize($data, $types);
+        if (is_string($clean)) {
+            return $this->refuse($clean);
+        }
+        ['dr' => $drNo, 'order' => $order, 'notes' => $notes, 'ticket' => $ticket] = $clean;
 
         try {
             $filed = DB::transaction(function () use ($request, $data, $drNo, $order, $ticket, $notes) {

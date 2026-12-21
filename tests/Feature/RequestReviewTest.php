@@ -212,9 +212,70 @@ class RequestReviewTest extends TestCase
         $this->assertSame([], $actions($lg, $filed)['request']['actions']);
         $this->assertSame(['approve', 'send_back'], $actions($lg, $endorsed)['request']['actions']);
         $mine = $actions($admin, $endorsed)['request'];
-        $this->assertSame(['send_back'], $mine['actions']); // the endorser cannot approve
+        $this->assertSame(['send_back', 'reject'], $mine['actions']); // the endorser cannot approve
         $this->assertTrue($mine['you_endorsed']);
         $this->assertFalse($actions($lg, $endorsed)['request']['you_endorsed']);
+    }
+
+    public function test_an_admin_rejects_with_a_reason_from_filed_returned_or_endorsed_and_reopens_it(): void
+    {
+        $admin = $this->staff('admin');
+        foreach (['filed', 'returned', 'endorsed'] as $stage) {
+            $r = $this->make($stage);
+
+            $this->review($admin, $r, ['action' => 'reject', 'from' => $stage], 1)->assertUnprocessable()->assertJsonValidationErrors('remarks');
+            $this->review($admin, $r, ['action' => 'reject', 'from' => $stage, 'remarks' => ' Not their delivery. '])->assertOk()->assertJsonPath('request.stage', 'rejected');
+
+            $r->refresh();
+            $this->assertSame(['rejected', 'Not their delivery.'], [$r->stage, $r->remarks]);
+            $e = RequestEvent::where('request_id', $r->id)->sole();
+            $this->assertSame(['rejected', $stage, 'rejected', 'Not their delivery.'], [$e->action, $e->from_stage, $e->to_stage, $e->note]);
+        }
+
+        $r = VoucherRequest::first();
+        $this->review($admin, $r, ['action' => 'reopen'])->assertOk()->assertJsonPath('request.stage', 'filed');
+        $r->refresh();
+        $this->assertSame(['filed', null], [$r->stage, $r->remarks]);
+        $this->assertSame(['rejected', 'reopened'], RequestEvent::where('request_id', $r->id)->orderBy('id')->pluck('action')->all());
+    }
+
+    public function test_nothing_approved_or_later_is_rejected_and_a_stale_stage_is_refused(): void
+    {
+        $admin = $this->staff('admin');
+        $approved = $this->make('approved');
+        $filed = $this->make('filed');
+
+        $this->review($admin, $approved, ['action' => 'reject', 'from' => 'approved', 'remarks' => 'x'], 1)->assertUnprocessable()->assertJsonValidationErrors('from');
+        $this->review($admin, $approved, ['action' => 'reject', 'from' => 'filed', 'remarks' => 'x'])->assertStatus(409); // it is not filed
+        $this->review($admin, $filed, ['action' => 'reopen'])->assertStatus(409); // only a rejected one is reopened
+        $this->assertSame(['approved', 'filed', 0], [$approved->refresh()->stage, $filed->refresh()->stage, RequestEvent::count()]);
+    }
+
+    public function test_only_the_close_permission_rejects_or_reopens_and_admin_has_it_by_default(): void
+    {
+        $r = $this->make('filed');
+        foreach (['account_specialist', 'logistics'] as $role) {
+            $this->review($this->staff($role), $r, ['action' => 'reject', 'from' => 'filed', 'remarks' => 'x'], 1)->assertForbidden();
+        }
+        $this->assertTrue($this->staff('admin')->hasPermission('requests.close'));
+        $this->assertFalse($this->staff('account_specialist')->hasPermission('requests.close'));
+        $this->assertSame('filed', $r->refresh()->stage);
+    }
+
+    public function test_the_detail_offers_reject_reopen_and_fix(): void
+    {
+        $as = $this->staff('account_specialist');
+        $admin = $this->staff('admin');
+        $returned = $this->make('returned', $as);
+        $rejected = $this->make('rejected', $as);
+
+        $actions = fn (User $u, VoucherRequest $r) => $this->assertMaxQueries(3, fn () => $this->acting($u)->getJson("/api/requests/{$r->id}")->assertOk()->json('request'));
+
+        $this->assertSame(['fix'], $actions($as, $returned)['actions']);
+        $this->assertSame(['reject', 'fix'], $actions($admin, $returned)['actions']);
+        $this->assertSame(['reopen'], $actions($admin, $rejected)['actions']);
+        $this->assertSame([], $actions($as, $rejected)['actions']);
+        $this->assertSame([$returned->issue_type_id, $as->id], [$actions($as, $returned)['issue_id'], $actions($as, $returned)['specialist_id']]);
     }
 
     public function test_the_reasons_are_the_active_ones(): void

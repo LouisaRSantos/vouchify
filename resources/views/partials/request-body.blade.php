@@ -125,6 +125,12 @@
                         <p x-text="panel.text"></p>
 
                         {{-- Account specialist: endorse it, or return it with remarks. Logistics: approve with an amount, or send it back with remarks. --}}
+                        <template x-if="can('fix')">
+                            <a class="btn" :href="'/requests/' + r.id + '/fix'">Fix and resend</a>
+                        </template>
+                        <template x-if="can('reopen')">
+                            <button class="btn" type="button" :disabled="busy" @click="act('reopen')">Reopen request</button>
+                        </template>
                         <template x-if="can('endorse')">
                             <button class="btn" type="button" :disabled="busy" @click="act('endorse')">Endorse to Logistics</button>
                         </template>
@@ -145,6 +151,13 @@
                                 </label>
                                 <label for="rv-rem"><span x-text="can('return') ? 'What the customer needs to fix' : 'Remarks for the account specialist'"></span><textarea id="rv-rem" rows="3" maxlength="1000" x-model="remarks"></textarea></label>
                                 <button class="btn alt" type="button" :disabled="busy || !remarks.trim()" @click="act(can('return') ? 'return' : 'send_back')" x-text="can('return') ? 'Return to customer' : 'Return to account specialist'"></button>
+                            </div>
+                        </template>
+                        <template x-if="can('reject')">
+                            <div class="stack">
+                                <h3>Close this request</h3>
+                                <label for="rv-close">Why is it being closed?<textarea id="rv-close" rows="3" maxlength="1000" x-model="closeWhy"></textarea></label>
+                                <button class="btn alt" type="button" :disabled="busy || !closeWhy.trim()" @click="act('reject')">Reject request</button>
                             </div>
                         </template>
                         <p class="err" role="alert" x-show="msg" x-text="msg"></p>

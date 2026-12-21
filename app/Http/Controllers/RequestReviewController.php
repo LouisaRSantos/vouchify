@@ -13,20 +13,26 @@ use Illuminate\Validation\Rule;
 
 /**
  * The review actions on a request (docs/rules.md, Requests): the account specialist endorses it to Logistics or
- * returns it to the customer; Logistics approves it with an amount or sends it back to the account specialist.
+ * returns it to the customer; Logistics approves it with an amount or sends it back to the account specialist; an
+ * admin rejects a request (before it is approved) or reopens a rejected one.
  *
- * POST /api/requests/{id}/review {action, remarks?, amount?}: 3 queries (auth, one guarded update, the event). The update
+ * POST /api/requests/{id}/review {action, from?, remarks?, amount?}: 3 queries (auth, one guarded update, the event). The update
  * names the stage the action starts from, who may see the request, and that the approver is not the endorser, so two
  * people clicking at once cannot both win. When it changes nothing, one read says why (404, 409 or 403): 3 queries as well.
  */
 class RequestReviewController extends Controller
 {
-    /** action => [permission, from stage, to stage, the event's action] */
+    /**
+     * action => [permission, the stages it can start from, to stage, the event's action].
+     * A request that is approved or later is never rejected: a voucher code may already exist.
+     */
     public const ACTIONS = [
-        'endorse' => ['requests.verify', 'filed', 'endorsed', 'endorsed'],
-        'return' => ['requests.verify', 'filed', 'returned', 'returned'],
-        'approve' => ['requests.approve', 'endorsed', 'approved', 'approved'],
-        'send_back' => ['requests.approve', 'endorsed', 'filed', 'sent_back'],
+        'endorse' => ['requests.verify', ['filed'], 'endorsed', 'endorsed'],
+        'return' => ['requests.verify', ['filed'], 'returned', 'returned'],
+        'approve' => ['requests.approve', ['endorsed'], 'approved', 'approved'],
+        'send_back' => ['requests.approve', ['endorsed'], 'filed', 'sent_back'],
+        'reject' => ['requests.close', ['filed', 'returned', 'endorsed'], 'rejected', 'rejected'],
+        'reopen' => ['requests.close', ['rejected'], 'filed', 'reopened'],
     ];
 
     public function store(Request $request, int $id): JsonResponse
@@ -34,10 +40,11 @@ class RequestReviewController extends Controller
         $user = $request->user();
         $data = $request->validate([
             'action' => ['required', Rule::in(array_keys(self::ACTIONS))],
-            'remarks' => ['required_if:action,return,send_back', 'nullable', 'string', 'max:1000'],
+            'from' => ['nullable', 'string'],
+            'remarks' => ['required_if:action,return,send_back,reject', 'nullable', 'string', 'max:1000'],
             'amount' => ['required_if:action,approve', 'nullable', 'decimal:0,2', 'gt:0', 'lt:10000000000'],
         ], [
-            'remarks.required_if' => 'Write what needs to change.',
+            'remarks.required_if' => 'Write the reason.',
             'remarks.max' => 'Keep the remarks to 1000 characters or fewer.',
             'amount.required_if' => 'Enter the voucher amount.',
             'amount.decimal' => 'Enter the amount in pesos, with up to 2 decimals.',
@@ -46,12 +53,19 @@ class RequestReviewController extends Controller
         ]);
 
         $action = $data['action'];
-        [$permission, $from, $to, $event] = self::ACTIONS[$action];
+        [$permission, $froms, $to, $event] = self::ACTIONS[$action];
         abort_unless($user->hasPermission($permission), 403);
+
+        // an action with several starting stages (reject) says which one the screen is looking at
+        $from = $data['from'] ?? $froms[0];
+        if (! in_array($from, $froms, true)) {
+            return response()->json(['message' => 'That request cannot be moved from there.', 'errors' => ['from' => ['That request cannot be moved from there.']]], 422);
+        }
 
         $remarks = isset($data['remarks']) ? trim($data['remarks']) : null;
         $changes = match ($action) {
             'endorse' => ['endorsed_by' => $user->id, 'endorsed_at' => now(), 'remarks' => null],
+            'reopen' => ['remarks' => null],
             'approve' => ['approved_by' => $user->id, 'approved_at' => now(), 'amount_approved' => bcadd((string) $data['amount'], '0', 2), 'remarks' => null],
             default => ['remarks' => $remarks],
         };

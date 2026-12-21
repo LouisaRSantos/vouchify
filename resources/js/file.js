@@ -2,7 +2,9 @@ import Alpine from 'alpinejs';
 import { call, say } from './http.js';
 
 /*
- * File a request, for a customer (staff with requests.file). The Blade page carries no data; this reads
+ * File a request, for a customer (staff with requests.file). With { fix: true } (/requests/{id}/fix) it is the same form
+ * for a returned request: filled from GET /api/requests/{id}, and Resend posts to /api/requests/{id}/fix.
+ * The Blade page carries no data; this reads
  * GET /api/requests/options, then on Send makes the customer (POST /api/customers, found by email if they exist)
  * and files the request (POST /api/requests). A modal shows it happening: an animated egg while sending, then
  * success (the ticket) or the error. Loaded before shell.js (see the @push in file.blade.php).
@@ -10,7 +12,11 @@ import { call, say } from './http.js';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const blank = () => ({ order: '', dr: '', date: '', pcs: '', name: '', email: '', issue: null, as: '', notes: '' });
 
-Alpine.data('filing', () => ({
+Alpine.data('filing', (opt = {}) => ({
+    fix: !!opt.fix,
+    id: Number(location.pathname.match(/\/requests\/(\d+)\/fix/)?.[1]),
+    ticket: '', // the request being fixed
+    locked: false, // it cannot be fixed (not returned, or not found)
     opts: null, // null while loading
     f: blank(),
     err: '',
@@ -20,11 +26,23 @@ Alpine.data('filing', () => ({
     who: null, // the customer found or made for the name and email in the form: { key, id, name }
 
     async init() {
-        const r = await call('GET', '/api/requests/options');
-        if (!r) return;
+        const [r, q] = await Promise.all([call('GET', '/api/requests/options'), this.fix ? call('GET', `/api/requests/${this.id}`) : null]);
+        if (!r || (this.fix && !q)) return;
         if (!r.ok) return (this.err = 'Could not load the form. Reload the page.');
         this.opts = r.data;
         this.reset();
+        if (this.fix) this.fill(q);
+    },
+
+    // the form as the request stands now
+    fill(q) {
+        this.locked = true;
+        if (!q.ok) return (this.err = q.status === 404 ? 'That request was not found.' : 'Could not load the request. Reload the page.');
+        const r = q.data.request;
+        if (!r.actions.includes('fix')) return (this.err = 'This request is not waiting for a fix.');
+        this.locked = false;
+        this.ticket = r.ticket;
+        this.f = { order: r.order ?? '', dr: r.dr, date: r.delivered, pcs: r.pcs, name: r.customer, email: r.email, issue: r.issue_id, as: r.specialist_id ?? '', notes: r.notes ?? '' };
     },
 
     reset() {
@@ -64,6 +82,7 @@ Alpine.data('filing', () => ({
     },
 
     popClosed() {
+        if (this.pop === 'ok' && this.fix) return location.assign(`/requests/${this.id}`);
         if (this.pop === 'ok') this.reset();
         this.pop = null;
     },
@@ -80,7 +99,7 @@ Alpine.data('filing', () => ({
                 this.who = { key, id: c.data.customer.id, name: c.data.customer.name };
             }
 
-            const r = await call('POST', '/api/requests', {
+            const r = await call('POST', this.fix ? `/api/requests/${this.id}/fix` : '/api/requests', {
                 customer_id: this.who.id,
                 order_reference: f.order,
                 dr_no: f.dr,
@@ -92,7 +111,7 @@ Alpine.data('filing', () => ({
             });
             if (!r) return (this.pop = null);
             if (!r.ok) return (this.err = say(r));
-            this.done = { ticket: r.data.request.ticket_no, customer: this.who.name };
+            this.done = { ticket: this.fix ? this.ticket : r.data.request.ticket_no, customer: this.who.name };
         } catch {
             this.err = 'No connection. Try again.';
         }

@@ -26,6 +26,14 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Whoever endorses a request cannot approve it.
 - Stages: filed (To verify) -> returned or endorsed -> approved -> issued (Ready) -> used.
   Side exits: covered, rejected. RA requests go straight to approved.
+- Fix and resend (slice 6d): a returned request is corrected by staff for the customer (`requests.file`; an AS only their own)
+  in the filing form, filled with what was entered. It goes back to filed, the BOS check starts again, and the earlier
+  endorsement and the return remarks are cleared. **The ticket number never changes**, even if the DR or order is corrected.
+  The history keeps the new values, not the old ones.
+- Reject and reopen (slice 6d, permission `requests.close`, Admin only by default): a request that is filed, returned or
+  endorsed can be rejected with a reason (required). A request that is approved or later is never rejected: a voucher code
+  may exist. A rejected request is reopened to filed (BOS result kept). The DR stays used up after a reject: reopening is
+  the only way back. Emails for these wait for slice 8.
 - RA (auto-created) requests need AS approval only and skip Logistics.
   An RA request and a customer claim on the same DR resolve with "Covered by".
 - Review actions (user's decisions, 2026-12-21). A customer request goes customer > account specialist > Logistics:

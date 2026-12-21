@@ -41,6 +41,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/requests/{id}` | 1 | the request joined with customer and specialist 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |
 | `GET /api/requests/{id}/history` | 1 | visibility and Previous / Next position in one query 1, the events 1 | 3 (2 for a hidden id: 404) |
 | `POST /api/requests/{id}/review` | 1 | one guarded update (stage, who may see it, endorser) 1, event 1. Refused: update 0 rows + 1 read | 3 |
+| `POST /api/requests/{id}/fix` | 1 | one guarded update (returned, and visible to this person) 1, event 1. DR already filed: failed update + 1 read. Refused: 0 rows + 1 read | 3 |
+| Fix page shell (`/requests/{id}/fix`) | 1 | 0 (the form reads `/api/requests/options` and `/api/requests/{id}`) | 1 |
 | `GET /api/requests/reasons` | 1 | the ready-made remarks (cache) 0 warm, 1 cold | 1 (2 cold) |
 | Home shell (the Dashboard for admins) | 1 | 0 (who sees it is decided in the browser from `/api/me`) | 1 |
 | `GET /api/dashboard` (`users.manage`) | 1 | requests grouped by period, stage, issue 1, the 20 open ones that waited longest 1 | 3 |

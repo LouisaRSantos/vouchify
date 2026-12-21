@@ -8,6 +8,7 @@ use App\Http\Controllers\MeController;
 use App\Http\Controllers\ReferenceController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RequestDetailController;
+use App\Http\Controllers\RequestFixController;
 use App\Http\Controllers\RequestReviewController;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +54,9 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::get('/api/requests/options', [RequestController::class, 'options']);
         Route::post('/api/customers', [CustomerController::class, 'store']);
         Route::post('/api/requests', [RequestController::class, 'store']);
+        // Fix and resend: the filing form again, for a returned request
+        Route::view('/requests/{id}/fix', 'file', ['fix' => true])->whereNumber('id')->name('requests.fix');
+        Route::post('/api/requests/{id}/fix', [RequestFixController::class, 'store'])->whereNumber('id');
     });
     Route::middleware('can:requests.view')->group(function () {
         Route::view('/requests', 'requests')->name('requests.index');

@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 6d (Fix and resend, Reject, Reopen); the user decides when. Slice 6c is done.
+**Next:** Slice 7 (Shopify voucher, `CreateShopifyVoucher`); the user decides when. Slice 6 is done.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -42,7 +42,7 @@ reorder or split them when planning.
   `bos_max_price_per_pc`); change them with `php artisan vouchify:set-setting`. Left for later: a Settings screen, the
   "BOS: no data yet" chip on Requests (needs the user's OK), the customer-code check (customer slices), and slice 6
   turning `ok` into approved. Open: does auto-approve still need the `auto_approve_limit` and a confirmed code? (`docs/rules.md`, Requests)
-- [ ] 6. Review flow, in four parts (user's decisions, 2026-12-21):
+- [x] 6. Review flow, in four parts (user's decisions, 2026-12-21):
   - [x] 6a. Who sees which requests (done 2026-12-21): `requests.view_own` added, Logistics gets `view_all`, the AS gets
     `view_own` (one-time migration `..._000007`, same result from the seeder); the list is scoped (AS: own only), the
     Requests page and nav open to either permission (gate `requests.view`, `pages.php` accepts a list). Customers wait for sign-in.
@@ -60,7 +60,7 @@ reorder or split them when planning.
     - [x] Part 2 (done 2026-12-21): the request opens as a popup over the list with the sidebar layout (desktop and phone), Previous / Next / X, one shared body partial; no new routes or queries.
     - [x] Part 3 (done 2026-12-21): the admin Dashboard on Home for `users.manage` (`docs/design.md`, The Dashboard). Home shell 1 query; `GET /api/dashboard` 3, `/eggs` 2, `/vouchers` 2. Left out: the bell. Used stays 0 until the Shopify usage sync.
   - [x] 6c. Review actions (done 2026-12-21, one slice): Return (remarks required), Endorse, Approve (Logistics sets the amount, any amount above 0, BOS amount prefilled), Send back to the AS (remarks required); the endorser cannot approve; an AS acts only on their own requests. Auto-approve when `erp_status = ok` in `CheckDrInErp` (not when endorsed, or over the `auto_approve_limit` cap; 0 = no cap; the confirmed-code condition waits for the customer slices). `POST /api/requests/{id}/review` 3 queries; `GET /api/requests/reasons`; `actions` in the detail JSON. The side panel (no ticks), 7 common return reasons seeded (`ReturnReasonSeeder`). No emails yet (slice 8) and no voucher code yet (slice 7): approved requests wait at approved. Requests that were already `ok` and filed are not backfilled.
-  - [ ] 6d. Fix and resend (staff for the customer), Reject (admin), Reopen (admin). "Covered" moves to slice 10 (needs RA requests).
+  - [x] 6d. Fix and resend, Reject, Reopen (done 2026-12-21, one slice): Fix and resend opens the filing form filled in at `/requests/{id}/fix` (`POST /api/requests/{id}/fix`, 3 queries; back to filed, BOS check again, ticket kept). Reject (admin, before approval, reason required) and Reopen (to filed) through the review route; new permission `requests.close` (migration `000009`, Admin only). "Covered" moves to slice 10.
 - [ ] 7. Shopify voucher (`CreateShopifyVoucher`)
 - [ ] 8. Voucher email
 - [ ] 9. Usage sync (`SyncVoucherUsage`)

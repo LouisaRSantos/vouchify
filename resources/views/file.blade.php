@@ -1,7 +1,8 @@
 @extends('layouts.app')
 
-@section('title', 'File a request · Vouchify')
-@section('page', 'file')
+@php $fix = $fix ?? false; @endphp
+@section('title', $fix ? 'Fix and resend · Vouchify' : 'File a request · Vouchify')
+@section('page', $fix ? 'requests' : 'file')
 
 @push('assets')
     {{-- before shell.js: the "filing" component must exist when Alpine starts --}}
@@ -9,15 +10,21 @@
 @endpush
 
 @section('content')
-    {{-- No data here: file.js reads GET /api/requests/options. --}}
+    {{-- No data here: file.js reads GET /api/requests/options (and, to fix a returned request, GET /api/requests/{id}). --}}
     <div class="band">
-        <div class="mod" x-data="filing">
+        <div class="mod" x-data="filing({ fix: {{ $fix ? 'true' : 'false' }} })">
             <div class="mh">
                 <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
                 <div>
+                    @if ($fix)
+                    <p class="bc"><a href="{{ route('home') }}" x-text="pages[0]?.label ?? 'Home'">Home</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><a href="{{ route('requests.index') }}">Requests</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><span>Fix and resend</span></p>
+                    <h1>Fix and resend</h1>
+                    <p>Update what was asked for. Everything else you entered is kept.</p>
+                    @else
                     <p class="bc"><a href="{{ route('home') }}" x-text="pages[0]?.label ?? 'Home'">Home</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><span>File a request</span></p>
                     <h1>File a voucher request</h1>
                     <p>File a broken or missing eggs claim for a customer. An account specialist then verifies it.</p>
+                    @endif
                 </div>
             </div>
 
@@ -70,7 +77,7 @@
                     </label>
                 </div>
                 <p class="err" role="alert" x-show="opts && err" x-text="err"></p>
-                <button class="btn wide" type="submit" :disabled="busy || !opts">Send request</button>
+                <button class="btn wide" type="submit" :disabled="busy || !opts || locked">{{ $fix ? 'Resend request' : 'Send request' }}</button>
             </form>
 
             {{-- Sending, then the result. It can't be closed while sending. --}}
@@ -83,10 +90,10 @@
                     <svg class="mk no" viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg>
                 </div>
                 <div class="pt" role="status" aria-live="polite">
-                    <template x-if="pop === 'busy'"><div><h2 id="pop-h">Sending…</h2><p id="pop-p" class="mute">Filing the request</p></div></template>
+                    <template x-if="pop === 'busy'"><div><h2 id="pop-h">Sending…</h2><p id="pop-p" class="mute" x-text="fix ? 'Sending the request again' : 'Filing the request'">Filing the request</p></div></template>
                     <template x-if="pop === 'ok'">
                         <div>
-                            <h2 id="pop-h">Request filed</h2>
+                            <h2 id="pop-h" x-text="fix ? 'Request sent again' : 'Request filed'">Request filed</h2>
                             <p class="tk" x-text="done?.ticket"></p>
                             <p id="pop-p" class="mute">For <b x-text="done?.customer"></b>. It is now waiting to be verified.</p>
                         </div>
@@ -95,7 +102,8 @@
                 </div>
                 <div class="acts">
                     <template x-if="pop === 'ok' && pages.some((p) => p.key === 'requests')"><a class="btn" href="{{ route('requests.index') }}">See requests</a></template>
-                    <template x-if="pop === 'ok'"><button class="btn alt" type="button" @click="closePop()">File another</button></template>
+                    <template x-if="pop === 'ok' && !fix"><button class="btn alt" type="button" @click="closePop()">File another</button></template>
+                    <template x-if="pop === 'ok' && fix"><a class="btn alt" :href="'/requests/' + id">See this request</a></template>
                     <template x-if="pop === 'no'"><button class="btn" type="button" @click="closePop()">Fix it</button></template>
                 </div>
             </dialog>

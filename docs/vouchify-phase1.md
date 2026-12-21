@@ -313,7 +313,7 @@ A request moves through 5 working stages and ends issued, covered or rejected. P
 | approved | System | issued | Shopify code created; retried if Shopify fails |
 | issued (Ready) | Customer, at checkout | none; the voucher becomes used | Code emailed; usage checked every hour |
 | covered | Nobody | none | Closed because another request on the same DR was chosen |
-| rejected | Admin | none | Only for spam or a DR that is not the customer’s; the customer is emailed |
+| rejected | Admin | filed (reopened by an admin) | Only for spam or a DR that is not the customer’s, and only before approval; the customer is emailed |
 
 **Auto-approval:** the system approves a claim that matches BOS by itself, right after the ERP check; the conditions are in `docs/rules.md`, Requests. Anything else takes the normal path, still marked “Auto validated” when the pieces matched, so the AS and Logistics only need to look.
 

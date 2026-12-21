@@ -32,7 +32,7 @@ class RequestDetailController extends Controller
             ->first([
                 'r.id', 'r.ticket_no', 'r.stage', 'r.source', 'r.dr_no', 'r.shopify_order_name', 'r.dr_date', 'r.issue_type_id',
                 'r.pcs_claimed', 'r.pcs_erp', 'r.amount_computed', 'r.amount_approved', 'r.auto_validated', 'r.erp_status', 'r.erp_checked_at',
-                'r.bos_received_date', 'r.bos_cust_no', 'r.endorsed_by', 'r.remarks', 'r.notes', 'r.created_at',
+                'r.bos_received_date', 'r.bos_cust_no', 'r.endorsed_by', 'r.account_specialist_id', 'r.remarks', 'r.notes', 'r.created_at',
                 'c.name as customer', 'c.email as customer_email', 'u.name as specialist',
             ]);
 
@@ -56,6 +56,8 @@ class RequestDetailController extends Controller
             'order' => $r->shopify_order_name,
             'delivered' => $r->dr_date,
             'issue' => array_column($issue, 'name', 'id')[$r->issue_type_id] ?? '',
+            'issue_id' => $r->issue_type_id,
+            'specialist_id' => $r->account_specialist_id,
             'issue_code' => array_column($issue, 'code', 'id')[$r->issue_type_id] ?? '',
             'pcs' => $r->pcs_claimed,
             'notes' => $r->notes,
@@ -128,12 +130,19 @@ class RequestDetailController extends Controller
     /** @return list<string> */
     private function actions(User $user, object $r): array
     {
-        return array_values(array_filter(
+        $actions = array_values(array_filter(
             array_keys(RequestReviewController::ACTIONS),
-            fn (string $a) => RequestReviewController::ACTIONS[$a][1] === $r->stage
+            fn (string $a) => in_array($r->stage, RequestReviewController::ACTIONS[$a][1], true)
                 && $user->hasPermission(RequestReviewController::ACTIONS[$a][0])
                 && ($a !== 'approve' || $r->endorsed_by !== $user->id),
         ));
+
+        // fixing a returned request is a page of its own (the filing form), not a review action
+        if ($r->stage === 'returned' && $user->hasPermission('requests.file')) {
+            $actions[] = 'fix';
+        }
+
+        return $actions;
     }
 
     private function notFound(): JsonResponse
