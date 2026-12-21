@@ -38,18 +38,33 @@ async function tick() {
     timer = setTimeout(tick, wait);
 }
 
+const EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
+const touch = () => {
+    const idle = Date.now() - active >= IDLE;
+    active = Date.now();
+    if (idle) tick(); // back after a pause: catch up now
+};
+const onVisible = () => document.hidden || tick();
+
 /** Starts the poller once per page; every screen that shows requests calls it. */
 export function startPulse() {
     if (started) return;
     started = true;
 
-    const touch = () => {
-        const idle = Date.now() - active >= IDLE;
-        active = Date.now();
-        if (idle) tick(); // back after a pause: catch up now
-    };
-    for (const e of ['pointerdown', 'keydown', 'touchstart', 'scroll']) addEventListener(e, touch, { passive: true });
-    document.addEventListener('visibilitychange', () => document.hidden || tick());
+    active = Date.now();
+    for (const e of EVENTS) addEventListener(e, touch, { passive: true });
+    document.addEventListener('visibilitychange', onVisible);
 
     tick();
+}
+
+/** Stops the poller. The shell calls it before a page swap; the next screen that shows requests starts it again. */
+export function stopPulse() {
+    if (!started) return;
+    started = false;
+    clearTimeout(timer);
+    stamp = null;
+    wait = MS;
+    for (const e of EVENTS) removeEventListener(e, touch);
+    document.removeEventListener('visibilitychange', onVisible);
 }

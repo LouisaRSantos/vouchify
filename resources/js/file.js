@@ -82,7 +82,7 @@ Alpine.data('filing', (opt = {}) => ({
     },
 
     popClosed() {
-        if (this.pop === 'ok' && this.fix) return location.assign(`/requests/${this.id}`);
+        if (this.pop === 'ok' && this.fix) return dispatchEvent(new CustomEvent('go', { detail: `/requests/${this.id}` }));
         if (this.pop === 'ok') this.reset();
         this.pop = null;
     },

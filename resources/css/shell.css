@@ -1144,3 +1144,4 @@ dialog.pal::backdrop { background: #2b1a0d4d; }
 @media (prefers-reduced-motion: reduce) {
     #go .gp > span { transition: none; }
 }
+#main:focus { outline: none; }

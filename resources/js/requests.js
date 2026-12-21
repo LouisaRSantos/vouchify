@@ -101,7 +101,7 @@ Alpine.data('reqs', () => ({
     open(e, id) {
         if (e.target.closest('a') && (e.ctrlKey || e.metaKey || e.shiftKey || e.button)) return;
         if (!this.side) {
-            if (!e.target.closest('a')) location.assign(`/requests/${id}`);
+            if (!e.target.closest('a')) dispatchEvent(new CustomEvent('go', { detail: `/requests/${id}` }));
             return;
         }
         e.preventDefault();

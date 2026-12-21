@@ -60,7 +60,12 @@ Alpine.data('request', (opt = {}) => ({
     init() {
         if (!this.pop) this.load();
         startPulse();
-        addEventListener('rq-changed', (e) => e.detail?.pulse && this.refresh());
+        this.onPulse = (e) => e.detail?.pulse && this.refresh();
+        addEventListener('rq-changed', this.onPulse);
+    },
+
+    destroy() {
+        removeEventListener('rq-changed', this.onPulse);
     },
 
     show(id) {
@@ -158,7 +163,7 @@ Alpine.data('request', (opt = {}) => ({
             this.id = id;
             this.load();
         } else {
-            location.assign(`/requests/${id}`);
+            dispatchEvent(new CustomEvent('go', { detail: `/requests/${id}` }));
         }
     },
 

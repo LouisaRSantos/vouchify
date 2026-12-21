@@ -49,6 +49,14 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   kept in the browser (`localStorage` `vouchify-theme`, no query) and applied by a head script before first paint.
   The login page stays light in every case, as in the prototype. The store link and Language rows come with later slices. Prototype pages: Home (Dashboard for admin),
   Orders, Requests, Vouchers, Customers, RA records, File a request, Reference data, People and roles, Activity.
+- **In-place navigation (slice 16):** a click on a link inside the app fetches that page, loads the scripts and styles it needs,
+  and swaps only `<main>` (120 ms fade-in; none with reduced motion; the old screen stays until the new one is ready). Sidebar, bar,
+  top bar and menus stay; the address, title, nav highlight and Back / Forward follow. Not swapped (normal load): Ctrl, Cmd, Shift or
+  middle click, `target`, `/login`, `/logout`, `/auth/*`, `/api/*`. Anything unexpected (not 200, a redirect, no `<main id="main">`,
+  a failed asset) falls back to a normal load. A screen that goes away must clean up in `destroy()` (listeners, observers) and a
+  screen that shows requests calls `startPulse()` in `init()` (the router calls `stopPulse()` first). In-app jumps from a script
+  use `dispatchEvent(new CustomEvent('go', { detail: url }))`, never `location.assign`. A new shell keeps `<main id="main">`,
+  `data-k` and `<title>` (`ShellTest` checks it).
 - **Desktop (over 820 px):** 5 or more pages gives a collapsible cream sidebar with groups Work, Reference data
   and System (the prototype says more than 5; user's choice, 2026-12-21, so the admin gets it with the pages built so far).
   The active item is a yolk tab with a notch. Four or fewer stay on a top bar.

@@ -80,6 +80,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - A new screen that shows requests calls `startPulse()` in its `init()`. Anything the stamp must notice has to change
   `voucher_requests.updated_at` (use the Eloquent `update`, or set it by hand in `DB::table`). The usage sync moves a request to `used`
   with `updated_at`, so it joins the stamp by itself.
+- A page swap (in-place navigation, `docs/design.md`) calls `stopPulse()`; the next screen's `startPulse()` starts it again, so a screen with no requests (Customers) does not poll.
 - For testing, `localStorage.pulseMs` overrides the 30 s.
 
 ## Query rules

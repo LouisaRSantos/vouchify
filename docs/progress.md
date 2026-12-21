@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** the order the user chose (2026-12-21): 16 (In-place navigation), 14 (People and roles), 10a and 10b (RA endpoint and Covered), 15 (Customer BOS codes), 13 (System configuration). The user decides when to start each; no plan beyond 12 is approved yet. Slice 12 is done.
+**Next:** the order the user chose (2026-12-21): 14 (People and roles), 10a and 10b (RA endpoint and Covered), 15 (Customer BOS codes), 13 (System configuration). The user decides when to start each; no plan beyond 12 is approved yet. Slices 12 and 16 are done.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -79,7 +79,7 @@ reorder or split them when planning.
   Plan not yet approved.
 - [ ] 14. People and roles (proposed 2026-12-21, not approved): the admin screen (the prototype's `team`) to create staff users and give a role (Admin, Account Specialist, Logistics), turn people on or off, and set what each role may do; every change logged. Needs the sign-in rule for new people (an initial password is the proposal). Customers are not users. Slices 10 and 12 match AS emails to users.
 - [ ] 15. Customer BOS codes (proposed 2026-12-21, not approved): table `customer_bos_codes` filled from the imported DRs (`dr_cust_no` in BOS, unconfirmed), a screen to confirm or map the rest, then the customer-code check and the "code is confirmed" condition for auto-approve. Needs the open item "AS per customer".
-- [ ] 16. In-place navigation (added by the user, 2026-12-21; was asked as "14", but 14 and 15 are already taken in **Next**):
+- [x] 16. In-place navigation (done 2026-12-21, one slice, 120 ms fade by the user's choice; no new routes, a swap costs the page shell's 1 query; rules in `docs/design.md`, Layout and navigation; was asked as "14", but 14 and 15 are already taken in **Next**):
   moving between admin modules swaps the content area with `fetch` instead of reloading the page. Sidebar, bottom bar and
   top bar stay; the URL and Back button keep working; each screen's script must start and clean up (polling, popups,
-  listeners). Plan first; the feel of navigation needs the user's OK (`docs/design.md`). Plan not yet approved.
+  listeners). Checked in headless Chromium, desktop and phone. Left out: nav count badges do not refresh on a swap. Known, not from this slice: the empty-state request popup throws `you_endorsed` of null in the console.

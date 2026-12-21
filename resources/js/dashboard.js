@@ -98,7 +98,14 @@ Alpine.data('dash', () => ({
         this.load(true);
         startPulse();
         // the chart is drawn to the width it has: draw again when the room changes (sidebar, window, phone turning)
-        this.$nextTick(() => new ResizeObserver(() => this.draw(false)).observe(this.$refs.plot));
+        this.$nextTick(() => {
+            this.ro = new ResizeObserver(() => this.draw(false));
+            this.ro.observe(this.$refs.plot);
+        });
+    },
+
+    destroy() {
+        this.ro?.disconnect();
     },
 
     pick(d) {
@@ -139,7 +146,7 @@ Alpine.data('dash', () => ({
     openOldest() {
         const id = this.idx.need.oldest;
         if (id) this.$dispatch('rq-open', id);
-        else location.assign('/requests?stage=review');
+        else dispatchEvent(new CustomEvent('go', { detail: '/requests?stage=review' }));
     },
 
     // the four cards; v is a number to roll, f says how to show it

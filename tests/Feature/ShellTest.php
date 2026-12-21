@@ -52,6 +52,22 @@ class ShellTest extends TestCase
         $user->hasPermission('anything');
     }
 
+    // In-place navigation (slice 16): shell.js swaps <main> using these parts of every screen's page.
+    public function test_every_shell_page_has_what_in_place_navigation_swaps(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $this->warm($admin);
+
+        foreach (['/home', '/requests', '/customers', '/issues', '/reasons', '/requests/new'] as $url) {
+            $this->assertMaxQueries(1, fn () => $this->signedIn($admin)->get($url)
+                ->assertOk()
+                ->assertSee('<main id="main"', false)
+                ->assertSee('id="app"', false)
+                ->assertSee('data-k="', false)
+                ->assertSee('<title>', false));
+        }
+    }
+
     // ----- permission checks -----
 
     public function test_a_cold_permission_check_costs_one_query_and_a_warm_one_costs_none(): void

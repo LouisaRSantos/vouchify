@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import { stopPulse } from './pulse.js';
 
 /*
  * The signed-in staff shell. The Blade page carries no data: this reads GET /api/me (name, role, the pages this
@@ -93,7 +94,8 @@ Alpine.data('shell', () => ({
             this.$nextTick(() => this.$refs.pal.querySelector('[aria-selected]')?.scrollIntoView({ block: 'nearest' }));
         } else if (e.key === 'Enter' && this.palList[this.palI]) {
             e.preventDefault();
-            location.assign(this.palList[this.palI].url);
+            this.$refs.pal.close();
+            dispatchEvent(new CustomEvent('go', { detail: this.palList[this.palI].url }));
         }
     },
 
@@ -152,6 +154,9 @@ Alpine.data('shell', () => ({
             }
         });
 
+        this.$watch('key', () => this.$nextTick(() => this.yolk()));
+        this.wireNav();
+
         try {
             const res = await fetch('/api/me', { headers: { Accept: 'application/json' } });
             if (res.status === 401) return location.assign('/login');
@@ -162,6 +167,70 @@ Alpine.data('shell', () => ({
             store.set('vouchify-side', this.side ? 1 : 0);
         } catch {
             this.me = { name: 'Account', email: '', role: '', pages: [] };
+        }
+    },
+
+    // In-place navigation (docs/design.md, Layout and navigation): a click on a link inside the app fetches the page,
+    // loads the scripts and styles it needs, then swaps only <main>. Anything unexpected falls back to a normal load.
+    navSeq: 0,
+
+    wireNav() {
+        document.addEventListener('click', (e) => {
+            const a = e.target.closest?.('a[href]');
+            if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            if (a.target || a.hasAttribute('download') || a.origin !== location.origin || !this.$root.contains(a)) return;
+            if (/^\/(login|logout|auth|api)\b/.test(a.pathname)) return;
+            if (a.pathname === location.pathname && a.search === location.search && a.hash) return; // a jump inside the page
+            e.preventDefault();
+            a.closest('dialog')?.close();
+            this.visit(a.href);
+        });
+        addEventListener('go', (e) => this.visit(e.detail));
+        addEventListener('popstate', () => this.visit(location.href, false));
+    },
+
+    async visit(url, push = true) {
+        const u = new URL(url, location.href);
+        const seq = ++this.navSeq;
+        try {
+            const res = await fetch(u, { headers: { Accept: 'text/html' } });
+            if (!res.ok || res.redirected || !res.headers.get('content-type')?.includes('text/html')) throw 0;
+            const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+            const main = doc.getElementById('main');
+            const app = doc.getElementById('app');
+            if (!main || !app) throw 0;
+
+            // the new screen's styles and scripts, the ones not loaded yet; its components register themselves on load
+            const have = (sel, attr) => new Set([...document.querySelectorAll(sel)].map((n) => n[attr]));
+            const css = have('link[rel=stylesheet]', 'href');
+            const js = have('script[type=module]', 'src');
+            await Promise.all([
+                ...[...doc.querySelectorAll('link[rel=stylesheet]')].filter((l) => !css.has(l.href)).map(
+                    (l) => new Promise((ok, no) => {
+                        const n = document.createElement('link');
+                        n.rel = 'stylesheet';
+                        n.href = l.href;
+                        n.onload = ok;
+                        n.onerror = no;
+                        document.head.append(n);
+                    }),
+                ),
+                ...[...doc.querySelectorAll('script[type=module][src]')].filter((s) => !js.has(s.src)).map((s) => import(/* @vite-ignore */ s.src)),
+            ]);
+            if (seq !== this.navSeq) return; // a newer click won
+
+            const here = document.getElementById('main');
+            [...here.children].forEach((c) => Alpine.destroyTree(c));
+            stopPulse(); // the next screen that shows requests starts it again
+            if (push) history.pushState(null, '', u); // before the swap: screens read the address when they start
+            document.title = doc.title;
+            this.key = app.dataset.k;
+            here.replaceChildren(...[...main.childNodes].map((n) => document.adoptNode(n)));
+            scrollTo(0, 0);
+            here.focus({ preventScroll: true });
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) here.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+        } catch {
+            location.assign(u);
         }
     },
 
