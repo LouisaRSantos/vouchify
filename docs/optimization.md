@@ -48,6 +48,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/dashboard` (`users.manage`) | 1 | requests grouped by period, stage, issue 1, the 20 open ones that waited longest 1 | 3 |
 | `GET /api/dashboard/eggs` | 1 | pcs per item (BOS lines) 1 | 2 |
 | `GET /api/dashboard/vouchers` | 1 | approvals grouped by day 1 | 2 |
+| `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 
 - Auth is 1 query: the user row, by session id.
 - Permission checks cost 0: `Role::cached($roleId)` holds a role's name and permission codes in the file cache
@@ -68,6 +69,18 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - Assets are built locally with Vite. Fonts and scripts are self-hosted: no CDN, no third-party request.
 - No heavy JS library on the critical path. A heavy visual (the 3D egg) never blocks the page or its data.
   Pattern: "Heavy visuals" in `docs/design.md`.
+
+## Polling (live updates)
+- No push: the hosting has no daemon. Screens that show requests (the list, the Dashboard, an open request) call
+  `startPulse()` from `resources/js/pulse.js`. It polls `GET /api/pulse` every 30 s and, when the stamp moves, sends
+  `rq-changed` with `{ pulse: true }`; the list and the Dashboard already reload on that event, and the request screen
+  refreshes quietly (no skeleton, typed remarks kept, a note when its stage changed).
+- Only while the tab is visible and the person is active (10 minutes without mouse, key or touch pauses it, because a
+  polling tab would keep the session alive for ever). A failed poll doubles the wait, up to 5 minutes.
+- A new screen that shows requests calls `startPulse()` in its `init()`. Anything the stamp must notice has to change
+  `voucher_requests.updated_at` (use the Eloquent `update`, or set it by hand in `DB::table`). Usage changes of vouchers
+  join the stamp with the usage sync (slice 9).
+- For testing, `localStorage.pulseMs` overrides the 30 s.
 
 ## Query rules
 - Select only the columns needed. Aggregate in SQL, not in PHP.

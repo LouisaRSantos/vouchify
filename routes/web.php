@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MeController;
+use App\Http\Controllers\PulseController;
 use App\Http\Controllers\ReferenceController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RequestDetailController;
@@ -61,6 +62,7 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
     Route::middleware('can:requests.view')->group(function () {
         Route::view('/requests', 'requests')->name('requests.index');
         Route::view('/requests/{id}', 'request')->whereNumber('id')->name('requests.show');
+        Route::get('/api/pulse', PulseController::class); // the live-update stamp, polled every 30 s
         Route::get('/api/requests', [RequestController::class, 'index']);
         Route::get('/api/requests/{id}', [RequestDetailController::class, 'show'])->whereNumber('id');
         Route::get('/api/requests/{id}/history', [RequestDetailController::class, 'history'])->whereNumber('id');

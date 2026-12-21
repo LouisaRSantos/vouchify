@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { call } from './http.js';
+import { startPulse } from './pulse.js';
 
 /*
  * The Requests list. The Blade page carries no data; this reads GET /api/requests (10 a page; ?q=, ?stage=, ?sort=,
@@ -39,6 +40,7 @@ Alpine.data('reqs', () => ({
         const s = new URLSearchParams(location.search).get('stage');
         if (OPTIONS.some((o) => o[0] === s) || CHIPS.some((c) => c[0] === s)) this.stage = s;
         this.load();
+        startPulse();
     },
 
     async load() {

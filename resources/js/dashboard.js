@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { call } from './http.js';
+import { startPulse } from './pulse.js';
 
 /*
  * The admin Dashboard (docs/design.md, Dashboard). The Blade page carries no data: this reads GET /api/dashboard,
@@ -95,6 +96,7 @@ Alpine.data('dash', () => ({
 
     init() {
         this.load(true);
+        startPulse();
         // the chart is drawn to the width it has: draw again when the room changes (sidebar, window, phone turning)
         this.$nextTick(() => new ResizeObserver(() => this.draw(false)).observe(this.$refs.plot));
     },

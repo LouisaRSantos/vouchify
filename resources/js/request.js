@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { call, say } from './http.js';
+import { startPulse } from './pulse.js';
 
 /*
  * The request screen (docs/design.md, Request screen). The Blade page carries no data: the id comes from the address and
@@ -58,6 +59,8 @@ Alpine.data('request', (opt = {}) => ({
 
     init() {
         if (!this.pop) this.load();
+        startPulse();
+        addEventListener('rq-changed', (e) => e.detail?.pulse && this.refresh());
     },
 
     show(id) {
@@ -82,18 +85,35 @@ Alpine.data('request', (opt = {}) => ({
         this.amount = Number(this.r.check?.amount) > 0 ? this.r.check.amount : '';
         if (this.can('return') || this.can('send_back')) this.loadReasons();
         if (!this.pop) document.title = `${this.r.ticket} · Vouchify`;
+        this.nav = b.ok ? b.data.nav : null;
+        this.events = b.ok ? this.mapEvents(b.data.events) : [];
+    },
+
+    mapEvents: (events) => events.map((e) => ({
+        who: e.who,
+        what: WHAT[e.action] ?? e.action.replaceAll('_', ' '),
+        k: KIND[e.action] ?? '',
+        note: e.note,
+        at: e.at,
+    })),
+
+    // Something changed somewhere (the poll, see pulse.js): read this request again without the skeleton, and keep
+    // what is typed in the review panel. Not while an action runs or the popup is closed; a newer load() wins.
+    async refresh() {
+        if (this.busy || !this.r || (this.pop && !this.$el.open)) return;
+        const seq = this.seq;
+        const [a, b] = await Promise.all([call('GET', `/api/requests/${this.id}`), call('GET', `/api/requests/${this.id}/history`)]);
+        if (!a || !b || seq !== this.seq || this.busy) return;
+        if (a.status === 404) return (this.gone = true); // no longer visible to this person
+        if (!a.ok) return;
+        const was = this.r.stage;
+        this.from = this.at; // the bar continues from where it was
+        this.r = a.data.request;
         if (b.ok) {
             this.nav = b.data.nav;
-            this.events = b.data.events.map((e) => ({
-                who: e.who,
-                what: WHAT[e.action] ?? e.action.replaceAll('_', ' '),
-                k: KIND[e.action] ?? '',
-                note: e.note,
-                at: e.at,
-            }));
-        } else {
-            this.events = [];
+            this.events = this.mapEvents(b.data.events);
         }
+        if (was !== this.r.stage) this.msg = `This request just moved to “${this.r.status}”.`;
     },
 
     async loadReasons() {
