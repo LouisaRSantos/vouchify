@@ -106,7 +106,7 @@ first, within what the person may see; on a phone only a slim Back link). Header
 everyone; approved and issued sit at egg 3), remarks, Proof, the BOS card, details, History, and a side panel.
 The BOS card is green only when the pieces match and the delivery dates agree; otherwise amber, with a tick or cross per
 row. Staff see the word BOS; customers never will. Differences from the prototype for now: no proof photos ("No photos
-yet.", slice 4d), the side panel is text only until the review buttons (6c), and the Customer row shows the BOS code
+yet.", slice 4d), the Customer row shows the BOS code
 because BOS has no email (no tick, with a note while codes are unmapped). Phone: the panel sits above History.
 
 **As a popup (user's request, 2026-12-21):** with the sidebar layout (the prototype's admin) a row on the Requests list opens the same body in a
@@ -115,6 +115,14 @@ request number, Previous / "i of n" / Next (they swap the content in place; the 
 click on the backdrop close it. The address does not change, as in the prototype. Ctrl, Cmd, Shift or a middle click on the name
 still opens `/requests/{id}` as a page, which is also what other roles get. The body is one partial
 (`partials/request-body`) used by both.
+
+**The side panel (review actions, slice 6c).** What the person may do comes from `actions` in the request JSON (the server decides; no role names).
+Account specialist: "Verify this request" with one **Endorse to Logistics** button, then "Something wrong?": an optional ready-made reason that fills
+the remarks, the remarks (required) and **Return to customer**. Logistics: "Approve the voucher" with the amount (BOS amount prefilled, editable) and
+**Approve ₱X voucher**, then "Doesn't match?" with remarks and **Return to account specialist**. The endorser sees "You endorsed this one, so someone
+else in Logistics must approve it". No tick boxes and no "Check the DR" box (a page never calls BOS; the check already ran). After an action the
+screen reads again, the progress eggs move on from where they were, and the list and the Dashboard behind it reload. A returned or sent-back
+request shows its remarks in a note above the details.
 
 ## The Dashboard
 Home for whoever holds `users.manage` (the nav calls it Dashboard; `/api/me` gives that page the `dash` icon and `shell.js` `isDash` decides, so the shell

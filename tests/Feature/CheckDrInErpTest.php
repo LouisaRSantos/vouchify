@@ -9,6 +9,7 @@ use App\Models\RequestEvent;
 use App\Models\RequestLine;
 use App\Models\Setting;
 use App\Models\SyncRun;
+use App\Models\User;
 use App\Models\VoucherRequest;
 use Database\Seeders\IssueTypeSeeder;
 use Database\Seeders\SettingSeeder;
@@ -94,17 +95,22 @@ class CheckDrInErpTest extends TestCase
 
         $req->refresh();
         $this->assertSame(['ok', 71, '615.33', true], [$req->erp_status, $req->pcs_erp, $req->amount_computed, $req->auto_validated]);
-        $this->assertSame('filed', $req->stage); // the check never moves a stage
+        $this->assertSame(['approved', '615.33'], [$req->stage, $req->amount_approved]); // a match is approved by the system
+        $this->assertNotNull($req->approved_at);
+        $this->assertNull($req->approved_by);
         $this->assertSame(['2026-12-18', 'CUST1'], [$req->bos_received_date->toDateString(), $req->bos_cust_no]);
         $line = RequestLine::sole();
         $this->assertSame(['14000084', 'BROWN LARGE PCS', 71, '615.33'], [$line->item_code, $line->item_desc, $line->pcs, $line->amount]);
 
-        $event = RequestEvent::sole();
+        $this->assertSame(['erp_checked', 'approved'], RequestEvent::orderBy('id')->pluck('action')->all());
+        $approved = RequestEvent::where('action', 'approved')->sole();
+        $this->assertSame(['system', 'filed', 'approved'], [$approved->actor_type, $approved->from_stage, $approved->to_stage]);
+        $event = RequestEvent::where('action', 'erp_checked')->sole();
         $this->assertSame(['erp_checked', 'system'], [$event->action, $event->actor_type]);
         $this->assertSame(['CUST1'], $event->meta['bos_customer_codes']);
         $this->assertTrue($event->meta['date_matches']);
         $run = SyncRun::sole();
-        $this->assertSame(['erp_check', 'done', 1, 1], [$run->type, $run->status, $run->counts['checked'], $run->counts['ok']]);
+        $this->assertSame(['erp_check', 'done', 1, 1, 1], [$run->type, $run->status, $run->counts['checked'], $run->counts['ok'], $run->counts['approved']]);
     }
 
     public function test_other_pieces_no_returns_and_a_missing_dr_all_wait_for_the_as(): void
@@ -147,7 +153,7 @@ class CheckDrInErpTest extends TestCase
         $this->run_();
         $this->run_();
 
-        $this->assertSame(1, RequestEvent::count());
+        $this->assertSame(2, RequestEvent::count()); // the check and the approval, once
         $this->assertSame(1, RequestLine::count());
         $this->assertSame(1, SyncRun::count()); // the second run found nothing to do
     }
@@ -216,12 +222,41 @@ class CheckDrInErpTest extends TestCase
         $this->claim('VICBDR1', 71);
         DB::connection('erp')->enableQueryLog();
 
-        // settings 1, last recheck 1, claims 1, sync_runs 2, BOS 1, items 1, lines 1, request 1, event 1 = 10
-        $this->assertMaxQueries(10, fn () => $this->run_());
+        // settings 1, last recheck 1, claims 1, sync_runs 2, BOS 1, items 1, lines 1, request 1, events 2 = 11
+        $this->assertMaxQueries(11, fn () => $this->run_());
 
         foreach (DB::connection('erp')->getQueryLog() as $q) {
             $this->assertStringStartsWith('select', strtolower($q['query']));
         }
+    }
+
+    public function test_a_match_over_the_cap_endorsed_or_with_a_price_check_is_not_auto_approved(): void
+    {
+        Setting::find('auto_approve_limit')->update(['value' => '500.00']);
+        $this->bos('CAPBDR1', 'X', '71', '615.33');
+        $this->bos('CAPBDR2', 'X', '5', '40');
+        $this->bos('CAPBDR3', 'X', '5', '40');
+        $over = $this->claim('CAPBDR1', 71); // 615.33 is over the 500.00 cap
+        $under = $this->claim('CAPBDR2', 5, ['ticket_no' => 'RTV-1-2', 'customer_dr' => null]);
+        $endorsed = $this->claim('CAPBDR3', 5, ['ticket_no' => 'RTV-1-3', 'customer_dr' => null]);
+        VoucherRequest::whereKey($endorsed->id)->update(['endorsed_by' => User::factory()->create()->id]);
+
+        $this->run_();
+
+        $this->assertSame(['filed', 'ok', true], [$over->refresh()->stage, $over->erp_status, $over->auto_validated]); // still marked, but the AS looks
+        $this->assertSame(['approved', '40.00'], [$under->refresh()->stage, $under->amount_approved]);
+        $this->assertSame('filed', $endorsed->refresh()->stage); // someone already took it
+        $this->assertSame(1, RequestEvent::where('action', 'approved')->count());
+    }
+
+    public function test_a_price_check_claim_stays_filed(): void
+    {
+        $this->bos('MADBDR1', 'X', '15', '3600');
+        $held = $this->claim('MADBDR1', 15);
+
+        $this->run_();
+
+        $this->assertSame(['price_check', 'filed', null], [$held->refresh()->erp_status, $held->stage, $held->amount_approved]);
     }
 
     public function test_an_idle_run_is_cheap(): void

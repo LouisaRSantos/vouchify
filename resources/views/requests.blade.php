@@ -11,7 +11,7 @@
 @section('content')
     {{-- No data here: requests.js reads GET /api/requests. Markup follows the prototype's reqList() and reqRow(). --}}
     <div class="band">
-        <div class="mod" x-data="reqs">
+        <div class="mod" x-data="reqs" @rq-changed.window="load()">
             <div class="mh">
                 <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500h7l5 5V18.500a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM14 3.500v5h5M9 13h6M9 16.500h4"/></svg></span>
                 <div>

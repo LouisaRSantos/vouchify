@@ -13,7 +13,7 @@
     <template x-if="isDash"><div>
         {{-- The Dashboard. No data here: dashboard.js reads /api/dashboard, /eggs and /vouchers. Markup follows the prototype's dash(). --}}
         <div class="band dw">
-            <div id="dash" x-data="dash">
+            <div id="dash" x-data="dash" @rq-changed.window="load(false)">
                 <div class="d-top">
                     <div>
                         <h1 x-text="title"></h1>

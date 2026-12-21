@@ -28,8 +28,17 @@ Business rules, one place each. Tables, columns, the stage table, background job
   Side exits: covered, rejected. RA requests go straight to approved.
 - RA (auto-created) requests need AS approval only and skip Logistics.
   An RA request and a customer claim on the same DR resolve with "Covered by".
-- Auto-approve only when all three hold: ERP pieces match the claim, the amount is at or under
-  the `auto_approve_limit` setting (starts at 0), and the customer's BOS code is confirmed.
+- Review actions (user's decisions, 2026-12-21). A customer request goes customer > account specialist > Logistics:
+  - The AS (`requests.verify`) endorses it to Logistics, or returns it to the customer with remarks (required).
+  - Logistics (`requests.approve`) approves it with an amount above 0 (the BOS amount is prefilled, any amount may be
+    typed, both are in the history), or sends it back to the AS with remarks (required).
+  - An AS acts only on requests assigned to them; the endorser cannot approve. A request an AS approves alone is an RA
+    request (slice 10): the AS holds `requests.approve` for those.
+  - Remarks are free text; the ready-made return reasons only fill the box, and staff can edit it.
+- Auto-approve (the system, in `CheckDrInErp`): a claim whose pieces match BOS (`erp_status = ok`) is approved with the BOS
+  amount and no one needs to act, unless someone has already endorsed it or the amount is over the `auto_approve_limit`
+  setting. That setting is an optional cap: 0.00 (the start) means no cap. The "customer's BOS code is confirmed"
+  condition waits for the customer slices. A claim over the cap, or at `price_check`, takes the normal path.
 
 ## Logging
 - Every request state change writes a `request_events` row: who, what, when, from and to stage.
@@ -89,6 +98,6 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
 - **AS per customer.** Is each customer assigned one fixed AS?
 - **RA.** Are the ERP `dr_ret_*` columns the RA? If yes, an RA request is a DR with `dr_ret_pcs > 0` and no request.
 - **Sheet values.** Distinct values of `type_of_concern`, `checker_status`, `approval_status`, `unit`.
-- **Return reasons.** The list of reasons for RA-created requests. The table exists and is empty.
+- **Return reasons.** The list of reasons for RA-created requests. (The 7 most common ones for customer returns are seeded; one list serves both returns, no "Sent to".)
 - **Extra staff roles.** Finance, read-only viewer, others?
 - **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.

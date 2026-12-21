@@ -8,6 +8,7 @@ use App\Http\Controllers\MeController;
 use App\Http\Controllers\ReferenceController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RequestDetailController;
+use App\Http\Controllers\RequestReviewController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/home');
@@ -59,6 +60,9 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::get('/api/requests', [RequestController::class, 'index']);
         Route::get('/api/requests/{id}', [RequestDetailController::class, 'show'])->whereNumber('id');
         Route::get('/api/requests/{id}/history', [RequestDetailController::class, 'history'])->whereNumber('id');
+        // The review actions; each action checks its own permission (requests.verify or requests.approve)
+        Route::get('/api/requests/reasons', [RequestReviewController::class, 'reasons']);
+        Route::post('/api/requests/{id}/review', [RequestReviewController::class, 'store'])->whereNumber('id');
     });
 
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');

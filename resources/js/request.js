@@ -1,5 +1,5 @@
 import Alpine from 'alpinejs';
-import { call } from './http.js';
+import { call, say } from './http.js';
 
 /*
  * The request screen (docs/design.md, Request screen). The Blade page carries no data: the id comes from the address and
@@ -23,10 +23,14 @@ const WHAT = {
     returned: 'returned this to the customer',
     endorsed: 'endorsed this to Logistics',
     approved: 'approved this',
+    sent_back: 'sent this back to the account specialist',
     rejected: 'closed this request',
     covered: 'closed this, covered by another request',
 };
-const KIND = { filed: 'ok', approved: 'ok', returned: 'no', rejected: 'no' };
+const KIND = { filed: 'ok', approved: 'ok', returned: 'no', sent_back: 'no', rejected: 'no' };
+
+// the ready-made remarks (GET /api/requests/reasons), asked once for all the screens on this page
+let reasonList;
 
 const peso = (v) => '₱' + money.format(Number(v));
 const day = (d) => (d ? dayFmt.format(new Date(d)) : '');
@@ -42,6 +46,13 @@ Alpine.data('request', (opt = {}) => ({
     err: '',
     id: Number(location.pathname.match(/\/requests\/(\d+)/)?.[1]),
     seq: 0, // the newest ask wins: a slow answer for the request just stepped away from is dropped
+    from: 0, // the egg the bar starts from: 0 on opening, the old stage after an action
+    amount: '', // the review panel
+    remarks: '',
+    reason: '',
+    reasons: [],
+    busy: false,
+    msg: '',
 
     init() {
         if (!this.pop) this.load();
@@ -52,16 +63,22 @@ Alpine.data('request', (opt = {}) => ({
         this.go(id);
     },
 
-    async load() {
+    // from: the egg to move on from (after an action the bar continues from where it was; opening starts at the first egg)
+    async load(from = 0) {
         const seq = ++this.seq;
-        this.r = this.nav = this.events = null; // the eggs start from the first one again
+        this.r = this.nav = this.events = null;
+        this.from = from;
         this.gone = false;
         this.err = '';
+        this.msg = '';
+        this.remarks = this.reason = '';
         const [a, b] = await Promise.all([call('GET', `/api/requests/${this.id}`), call('GET', `/api/requests/${this.id}/history`)]);
         if (!a || !b || seq !== this.seq) return; // signed out (sent to the login page), or a newer ask is running
         if (a.status === 404) return (this.gone = true);
         if (!a.ok) return (this.err = 'Could not load this request. Reload the page.');
         this.r = a.data.request;
+        this.amount = Number(this.r.check?.amount) > 0 ? this.r.check.amount : '';
+        if (this.can('return') || this.can('send_back')) this.loadReasons();
         if (!this.pop) document.title = `${this.r.ticket} · Vouchify`;
         if (b.ok) {
             this.nav = b.data.nav;
@@ -75,6 +92,41 @@ Alpine.data('request', (opt = {}) => ({
         } else {
             this.events = [];
         }
+    },
+
+    async loadReasons() {
+        reasonList ??= call('GET', '/api/requests/reasons').then((r) => (r?.ok ? r.data.reasons : []));
+        this.reasons = await reasonList;
+    },
+
+    can(action) {
+        return !!this.r?.actions?.includes(action);
+    },
+
+    // 615, 615.3 and 615.33, above 0: what the server accepts
+    get amountOk() {
+        return /^\d{1,10}(\.\d{1,2})?$/.test(this.amount.trim()) && Number(this.amount) > 0;
+    },
+
+    async act(action) {
+        if (this.busy) return;
+        this.busy = true;
+        this.msg = '';
+        const body = { action };
+        if (action === 'approve') body.amount = this.amount.trim();
+        if (action === 'return' || action === 'send_back') body.remarks = this.remarks.trim();
+        const r = await call('POST', `/api/requests/${this.id}/review`, body);
+        this.busy = false;
+        if (!r) return;
+        if (!r.ok) {
+            const msg = say(r);
+            if (r.status === 409 || r.status === 404) await this.load(this.at); // someone moved it first: show where it is now
+            this.msg = msg;
+            return;
+        }
+        // the list and the Dashboard behind this screen read again; this screen reads again and the eggs move on
+        dispatchEvent(new CustomEvent('rq-changed', { detail: { id: this.id } }));
+        this.load(this.at);
     },
 
     go(id) {
@@ -101,6 +153,11 @@ Alpine.data('request', (opt = {}) => ({
         return AT[this.r?.stage] ?? 1;
     },
 
+    // where the bar starts: never past where it ends (a request sent back moves to an earlier egg)
+    get start() {
+        return Math.min(this.from, this.at);
+    },
+
     // the bar keeps moving while someone still has to act on the open stage
     get working() {
         return ['filed', 'endorsed'].includes(this.r?.stage);
@@ -119,7 +176,7 @@ Alpine.data('request', (opt = {}) => ({
             cur: i === at,
             now: i === at && this.working,
             bad: s === 'returned' && i === 1,
-            w: i === 0 ? 0 : Math.max(0, i / (at || 1)), // when the bar reaches this egg, for its pop-in
+            w: i <= this.start ? 0 : Math.max(0, (i - this.start) / (at - this.start || 1)), // when the bar reaches this egg, for its pop-in
         }));
     },
 
@@ -162,14 +219,30 @@ Alpine.data('request', (opt = {}) => ({
         };
     },
 
-    // The side panel. Text only until the review buttons arrive (slice 6c).
+    // The note above the details: what staff wrote when they returned it, or when Logistics sent it back
+    get banner() {
+        if (!this.r?.remarks) return null;
+        if (this.r.stage === 'returned') return { title: 'Returned to customer' };
+        if (this.r.stage === 'filed') return { title: 'Sent back by Logistics' };
+
+        return null;
+    },
+
+    // The side panel: what to do when the person may act, else where the request stands.
     get panel() {
+        const r = this.r;
+        if (this.can('endorse')) return { title: 'Verify this request', text: 'Endorse it to Logistics if it is right, or return it to the customer with remarks.' };
+        if (this.can('approve')) {
+            return { title: 'Approve the voucher', text: Number(r.check?.amount) > 0 ? 'The amount comes from BOS. Change it if the voucher should be different.' : 'BOS has no amount for this request. Enter the voucher amount.' };
+        }
+        if (r.you_endorsed) return { title: r.status, text: 'You endorsed this one, so someone else in Logistics must approve it.' };
+
         const who = this.r.specialist ?? 'The account specialist';
         const text = {
             filed: `${who} checks the details and proof next.`,
             returned: 'Waiting for the customer to fix the request and send it again.',
             endorsed: 'Logistics checks the DR and sets the voucher amount next.',
-            approved: 'Approved. The voucher is created next.',
+            approved: `Approved for ${r.amount_approved ? peso(r.amount_approved) : 'the amount'}. The voucher is created next.`,
             issued: 'The voucher is ready for the customer.',
             rejected: 'This request was closed.',
             covered: 'This request was closed because another one covers the same delivery.',

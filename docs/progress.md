@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 6c (the review actions) is still to plan; the user decides when. Slice 6b-3 is done.
+**Next:** Slice 6d (Fix and resend, Reject, Reopen); the user decides when. Slice 6c is done.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -59,10 +59,7 @@ reorder or split them when planning.
     - [x] Part 1 (done 2026-12-21): the sidebar from 5 pages, the top pill (path, turns into page search on hover; page search opens with / or Ctrl+K), the Requests list as in the prototype (avatars, Issue, Filed, Amount, Status, chips with counts, sortable headers, 10 a page with a pager). `GET /api/requests` is now 3 queries. Left out: the bell (no notifications yet), the "From RA" filter (no RA yet).
     - [x] Part 2 (done 2026-12-21): the request opens as a popup over the list with the sidebar layout (desktop and phone), Previous / Next / X, one shared body partial; no new routes or queries.
     - [x] Part 3 (done 2026-12-21): the admin Dashboard on Home for `users.manage` (`docs/design.md`, The Dashboard). Home shell 1 query; `GET /api/dashboard` 3, `/eggs` 2, `/vouchers` 2. Left out: the bell. Used stays 0 until the Shopify usage sync.
-  - [ ] 6c. Review actions: Return (remarks, optional reason), Endorse, Approve (Logistics sets the amount), Send back to
-    the AS; endorser cannot approve; auto-approve when `erp_status = ok` (`auto_approve_limit` becomes an optional cap,
-    0 = no cap; the confirmed-code condition waits for the customer slices; update `docs/rules.md`, Requests). One
-    action route, 3 queries.
+  - [x] 6c. Review actions (done 2026-12-21, one slice): Return (remarks required), Endorse, Approve (Logistics sets the amount, any amount above 0, BOS amount prefilled), Send back to the AS (remarks required); the endorser cannot approve; an AS acts only on their own requests. Auto-approve when `erp_status = ok` in `CheckDrInErp` (not when endorsed, or over the `auto_approve_limit` cap; 0 = no cap; the confirmed-code condition waits for the customer slices). `POST /api/requests/{id}/review` 3 queries; `GET /api/requests/reasons`; `actions` in the detail JSON. The side panel (no ticks), 7 common return reasons seeded (`ReturnReasonSeeder`). No emails yet (slice 8) and no voucher code yet (slice 7): approved requests wait at approved. Requests that were already `ok` and filed are not backfilled.
   - [ ] 6d. Fix and resend (staff for the customer), Reject (admin), Reopen (admin). "Covered" moves to slice 10 (needs RA requests).
 - [ ] 7. Shopify voucher (`CreateShopifyVoucher`)
 - [ ] 8. Voucher email

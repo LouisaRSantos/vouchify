@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\IssueType;
 use App\Models\RequestLine;
+use App\Models\User;
 use App\Models\VoucherRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,7 @@ class RequestDetailController extends Controller
             ->first([
                 'r.id', 'r.ticket_no', 'r.stage', 'r.source', 'r.dr_no', 'r.shopify_order_name', 'r.dr_date', 'r.issue_type_id',
                 'r.pcs_claimed', 'r.pcs_erp', 'r.amount_computed', 'r.amount_approved', 'r.auto_validated', 'r.erp_status', 'r.erp_checked_at',
-                'r.bos_received_date', 'r.bos_cust_no', 'r.remarks', 'r.notes', 'r.created_at',
+                'r.bos_received_date', 'r.bos_cust_no', 'r.endorsed_by', 'r.remarks', 'r.notes', 'r.created_at',
                 'c.name as customer', 'c.email as customer_email', 'u.name as specialist',
             ]);
 
@@ -59,6 +60,9 @@ class RequestDetailController extends Controller
             'pcs' => $r->pcs_claimed,
             'notes' => $r->notes,
             'remarks' => $r->remarks,
+            // What this person may do now (the guarded update in RequestReviewController checks it again)
+            'actions' => $this->actions($user, $r),
+            'you_endorsed' => $r->stage === 'endorsed' && $r->endorsed_by === $user->id,
             'amount_approved' => $r->amount_approved === null ? null : bcadd((string) $r->amount_approved, '0', 2),
             'filed_at' => $r->created_at ? Carbon::parse($r->created_at)->toIso8601String() : null, // Asia/Manila, with its offset
             // The BOS check (staff screens only: customers never see BOS, docs/rules.md)
@@ -119,6 +123,17 @@ class RequestDetailController extends Controller
             ])->values(),
             'nav' => ['newer' => $nav->newer, 'older' => $nav->older, 'pos' => (int) $nav->pos, 'total' => (int) $nav->total],
         ]);
+    }
+
+    /** @return list<string> */
+    private function actions(User $user, object $r): array
+    {
+        return array_values(array_filter(
+            array_keys(RequestReviewController::ACTIONS),
+            fn (string $a) => RequestReviewController::ACTIONS[$a][1] === $r->stage
+                && $user->hasPermission(RequestReviewController::ACTIONS[$a][0])
+                && ($a !== 'approve' || $r->endorsed_by !== $user->id),
+        ));
     }
 
     private function notFound(): JsonResponse

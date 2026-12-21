@@ -38,11 +38,13 @@ class ReferenceSchemaTest extends TestCase
         $this->assertSame(14, Setting::find('returned_reminder_days')->value);
     }
 
-    public function test_return_reasons_stay_empty_because_no_list_exists_yet(): void
+    public function test_the_seed_adds_the_common_return_reasons_all_active_and_within_the_column(): void
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(0, ReturnReason::count());
+        $this->assertSame(7, ReturnReason::count());
+        $this->assertSame(7, ReturnReason::where('is_active', true)->count());
+        $this->assertLessThanOrEqual(60, ReturnReason::all()->max(fn ($r) => mb_strlen($r->name)));
     }
 
     public function test_the_full_seed_can_run_twice_without_duplicates(): void

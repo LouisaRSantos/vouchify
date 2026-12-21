@@ -24,7 +24,7 @@
                 <div>
                     <h1 x-text="headline"></h1>
                     <p class="row"><span class="st" :class="chip(r.stage)" x-text="r.status"></span><span x-text="r.ticket + ', filed ' + when(r.filed_at)"></span></p>
-                    <div class="prg" :class="{ go: at > 0 }" x-show="at > 0" :style="{ '--from': 0, '--to': at, '--ms': at * 0.55 + 's' }">
+                    <div class="prg" :class="{ go: at > start }" x-show="at > 0" :style="{ '--from': start, '--to': at, '--ms': (at - start) * 0.55 + 's' }">
                         <div class="trk"><i></i><b x-show="working"></b></div>
                         <ol class="steps">
                             <template x-for="s in steps" :key="s.label">
@@ -43,8 +43,8 @@
             <div class="rq-wrap">
                 <div class="det">
                     <div class="stack">
-                        <div class="say2" x-show="r?.remarks && r.stage === 'returned'">
-                            <b>Returned to customer</b>
+                        <div class="say2" x-show="banner">
+                            <b x-text="banner?.title"></b>
                             <p x-text="r?.remarks"></p>
                         </div>
 
@@ -123,6 +123,31 @@
                     <aside class="stick sheet" id="act">
                         <h2 x-text="panel.title"></h2>
                         <p x-text="panel.text"></p>
+
+                        {{-- Account specialist: endorse it, or return it with remarks. Logistics: approve with an amount, or send it back with remarks. --}}
+                        <template x-if="can('endorse')">
+                            <button class="btn" type="button" :disabled="busy" @click="act('endorse')">Endorse to Logistics</button>
+                        </template>
+                        <template x-if="can('approve')">
+                            <div class="stack">
+                                <label for="rv-amt">Voucher amount (₱)<input id="rv-amt" type="text" inputmode="decimal" autocomplete="off" x-model="amount" @keydown.enter.prevent="amountOk && act('approve')"></label>
+                                <button class="btn" type="button" :disabled="busy || !amountOk" @click="act('approve')" x-text="amountOk ? 'Approve ' + peso(amount) + ' voucher' : 'Enter the amount to approve'"></button>
+                            </div>
+                        </template>
+                        <template x-if="can('return') || can('send_back')">
+                            <div class="stack">
+                                <h3 x-text="can('return') ? 'Something wrong?' : 'Doesn’t match?'"></h3>
+                                <label for="rv-why" x-show="reasons.length">Reason
+                                    <select id="rv-why" x-model="reason" @change="remarks = reason">
+                                        <option value="">Pick one or write your own</option>
+                                        <template x-for="w in reasons" :key="w"><option :value="w" x-text="w"></option></template>
+                                    </select>
+                                </label>
+                                <label for="rv-rem"><span x-text="can('return') ? 'What the customer needs to fix' : 'Remarks for the account specialist'"></span><textarea id="rv-rem" rows="3" maxlength="1000" x-model="remarks"></textarea></label>
+                                <button class="btn alt" type="button" :disabled="busy || !remarks.trim()" @click="act(can('return') ? 'return' : 'send_back')" x-text="can('return') ? 'Return to customer' : 'Return to account specialist'"></button>
+                            </div>
+                        </template>
+                        <p class="err" role="alert" x-show="msg" x-text="msg"></p>
                     </aside>
                 </div>
             </div>

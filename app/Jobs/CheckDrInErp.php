@@ -15,7 +15,7 @@ use Throwable;
 
 /**
  * Checks filed claims against BOS (the company ERP, read-only) and auto-validates the ones that match
- * (docs/rules.md, BOS). It never changes a request's stage.
+ * (docs/rules.md, BOS). A claim that matches BOS is approved by the system (docs/rules.md, Requests); nothing else moves a stage here.
  *
  * Runs from the scheduler every minute, inline (no queue worker). Each run does:
  *  - new claims (erp_status pending): always;
@@ -38,9 +38,10 @@ class CheckDrInErp
         $recheck = $this->recheckDue((array) $s['bos_recheck_times'], $now);
         $cutoff = $now->copy()->subDays((int) $s['bos_recheck_days']);
         $cap = $s['bos_price_check_on'] ? bcadd((string) $s['bos_max_price_per_pc'], '0', 2) : null;
+        $limit = bcadd((string) $s['auto_approve_limit'], '0', 2); // an optional cap on auto-approval; 0.00 = no cap
 
         $run = null;
-        $counts = ['checked' => 0, 'ok' => 0, 'no_match' => 0, 'no_data' => 0, 'price_check' => 0, 'unchanged' => 0];
+        $counts = ['checked' => 0, 'ok' => 0, 'no_match' => 0, 'no_data' => 0, 'price_check' => 0, 'unchanged' => 0, 'approved' => 0];
 
         try {
             VoucherRequest::query()
@@ -49,10 +50,10 @@ class CheckDrInErp
                     ->when($recheck, fn ($q) => $q->orWhere(fn ($q) => $q
                         ->whereIn('erp_status', ['no_data', 'no_match'])
                         ->where('created_at', '>=', $cutoff))))
-                ->select('id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'erp_checked_at', 'pcs_erp', 'amount_computed')
-                ->chunkById(self::CHUNK, function (Collection $chunk) use (&$run, &$counts, $recheck, $cap, $now) {
+                ->select('id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'erp_checked_at', 'pcs_erp', 'amount_computed', 'endorsed_by')
+                ->chunkById(self::CHUNK, function (Collection $chunk) use (&$run, &$counts, $recheck, $cap, $limit, $now) {
                     $run ??= SyncRun::create(['type' => $recheck ? 'erp_recheck' : 'erp_check', 'status' => 'running', 'started_at' => $now]);
-                    $this->check($chunk, $cap, $now, $counts);
+                    $this->check($chunk, $cap, $limit, $now, $counts);
                 });
         } catch (Throwable $e) {
             // Keep the cause, never the connection details that a query error appends.
@@ -82,7 +83,7 @@ class CheckDrInErp
     }
 
     /** @param Collection<int, VoucherRequest> $chunk */
-    private function check(Collection $chunk, ?string $cap, Carbon $now, array &$counts): void
+    private function check(Collection $chunk, ?string $cap, string $limit, Carbon $now, array &$counts): void
     {
         // One BOS read for every DR of the chunk (dr_no is indexed). Select only the columns the check uses.
         $bos = DB::connection('erp')->table('net_delivered')
@@ -117,7 +118,12 @@ class CheckDrInErp
             $rows = $bos->get(strtoupper($req->dr_no), collect());
             $counts[$r['status']]++;
 
-            DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap) {
+            // Matches BOS, nobody has endorsed it yet, and it is under the cap (if there is one): the system approves it.
+            $auto = $r['status'] === 'ok' && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
+                && (bccomp($limit, '0', 2) === 0 || bccomp($r['amount'], $limit, 2) <= 0);
+            $counts['approved'] += $auto ? 1 : 0;
+
+            DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap, $auto) {
                 if ($req->erp_checked_at !== null) {
                     RequestLine::where('request_id', $req->id)->delete(); // a recheck replaces the old lines
                 }
@@ -133,6 +139,7 @@ class CheckDrInErp
                     'auto_validated' => $r['status'] === 'ok',
                     'bos_received_date' => $rows->first()?->dr_received_date,
                     'bos_cust_no' => $rows->first()?->dr_cust_no,
+                    ...($auto ? ['stage' => 'approved', 'approved_at' => $now, 'amount_approved' => $r['amount']] : []),
                 ]);
 
                 RequestEvent::record($req->id, 'erp_checked', 'system', null, null, null, $this->note($req->pcs_claimed, $r, $cap), [
@@ -146,6 +153,10 @@ class CheckDrInErp
                     'bos_received_date' => $rows->first()?->dr_received_date,
                     'date_matches' => $rows->isEmpty() ? null : (string) $rows->first()->dr_received_date === $req->dr_date->toDateString(),
                 ]);
+
+                if ($auto) {
+                    RequestEvent::record($req->id, 'approved', 'system', null, 'filed', 'approved', 'Auto validated: the claim matches BOS.', ['amount' => $r['amount']]);
+                }
             });
         }
     }

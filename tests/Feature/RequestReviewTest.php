@@ -1,0 +1,232 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Customer;
+use App\Models\IssueType;
+use App\Models\RequestEvent;
+use App\Models\ReturnReason;
+use App\Models\Role;
+use App\Models\User;
+use App\Models\VoucherRequest;
+use Database\Seeders\IssueTypeSeeder;
+use Database\Seeders\ReturnReasonSeeder;
+use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Tests\TestCase;
+
+/** POST /api/requests/{id}/review: endorse, return, approve and send back; the actions list on the detail JSON. */
+class RequestReviewTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private int $n = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        Cache::flush();
+        $this->seed([RoleAndPermissionSeeder::class, IssueTypeSeeder::class, ReturnReasonSeeder::class]);
+        IssueType::cached();
+    }
+
+    private function staff(string $role): User
+    {
+        $user = User::factory()->create(['role_id' => Role::where('code', $role)->value('id')]);
+        Role::cached($user->role_id);
+
+        return $user;
+    }
+
+    /** Sign in as $user for the next request. */
+    private function acting(User $user): static
+    {
+        app('auth')->forgetGuards();
+
+        return $this->withSession(['login_web_'.sha1(SessionGuard::class) => $user->id]);
+    }
+
+    private function make(string $stage = 'filed', ?User $specialist = null, array $over = []): VoucherRequest
+    {
+        $this->n++;
+        $c = Customer::firstOrCreate(['email' => "c{$this->n}@example.com"], ['name' => "Customer {$this->n}"]);
+
+        return VoucherRequest::unguarded(fn () => VoucherRequest::create([
+            'ticket_no' => "RTV-{$this->n}-{$this->n}", 'customer_id' => $c->id, 'dr_no' => "DR{$this->n}", 'customer_dr' => "DR{$this->n}",
+            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::where('code', 'breakages')->value('id'),
+            'pcs_claimed' => 10, 'source' => 'customer', 'stage' => $stage, 'account_specialist_id' => $specialist?->id, ...$over,
+        ]));
+    }
+
+    private function review(User $user, VoucherRequest $r, array $body, int $queries = 3)
+    {
+        $acting = $this->acting($user);
+
+        return $this->assertMaxQueries($queries, fn () => $acting->postJson("/api/requests/{$r->id}/review", $body));
+    }
+
+    public function test_the_account_specialist_endorses_their_own_request(): void
+    {
+        $as = $this->staff('account_specialist');
+        $r = $this->make('filed', $as, ['remarks' => 'old remark']);
+
+        $this->review($as, $r, ['action' => 'endorse'])->assertOk()->assertJsonPath('request.stage', 'endorsed')->assertJsonPath('request.status', 'Logistics');
+
+        $r->refresh();
+        $this->assertSame(['endorsed', $as->id, null], [$r->stage, $r->endorsed_by, $r->remarks]);
+        $this->assertNotNull($r->endorsed_at);
+        $e = RequestEvent::sole();
+        $this->assertSame(['endorsed', 'staff', $as->id, 'filed', 'endorsed'], [$e->action, $e->actor_type, $e->actor_id, $e->from_stage, $e->to_stage]);
+    }
+
+    public function test_returning_needs_remarks_and_keeps_them_for_the_customer(): void
+    {
+        $as = $this->staff('account_specialist');
+        $r = $this->make('filed', $as);
+
+        $this->review($as, $r, ['action' => 'return', 'remarks' => '  '], 1)->assertUnprocessable()->assertJsonValidationErrors('remarks');
+        $this->assertSame('filed', $r->refresh()->stage);
+
+        $this->review($as, $r, ['action' => 'return', 'remarks' => ' The DR number can\'t be read. '])->assertOk()->assertJsonPath('request.stage', 'returned');
+
+        $r->refresh();
+        $this->assertSame(['returned', "The DR number can't be read."], [$r->stage, $r->remarks]);
+        $e = RequestEvent::sole();
+        $this->assertSame(['returned', 'filed', 'returned', "The DR number can't be read."], [$e->action, $e->from_stage, $e->to_stage, $e->note]);
+    }
+
+    public function test_logistics_approves_with_an_amount_and_it_is_saved_as_a_decimal(): void
+    {
+        $as = $this->staff('account_specialist');
+        $lg = $this->staff('logistics');
+        $r = $this->make('endorsed', $as, ['endorsed_by' => $as->id]);
+
+        $this->review($lg, $r, ['action' => 'approve', 'amount' => '615.3'])->assertOk()->assertJsonPath('request.stage', 'approved')->assertJsonPath('request.amount_approved', '615.30');
+
+        $r->refresh();
+        $this->assertSame(['approved', $lg->id, '615.30'], [$r->stage, $r->approved_by, $r->amount_approved]);
+        $this->assertNotNull($r->approved_at);
+        $e = RequestEvent::sole();
+        $this->assertSame(['approved', 'endorsed', 'approved', '615.30'], [$e->action, $e->from_stage, $e->to_stage, $e->meta['amount']]);
+    }
+
+    public function test_the_amount_must_be_pesos_above_zero(): void
+    {
+        $lg = $this->staff('logistics');
+        $r = $this->make('endorsed');
+
+        foreach ([null, '', '0', '0.00', '-5', 'abc', '10.999', '99999999999'] as $bad) {
+            $this->review($lg, $r, ['action' => 'approve', 'amount' => $bad], 1)->assertUnprocessable()->assertJsonValidationErrors('amount');
+        }
+        $this->assertSame('endorsed', $r->refresh()->stage);
+    }
+
+    public function test_logistics_sends_it_back_with_remarks_and_the_endorser_is_kept(): void
+    {
+        $as = $this->staff('account_specialist');
+        $lg = $this->staff('logistics');
+        $r = $this->make('endorsed', $as, ['endorsed_by' => $as->id]);
+
+        $this->review($lg, $r, ['action' => 'send_back'], 1)->assertUnprocessable()->assertJsonValidationErrors('remarks');
+        $this->review($lg, $r, ['action' => 'send_back', 'remarks' => 'BOS shows 8 pcs.'])->assertOk()->assertJsonPath('request.stage', 'filed');
+
+        $r->refresh();
+        $this->assertSame(['filed', 'BOS shows 8 pcs.', $as->id], [$r->stage, $r->remarks, $r->endorsed_by]);
+        $e = RequestEvent::sole();
+        $this->assertSame(['sent_back', 'endorsed', 'filed', 'BOS shows 8 pcs.'], [$e->action, $e->from_stage, $e->to_stage, $e->note]);
+    }
+
+    public function test_whoever_endorsed_it_cannot_approve_it_but_another_person_can(): void
+    {
+        $admin = $this->staff('admin');
+        $lg = $this->staff('logistics');
+        $r = $this->make('endorsed', null, ['endorsed_by' => $admin->id]);
+
+        $this->review($admin, $r, ['action' => 'approve', 'amount' => '50'])->assertForbidden();
+        $this->assertSame(['endorsed', 0], [$r->refresh()->stage, RequestEvent::count()]);
+
+        $this->review($lg, $r, ['action' => 'approve', 'amount' => '50'])->assertOk();
+        $this->assertSame('approved', $r->refresh()->stage);
+    }
+
+    public function test_an_action_from_the_wrong_stage_is_a_409_and_changes_nothing(): void
+    {
+        $as = $this->staff('account_specialist');
+        $lg = $this->staff('logistics');
+        $filed = $this->make('filed', $as);
+        $endorsed = $this->make('endorsed', $as);
+
+        $this->review($as, $endorsed, ['action' => 'endorse'])->assertStatus(409);      // not at that step
+        $this->review($lg, $filed, ['action' => 'approve', 'amount' => '5'])->assertStatus(409);
+        $this->review($as, $filed, ['action' => 'endorse'])->assertOk();
+        $this->review($as, $filed, ['action' => 'endorse'])->assertStatus(409);         // a second click
+        $this->assertSame(1, RequestEvent::count());
+    }
+
+    public function test_permissions_decide_who_may_act(): void
+    {
+        $as = $this->staff('account_specialist');
+        $lg = $this->staff('logistics');
+        $filed = $this->make('filed', $as);
+
+        $this->review($lg, $filed, ['action' => 'endorse'], 1)->assertForbidden();      // Logistics does not verify
+        $this->review($lg, $filed, ['action' => 'return', 'remarks' => 'x'], 1)->assertForbidden();
+        $this->review($as, $filed, ['action' => 'bogus'], 1)->assertUnprocessable();
+        $this->assertSame(0, RequestEvent::count());
+    }
+
+    public function test_an_account_specialist_only_acts_on_their_own_requests(): void
+    {
+        $mine = $this->staff('account_specialist');
+        $other = $this->staff('account_specialist');
+        $theirs = $this->make('filed', $other);
+        $unassigned = $this->make('filed');
+
+        $this->review($mine, $theirs, ['action' => 'endorse'])->assertNotFound();
+        $this->review($mine, $unassigned, ['action' => 'endorse'])->assertNotFound();
+        $this->review($this->staff('admin'), $unassigned, ['action' => 'endorse'])->assertOk(); // Admin sees all
+        $this->assertSame(['filed', 'endorsed'], [$theirs->refresh()->stage, $unassigned->refresh()->stage]);
+    }
+
+    public function test_a_guest_and_a_missing_request(): void
+    {
+        $this->postJson('/api/requests/1/review', ['action' => 'endorse'])->assertUnauthorized();
+        $this->review($this->staff('admin'), new VoucherRequest(['id' => 999]), ['action' => 'endorse'])->assertNotFound();
+    }
+
+    public function test_the_detail_lists_what_this_person_may_do(): void
+    {
+        $as = $this->staff('account_specialist');
+        $lg = $this->staff('logistics');
+        $admin = $this->staff('admin');
+        $filed = $this->make('filed', $as);
+        $endorsed = $this->make('endorsed', $as, ['endorsed_by' => $admin->id]);
+
+        $actions = fn (User $u, VoucherRequest $r) => $this->assertMaxQueries(3, fn () => $this->acting($u)->getJson("/api/requests/{$r->id}")->assertOk()->json());
+
+        $this->assertSame(['endorse', 'return'], $actions($as, $filed)['request']['actions']);
+        $this->assertSame([], $actions($lg, $filed)['request']['actions']);
+        $this->assertSame(['approve', 'send_back'], $actions($lg, $endorsed)['request']['actions']);
+        $mine = $actions($admin, $endorsed)['request'];
+        $this->assertSame(['send_back'], $mine['actions']); // the endorser cannot approve
+        $this->assertTrue($mine['you_endorsed']);
+        $this->assertFalse($actions($lg, $endorsed)['request']['you_endorsed']);
+    }
+
+    public function test_the_reasons_are_the_active_ones(): void
+    {
+        $as = $this->staff('account_specialist');
+        ReturnReason::where('code', 'no_delivery')->update(['is_active' => false]);
+        ReturnReason::forgetCached();
+
+        $acting = $this->acting($as);
+        $reasons = $this->assertMaxQueries(3, fn () => $acting->getJson('/api/requests/reasons')->assertOk()->json('reasons'));
+
+        $this->assertCount(6, $reasons);
+        $this->assertContains('The photo is blurred. Please send a clearer one.', $reasons);
+    }
+}
