@@ -826,6 +826,9 @@ dialog.menu::backdrop { background: #2b1a0d4d; }
         animation: pop 0.5s calc(0.12s + var(--k) * 0.06s) cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
     }
 
+    /* one line, always: a long page name ("Return reasons") must not wrap and clip */
+    #bar .t span { white-space: nowrap; }
+
     #bar .t .ic {
         width: 1.5rem;
         height: 1.5rem;

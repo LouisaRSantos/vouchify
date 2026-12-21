@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 3, reference data screens. Post the plan and wait for the OK before building.
+**Next:** Slice 4, filing a request. Post the plan and wait for the OK before building.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -26,7 +26,10 @@ reorder or split them when planning.
 - [x] 2d. Phone bar (done 2026-12-21): tabs from `/api/me` (Me tab, or 3 + More at 6+ pages), count badges (`counts`, empty until
   screens exist), hides with the keyboard. The Find egg shows only once `requests.index` exists (`find` in `/api/me`).
   Left for later: Alerts tab and bell (no notifications yet), top-bar back button, Find box, File egg (customers).
-- [ ] 3. Reference data screens
+- [x] 3. Reference data screens (done 2026-12-21): Issue types (`/issues`) and Return reasons (`/reasons`), one shared
+  controller (`ReferenceController`), page and Alpine component. List, add, rename, on/off; every write logged to
+  `activity_logs`. Lists cached (`CachedList`). Left for slice 4: "Customer sees", request counts, Delete.
+  Return reasons built as a plain list; "Sent to" waits for the Open item in `docs/rules.md`.
 - [ ] 4. Filing a request
 - [ ] 5. ERP check (`CheckDrInErp`)
 - [ ] 6. Review flow: return, endorse, approve, covered, rejected

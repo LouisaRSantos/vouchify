@@ -30,6 +30,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/me` (the shell's nav and account) | 1 | 0 warm, +1 when the role cache is cold | 1 (2 cold) |
 | Google redirect | 0 | none | 0 |
 | Google callback | 0 | find user, `last_login_at`, log | 3 |
+| Reference page shell (`/issues`, `/reasons`) | 1 | 0 | 1 |
+| Reference list (`GET /api/{kind}`) | 1 | 0 warm, +1 when the list cache is cold | 1 (2 cold) |
+| Reference write (`POST`, `PATCH /api/{kind}`) | 1 | write 1, `activity_logs` 1 | 3 |
 
 - Auth is 1 query: the user row, by session id.
 - Permission checks cost 0: `Role::cached($roleId)` holds a role's name and permission codes in the file cache
@@ -37,6 +40,10 @@ How to meet the performance goals. These are strict, and code enforces them (see
   middleware all use it. A cold cache costs 1 query once. Call `Role::forgetCache($id)` whenever a role's
   permissions or name change (the seeder already clears every role).
 - Reference data (issue types, return reasons, settings) is read from the file cache, never per request.
+  Issue types and return reasons use the `CachedList` trait (`cached()`, key `list:{table}`, no expiry). A write
+  reads the cached list for its checks and the log's "before", then writes the new list back into the cache with no
+  query. On a cold cache a write answers `409` with `reload: true` (the page reloads its list) instead of spending a
+  4th query.
 - If a route needs more than the table allows, redesign the route. Do not raise the limit.
 
 ## Page pattern

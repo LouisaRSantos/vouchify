@@ -15,6 +15,7 @@
     </script>
     <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ Vite::asset('node_modules/@fontsource-variable/anybody/files/anybody-latin-wdth-normal.woff2') }}">
     <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ Vite::asset('node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') }}">
+    @stack('assets')
     @vite(['resources/css/app.css', 'resources/css/shell.css', 'resources/js/shell.js'])
 </head>
 <body>

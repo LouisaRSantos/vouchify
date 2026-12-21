@@ -64,6 +64,17 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   filter chips. Customers has expandable rows with the usable vouchers inside.
 - Dialogs and menus become bottom sheets at 600 px and under.
 
+## Reference data screens
+Issue types and Return reasons (`resources/views/reference.blade.php`, `reference.js`, `reference.css`): header,
+a card with search, an All / In use / Off filter and a sortable list, a switch per row, and an add/edit drawer
+(a bottom sheet on a phone). Rows open the drawer; a type is switched off, never deleted. Differences from the
+prototype, until the slice that needs them:
+- No "Customer sees" column on issue types (no column in the table). Decide at slice 4, with the filing form.
+- No "Requests" count and no Delete: there is no requests table yet. Slice 4.
+- No "Sent to" on return reasons: what a return reason is for is an Open item in `docs/rules.md`. Reasons are a
+  plain name and an on/off switch until it is answered.
+- At least one issue type stays on, so customers always have a choice. Return reasons may all be off.
+
 ## Login
 Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open
 once, then stays open and turning. A click closes it into a whole egg; another click opens it again. (The

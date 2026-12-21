@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\MeController;
+use App\Http\Controllers\ReferenceController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/home');
@@ -19,5 +20,19 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
     // placeholder until the staff layout (slice 2c)
     Route::view('/home', 'home')->name('home');
     Route::get('/api/me', MeController::class);
+
+    // Reference data (docs/design.md, Components). The pages are shells; the lists come from /api/{kind}.
+    Route::middleware('can:reference.manage')->group(function () {
+        Route::view('/issues', 'reference', ['k' => 'issues', 'kind' => 'issue-types', 'title' => 'Issue types', 'one' => 'issue type',
+            'about' => 'The choices customers get when they file a request.', 'icon' => 'M12 4 3 19.500h18zM12 10v4M12 17v.01'])->name('issues.index');
+        Route::view('/reasons', 'reference', ['k' => 'reasons', 'kind' => 'return-reasons', 'title' => 'Return reasons', 'one' => 'return reason',
+            'about' => 'The reasons given when a request is returned.', 'icon' => 'M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3'])->name('reasons.index');
+        Route::prefix('api/{kind}')->where(['kind' => 'issue-types|return-reasons', 'id' => '[0-9]+'])->controller(ReferenceController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::patch('/{id}', 'update');
+        });
+    });
+
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
 });
