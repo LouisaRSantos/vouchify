@@ -48,6 +48,12 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         });
     });
 
+    // The Shopify customer list (slice 11b). The page is a shell; the rows come from /api/customers.
+    Route::middleware('can:customers.manage')->group(function () {
+        Route::view('/customers', 'customers')->name('customers.index');
+        Route::get('/api/customers', [CustomerController::class, 'index']);
+    });
+
     // Requests: filing is for people with requests.file. The list is for requests.view_all (everything) or
     // requests.view_own (only the requests assigned to them): see RequestController::index.
     Route::middleware('can:requests.file')->group(function () {

@@ -112,6 +112,22 @@ class Shopify
         return $nodes[0]['name'] ?? null;
     }
 
+    /**
+     * One page of Shopify customers, oldest change first (docs/shopify.md, Customers). `$since` (an ISO time) keeps only
+     * customers changed at or after it. Read only.
+     *
+     * @return array{nodes: list<array<string, mixed>>, next: ?string} next is the following page's cursor, null at the end
+     */
+    public function customersPage(?string $after = null, ?string $since = null): array
+    {
+        $c = $this->graphql(
+            'query($after: String, $q: String) { customers(first: 250, after: $after, sortKey: UPDATED_AT, query: $q) { nodes { id email firstName lastName updatedAt defaultAddress { company } } pageInfo { hasNextPage endCursor } } }',
+            ['after' => $after, 'q' => $since ? "updated_at:>='{$since}'" : null],
+        )['customers'] ?? [];
+
+        return ['nodes' => $c['nodes'] ?? [], 'next' => ($c['pageInfo']['hasNextPage'] ?? false) ? $c['pageInfo']['endCursor'] : null];
+    }
+
     /** The customer's Shopify ID (digits, as text) found by email, null when there is none. Never a number. */
     public function customerIdByEmail(string $email): ?string
     {

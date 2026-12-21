@@ -33,6 +33,11 @@ Read many at once with `nodes(ids: [...])` (up to 100, `... on DiscountCodeNode 
 { asyncUsageCount } } }`, checked live 2026-12-21). An unknown id comes back `null`. The order that used a code comes from
 `orders(query: "discount_code:CODE")`; the app sees only recent orders (no `read_all_orders`), so an old code can return none.
 
+## Customers
+Read with `customers(first: 250, sortKey: UPDATED_AT, query: "updated_at:>='...'")` and the `pageInfo` cursor (`Shopify::customersPage`).
+Allowed fields: `id`, `email`, `firstName`, `lastName`, `updatedAt`, `defaultAddress { company }`. **`phone` is refused** (ACCESS_DENIED):
+the app has no approval for it, so never ask for it.
+
 ## Safety on the live store
 - No bulk or looped writes without the user's explicit OK.
 - Tests that write to the live store: one 1-peso code named `TEST-VOUCHIFY-...`, locked to the

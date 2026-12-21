@@ -84,7 +84,7 @@ class ReferenceDataTest extends TestCase
     {
         $pages = $this->admin()->getJson('/api/me')->json('pages');
 
-        $this->assertSame(['Dashboard', 'Requests', 'File a request', 'Issue types', 'Return reasons'], array_column($pages, 'label'));
+        $this->assertSame(['Dashboard', 'Requests', 'Customers', 'File a request', 'Issue types', 'Return reasons'], array_column($pages, 'label'));
     }
 
     // ----- list -----

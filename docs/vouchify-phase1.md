@@ -82,7 +82,9 @@ The code checks permissions, never role names, so a new role needs no code chang
 | id | bigint, PK |  |
 | email | varchar(190), unique | Sign-in and the Shopify match. One Shopify account per mother branch |
 | shopify\_customer\_id | varchar(32), unique, null | Text, not a number |
-| name | varchar(150) | The mother branch’s name |
+| name | varchar(150) | Full name: first + last name from Shopify, else the email (staff-typed until the sync links the row) |
+| first\_name, last\_name | varchar(100), null | From Shopify (slice 11a) |
+| store\_code | varchar(100), null | Shopify's default address company (e.g. `CRS-L1629`), null when empty |
 | phone | varchar(30), null |  |
 | account\_specialist\_id | FK users, null | Only if each customer has a fixed AS (question 3) |
 | is\_active | boolean |  |

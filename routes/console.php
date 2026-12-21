@@ -2,6 +2,7 @@
 
 use App\Jobs\CheckDrInErp;
 use App\Jobs\CreateShopifyVoucher;
+use App\Jobs\RefreshShopifyCustomers;
 use App\Jobs\SendRequestEmails;
 use App\Jobs\SyncVoucherUsage;
 use Illuminate\Foundation\Inspiring;
@@ -23,3 +24,6 @@ Schedule::job(new SendRequestEmails)->name('send-request-emails')->everyMinute()
 
 // Usage sync (docs/shopify.md, Used or not): reads which active codes were used. Only reads Shopify; 500 codes a run at most.
 Schedule::job(new SyncVoucherUsage)->name('sync-voucher-usage')->hourly()->withoutOverlapping(10);
+
+// Customer list (docs/rules.md, Customers): copies new and changed Shopify customers. Only reads Shopify.
+Schedule::job(new RefreshShopifyCustomers)->name('refresh-shopify-customers')->dailyAt('02:00')->withoutOverlapping(10);

@@ -123,6 +123,13 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Filing creates a customer from the typed name and email when none matches. That row has no Shopify ID yet: the
   Shopify customer list is the real masterlist, and the sync (slice 11) matches it by email and fills the ID.
   BOS codes are mapped after that.
+- Customer list (slice 11a, user's decisions 2026-12-21): job `RefreshShopifyCustomers` (scheduler, nightly 02:00; by hand:
+  `php artisan vouchify:refresh-customers`) copies Shopify customers changed since the `shopify_customers_since` setting, 10 pages
+  of 250 a run at most. Match by Shopify ID, then by email (links a customer staff filed earlier and keeps the typed name), else
+  adds a row. `first_name`, `last_name`, `name` (first + last, else the email) and `store_code` (the default address's company, null
+  when there is none) come from Shopify and replace what staff typed. No email = skipped; a clash (the email belongs to a
+  row with another ID) leaves both rows alone; nothing is ever deleted. Phone is not read: the app is not approved for it.
+  Loaded 2026-12-21: 1,961 customers (about 2k in the store).
 - BOS codes start empty and are mapped later. Unconfirmed code: accept the request, flag it,
   never auto-approve.
 

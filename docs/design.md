@@ -130,6 +130,15 @@ result says "Request sent again" and goes back to the request. Admins also see "
 filed, returned or endorsed request, and a rejected request shows its reason in a note and an admin-only **Reopen request** button. The
 prototype has no screen for reject or reopen: this placement is the user's approved proposal.
 
+## Customers
+`customers.blade.php` + `customers.js` + `customers.css` (the prototype's `custPage()`), a shell with no data: `GET /api/customers` fills it
+(`customers.manage`). The Requests list's look: title, search (name, email, store code or Shopify ID), a card with sortable headers
+(Customer, Store code, Customer ID), an avatar per row with the name and email, 25 a page and "Showing 1–25 of 1,966. Last synced from Shopify
+Dec 21, 2:00 AM." with a pager. "None" for an empty store code, "Not in Shopify" for a customer staff typed in. On a phone a row is avatar, name
+and email, then "Store code ..." and "ID ..." (the headers are hidden, as on Requests, so sorting is a desktop thing).
+Differences from the prototype for now: no City, Orders, Spent, Claims or Usable vouchers columns, no filter chips and no "Sync now" button
+(the sync is nightly and Shopify never runs from a page); the name does not open anything yet.
+
 ## The Dashboard
 Home for whoever holds `users.manage` (the nav calls it Dashboard; `/api/me` gives that page the `dash` icon and `shell.js` `isDash` decides, so the shell
 stays at 1 query and holds no data). `home.blade.php` + `dashboard.js` + `dashboard.css`, the prototype's `dash()` and its final cascade, animations kept:

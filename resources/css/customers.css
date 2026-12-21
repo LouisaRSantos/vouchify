@@ -1,0 +1,20 @@
+/* The Customers list: the Requests list's look (requests.css), with three columns instead of five. */
+.mt.cu .cn { font-weight: 650; }
+.mt.cu .b,
+.mt.cu .e { color: var(--ink); }
+.mt.cu .e .ids { color: var(--mute); }
+
+/* narrow card: name and email on the first line, store code and ID on the second */
+@container (max-width: 760px) {
+    .mt.cu tr { grid-template-columns: minmax(0, 1fr) auto; }
+    .mt.cu .a { grid-area: 1 / 1 / 2 / 3; }
+    .mt.cu .b { grid-area: 2 / 1; padding-left: 3.35rem; }
+    .mt.cu .e { grid-area: 2 / 2; color: var(--mute); }
+}
+
+@media (max-width: 820px) {
+    #app.side .mt.cu tbody tr { grid-template-columns: 2.35rem minmax(0, 1fr) auto; }
+    #app.side .mt.cu td.a { grid-column: 1 / 4; grid-row: 1; }
+    #app.side .mt.cu td.b { grid-column: 2 / 3; grid-row: 2; font-size: 0.8125rem; }
+    #app.side .mt.cu td.e { grid-column: 3; grid-row: 2; font-size: 0.8125rem; }
+}

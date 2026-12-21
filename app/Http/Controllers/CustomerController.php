@@ -7,6 +7,8 @@ use App\Models\Customer;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * POST /api/customers: find or create a customer by email, so a request can be filed for them.
@@ -16,6 +18,50 @@ use Illuminate\Http\Request;
  */
 class CustomerController extends Controller
 {
+    private const PER_PAGE = 25;
+
+    /**
+     * GET /api/customers (customers.manage): one page of 25 for the Customers screen, 3 queries (auth, counts, page).
+     * ?q= searches name, email, store code and Shopify ID; ?sort= is name, store or id with ?dir=asc|desc; ?page= pages.
+     * `all` is every customer, `total` the ones matching the search, `synced` the newest Shopify sync (docs/rules.md, Customers).
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        // `!` is the escape character: SQLite's LIKE has no default one, so say so for both databases
+        $like = '%'.strtr($q, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+        $match = "(name like ? escape '!' or email like ? escape '!' or store_code like ? escape '!' or shopify_customer_id like ? escape '!')";
+        $args = array_fill(0, 4, $like);
+
+        $stats = DB::table('customers')
+            ->selectRaw($q === '' ? 'count(*) as n, count(*) as hit, max(synced_at) as synced' : "count(*) as n, sum(case when {$match} then 1 else 0 end) as hit, max(synced_at) as synced", $q === '' ? [] : $args)
+            ->first();
+        $total = (int) $stats->hit;
+        $pages = max(1, (int) ceil($total / self::PER_PAGE));
+        $page = min(max(1, (int) $request->query('page', 1)), $pages);
+        $sort = $request->query('sort');
+        $dir = $request->query('dir') === 'desc' ? 'desc' : 'asc';
+
+        $items = DB::table('customers')
+            ->when($q !== '', fn ($query) => $query->whereRaw($match, $args))
+            ->when($sort === 'store', fn ($query) => $query->orderByRaw('store_code is null')->orderBy('store_code', $dir))
+            ->when($sort === 'id', fn ($query) => $query->orderByRaw('shopify_customer_id is null')->orderByRaw("length(shopify_customer_id) {$dir}")->orderBy('shopify_customer_id', $dir))
+            ->when(! in_array($sort, ['store', 'id'], true), fn ($query) => $query->orderBy('name', $dir))
+            ->orderBy('id')
+            ->forPage($page, self::PER_PAGE)
+            ->get(['id', 'name', 'first_name', 'last_name', 'email', 'store_code', 'shopify_customer_id']);
+
+        return response()->json([
+            'items' => $items->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'first_name' => $c->first_name, 'last_name' => $c->last_name,
+                'email' => $c->email, 'store_code' => $c->store_code, 'shopify_id' => $c->shopify_customer_id])->values(),
+            'page' => $page,
+            'pages' => $pages,
+            'total' => $total,
+            'all' => (int) $stats->n,
+            'synced' => $stats->synced ? Carbon::parse($stats->synced)->toIso8601String() : null,
+        ]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
