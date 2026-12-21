@@ -53,7 +53,8 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   and System. The active item is a yolk tab with a notch. Five or fewer stay on a top bar.
 - **Phone (820 px and under):** a top bar (logo, page title, back, bell, avatar) and one full-width bar at the bottom.
   - Customer tabs: Home, Orders, Requests, Vouchers. Staff tabs: Requests, Vouchers, Alerts, Me.
-    A role with more than 5 pages gets its first 3 plus More.
+    A role with more than 3 pages gets its first 3 plus More, so the bar never has more than 4 tabs beside the egg
+    (with the egg and up to 4 tabs, longer page names such as "Return reasons" still fit on one line).
   - Tabs are flat. The current tab is bold, with an orange tick above it and an orange icon.
     Count badges sit on Requests and Alerts.
   - **Egg dock:** the bar is cut with a round notch in the middle and the tabs split around it. An orange egg
@@ -65,7 +66,7 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
 - Dialogs and menus become bottom sheets at 600 px and under.
 
 ## Reference data screens
-Issue types and Return reasons (`resources/views/reference.blade.php`, `reference.js`, `reference.css`): header,
+Issue types and Return reasons (`resources/views/reference.blade.php`, `reference.js`, `lists.css`): header,
 a card with search, an All / In use / Off filter and a sortable list, a switch per row, and an add/edit drawer
 (a bottom sheet on a phone). Rows open the drawer; a type is switched off, never deleted. Differences from the
 prototype, until the slice that needs them:
@@ -74,6 +75,19 @@ prototype, until the slice that needs them:
 - No "Sent to" on return reasons: what a return reason is for is an Open item in `docs/rules.md`. Reasons are a
   plain name and an on/off switch until it is answered.
 - At least one issue type stays on, so customers always have a choice. Return reasons may all be off.
+
+## File a request and Requests
+`file.blade.php` and `requests.blade.php`, with `file.js`, `requests.js`, `file.css`, `requests.css` and the shared
+`lists.css`. For staff (the prototype's File page, filed for a customer; customers have no sign-in yet).
+- **File a request:** a form sheet with order reference, DR number, delivery date, pieces (stepper), customer name and
+  email, issue type (tappable blocks), account specialist, notes. Notes are required for "Others", where they are
+  "Describe the issue". Sending opens a modal (user's request, 2026-12-21): an egg hops inside a
+  spinning ring while it sends (at least 0.7 s, so it reads), then either pops with a green check and the ticket
+  ("See requests", "File another") or shakes with a red cross and the reason ("Fix it" back to the form, the
+  message stays under the form too). It can't be closed while sending. Reduced motion: no animation. Differences from the prototype for now: one scrolling form on a phone (no
+  3-step wizard), no proof photos, no egg tray beside the form (slice 4d), and the order reference field.
+- **Requests:** search, status chips (colour plus a word), 25 rows then "Show more". Two-line rows on a phone.
+  Rows do not open yet (the request screen comes with the review slice).
 
 ## Login
 Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open
@@ -112,7 +126,7 @@ The reveal uses the same pattern, loaded only on the screen that needs it.
 - The demo account picker on the login screen.
 - The "Products and prices" reference page. Price per piece comes from the ERP lines (`docs/rules.md`).
 - Customer screens (Home, Orders, Vouchers, the reveal) until customer sign-in is decided.
-- Staff filing on a customer's behalf, until it is decided (`docs/rules.md` "Open").
+- The phone's 3-step filing wizard (progress eggs, Back/Next dock) and the proof photos: slice 4d.
 
 ## CSS and assets
 - Plain CSS with custom properties, ported from the prototype. Tailwind is not used for pages.

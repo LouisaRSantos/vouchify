@@ -1,12 +1,11 @@
 import Alpine from 'alpinejs';
+import { call as http, say } from './http.js';
 
 /*
  * The reference-data lists (issue types, return reasons): one Alpine component for both.
  * The Blade page carries no data; this reads GET {api} and writes with POST / PATCH. See docs/design.md.
  * Loaded before shell.js (see the @push in reference.blade.php): components must exist before Alpine starts.
  */
-const token = () => document.querySelector('meta[name=csrf-token]').content;
-
 Alpine.data('ref', () => ({
     api: '',
     items: null, // null while loading (the page shows skeleton rows)
@@ -25,16 +24,7 @@ Alpine.data('ref', () => ({
         await this.load();
     },
 
-    // One request. A signed-out or expired session goes to the login page; returns undefined then.
-    async call(method, url, body) {
-        const res = await fetch(url, {
-            method,
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token() },
-            body: body && JSON.stringify(body),
-        });
-        if (res.status === 401 || res.status === 419) return void location.assign('/login');
-        return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
-    },
+        call: http,
 
     async load() {
         const r = await this.call('GET', this.api);
@@ -79,7 +69,7 @@ Alpine.data('ref', () => ({
         this.busy = false;
         if (!r) return;
         if (r.status === 409) return this.stale(r);
-        if (!r.ok) return (this.err = r.data.message || 'Something went wrong. Try again.');
+        if (!r.ok) return (this.err = say(r));
 
         this.merge(r.data.item);
         this.$refs.drawer.close();
@@ -93,7 +83,7 @@ Alpine.data('ref', () => ({
         if (r?.ok) return this.merge(r.data.item);
         e.target.checked = !on;
         if (r?.status === 409) return this.stale(r);
-        this.say(r?.data?.message || 'Something went wrong. Try again.');
+        this.say(r ? say(r) : 'Something went wrong. Try again.');
     },
 
     // The server's list was cold: reload ours, and ask for the change again

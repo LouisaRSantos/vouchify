@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\ReferenceController;
+use App\Http\Controllers\RequestController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/home');
@@ -32,6 +34,18 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
             Route::post('/', 'store');
             Route::patch('/{id}', 'update');
         });
+    });
+
+    // Requests: filing is for people with requests.file, the list for requests.view_all
+    Route::middleware('can:requests.file')->group(function () {
+        Route::view('/requests/new', 'file')->name('requests.create');
+        Route::get('/api/requests/options', [RequestController::class, 'options']);
+        Route::post('/api/customers', [CustomerController::class, 'store']);
+        Route::post('/api/requests', [RequestController::class, 'store']);
+    });
+    Route::middleware('can:requests.view_all')->group(function () {
+        Route::view('/requests', 'requests')->name('requests.index');
+        Route::get('/api/requests', [RequestController::class, 'index']);
     });
 
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');

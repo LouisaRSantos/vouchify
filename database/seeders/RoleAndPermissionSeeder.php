@@ -10,6 +10,7 @@ class RoleAndPermissionSeeder extends Seeder
 {
     /** @var array<string, array{string, string}> code => [name, group] */
     private const PERMISSIONS = [
+        'requests.file' => ['File requests for a customer', 'Work'],
         'requests.verify' => ['Verify requests', 'Work'],
         'requests.approve' => ['Approve requests', 'Work'],
         'requests.view_all' => ['View all requests', 'Work'],
@@ -25,20 +26,26 @@ class RoleAndPermissionSeeder extends Seeder
     private const ROLES = [
         'admin' => ['Admin', null],
         'account_specialist' => ['Account Specialist', [
-            'requests.verify', 'requests.approve', 'requests.view_all', 'vouchers.view', 'ra.manage',
+            'requests.file', 'requests.verify', 'requests.approve', 'requests.view_all', 'vouchers.view', 'ra.manage',
         ]],
         'logistics' => ['Logistics', ['requests.approve', 'vouchers.view']],
     ];
 
     /**
-     * Safe to run twice. Permissions are kept in step with this list; a role gets its default
-     * grants only when it is first created, so a re-run never undoes an admin's changes.
+     * Safe to run twice. Permissions are kept in step with this list. A role gets its default grants when it is
+     * first created, and a permission that is new gets granted once to the roles whose defaults include it. A re-run
+     * never undoes an admin's changes.
      */
     public function run(): void
     {
         $ids = [];
+        $new = [];
         foreach (self::PERMISSIONS as $code => [$name, $group]) {
-            $ids[$code] = Permission::updateOrCreate(['code' => $code], ['name' => $name, 'group' => $group])->id;
+            $permission = Permission::updateOrCreate(['code' => $code], ['name' => $name, 'group' => $group]);
+            $ids[$code] = $permission->id;
+            if ($permission->wasRecentlyCreated) {
+                $new[] = $code;
+            }
         }
 
         foreach (self::ROLES as $code => [$name, $grants]) {
@@ -46,6 +53,10 @@ class RoleAndPermissionSeeder extends Seeder
 
             if ($role->wasRecentlyCreated) {
                 $role->permissions()->sync($grants === null ? array_values($ids) : array_map(fn (string $c) => $ids[$c], $grants));
+            } else {
+                // a permission added after this role was created
+                $added = array_filter($new, fn (string $c) => $grants === null || in_array($c, $grants, true));
+                $role->permissions()->syncWithoutDetaching(array_map(fn (string $c) => $ids[$c], $added));
             }
         }
 

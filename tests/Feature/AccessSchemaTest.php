@@ -29,10 +29,10 @@ class AccessSchemaTest extends TestCase
 
         $this->assertSame(['account_specialist', 'admin', 'logistics'], Role::orderBy('code')->pluck('code')->all());
         $this->assertSame(0, Role::where('is_system', false)->count());
-        $this->assertSame(9, Permission::count());
+        $this->assertSame(10, Permission::count());
         $this->assertSame(Permission::orderBy('code')->pluck('code')->all(), $this->grants('admin'));
         $this->assertSame(
-            ['ra.manage', 'requests.approve', 'requests.verify', 'requests.view_all', 'vouchers.view'],
+            ['ra.manage', 'requests.approve', 'requests.file', 'requests.verify', 'requests.view_all', 'vouchers.view'],
             $this->grants('account_specialist'),
         );
         $this->assertSame(['requests.approve', 'vouchers.view'], $this->grants('logistics'));
@@ -44,8 +44,20 @@ class AccessSchemaTest extends TestCase
         $this->seed(RoleAndPermissionSeeder::class);
 
         $this->assertSame(3, Role::count());
-        $this->assertSame(9, Permission::count());
-        $this->assertSame(9 + 5 + 2, DB::table('role_permissions')->count());
+        $this->assertSame(10, Permission::count());
+        $this->assertSame(10 + 6 + 2, DB::table('role_permissions')->count());
+    }
+
+    public function test_a_permission_added_later_is_granted_once_to_the_roles_that_default_to_it(): void
+    {
+        $this->seed(RoleAndPermissionSeeder::class);
+        Permission::where('code', 'requests.file')->delete(); // as on an install made before it existed
+
+        $this->seed(RoleAndPermissionSeeder::class);
+
+        $this->assertContains('requests.file', $this->grants('admin'));
+        $this->assertContains('requests.file', $this->grants('account_specialist'));
+        $this->assertNotContains('requests.file', $this->grants('logistics'));
     }
 
     public function test_a_removed_permission_is_not_granted_again_on_reseed(): void

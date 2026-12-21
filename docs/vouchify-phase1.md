@@ -140,7 +140,7 @@ Unique on `shopify_order_name` + `dr_no`. Vouchify asks BOS once per order and k
 | Column | Type | Note |
 | --- | --- | --- |
 | id | bigint, PK |  |
-| ticket\_no | varchar(20), unique | Keeps the old `RTV…` numbers; new ones generated |
+| ticket\_no | varchar(30), unique | Keeps the old `RTV…` numbers. New ones are `RTV-<order digits>-<DR digits without leading zeros>` (`RTV-45500-37690`), made when the request is filed |
 | customer\_id | FK customers |  |
 | dr\_no | varchar(50), index | Looked up in BOS from the Shopify order (CRS), e.g. `MADBDR0000004902` |
 | shopify\_order\_name | varchar(20), null | e.g. `CRS39175` |
@@ -158,6 +158,8 @@ Unique on `shopify_order_name` + `dr_no`. Vouchify asks BOS once per order and k
 | approved\_by, approved\_at | FK users, timestamp |  |
 | covered\_by\_id | FK voucher\_requests, null | Closed as “Covered by” another request |
 | remarks | text, null | Staff remarks shown to the customer |
+| notes | text, null | The customer's own words: what went wrong, anything else (the "Others" description too) |
+| customer\_dr | varchar(50), null, unique | The DR of a customer-filed request, empty on RA and imported ones. Its unique index is what lets a DR be filed once, ever |
 | legacy\_form\_id | varchar(100), null | `google_forms_id`, for tracing imports |
 | created\_at, updated\_at, deleted\_at | timestamps | Soft delete only |
 

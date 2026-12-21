@@ -9,6 +9,15 @@ Business rules, one place each. Tables, columns, the stage table, background job
 
 ## Requests
 - One voucher per DR number: unique index on `vouchers.dr_no`, not only a code check.
+- A DR can be filed once, ever: the unique index on `voucher_requests.customer_dr` (set for customer-filed requests
+  only) blocks a second customer request on it, even after the first is closed. The message is "Already filed, see
+  RTV-...". To change a closed request, an admin reopens it (a button for the review slice), never a refile.
+  An RA request and a customer claim can still share a DR (`customer_dr` is empty on RA and imported requests).
+- Until customer sign-in is decided, staff file requests for a customer. The permission is `requests.file`
+  (Admin and Account Specialist by default; code checks the permission, never the role).
+- Ticket number: `RTV-` + the order reference's digits + `-` + the DR's last digits without leading zeros
+  (`CRS45500` + `MADBDR0000037690` = `RTV-45500-37690`). Built when the request is filed and stored in `ticket_no`.
+  The order reference is required when filing.
 - Whoever endorses a request cannot approve it.
 - Stages: filed (To verify) -> returned or endorsed -> approved -> issued (Ready) -> used.
   Side exits: covered, rejected. RA requests go straight to approved.
@@ -40,6 +49,9 @@ Business rules, one place each. Tables, columns, the stage table, background job
 
 ## Customers
 - One customer row per mother branch, keyed by email. Shopify customer IDs are stored as text.
+- Filing creates a customer from the typed name and email when none matches. That row has no Shopify ID yet: the
+  Shopify customer list is the real masterlist, and the sync (slice 11) matches it by email and fills the ID.
+  BOS codes are mapped after that.
 - BOS codes start empty and are mapped later. Unconfirmed code: accept the request, flag it,
   never auto-approve.
 
@@ -58,8 +70,6 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
 - **AS per customer.** Is each customer assigned one fixed AS?
 - **RA.** Are the ERP `dr_ret_*` columns the RA? If yes, an RA request is a DR with `dr_ret_pcs > 0` and no request.
 - **Sheet values.** Distinct values of `type_of_concern`, `checker_status`, `approval_status`, `unit`.
-- **Staff filing for a customer.** The prototype lets staff file a request on a customer's behalf. Phase 1 has no
-  permission for it. Is it wanted? Decide at slice 4.
 - **Return reasons.** The list of reasons for RA-created requests. The table exists and is empty.
 - **Extra staff roles.** Finance, read-only viewer, others?
 - **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.

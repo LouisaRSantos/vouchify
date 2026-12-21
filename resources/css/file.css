@@ -1,0 +1,257 @@
+/*
+ * File a request: the prototype's form sheet. One scrolling form on every width until the phone's 3-step wizard
+ * (progress eggs and a Back/Next dock) is built with the proof photos.
+ */
+.sheet {
+    display: grid;
+    gap: 1rem;
+    max-width: 46rem;
+    padding: clamp(1.1rem, 2vw, 1.75rem);
+    border: 1px solid var(--rim);
+    border-radius: 1rem;
+    background: var(--sheet);
+    box-shadow: var(--sh);
+}
+
+#app.side .sheet { border-radius: 0.75rem; }
+
+.form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.1rem;
+}
+
+.form > .w { grid-column: 1 / -1; }
+
+.form fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.form label small,
+.form small { display: block; margin-top: 0.25rem; color: var(--mute); font-weight: 400; }
+
+.form label > small[x-show] { display: inline; }
+
+/* the form is not there yet: the same shape, pulsing, so nothing jumps when the options arrive */
+.form.sk input,
+.form.sk select,
+.form.sk textarea { animation: pulse 1.2s ease-in-out infinite alternate; }
+
+/* the issue type: one tappable block each */
+.seg {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.3rem;
+}
+
+.seg label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 2.9rem;
+    margin: 0;
+    padding: 0 0.5rem;
+    border: 2px solid var(--line);
+    border-radius: 0.6rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.seg input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.seg label:has(:checked) {
+    border-color: var(--yolk);
+    background: var(--yolk);
+    color: #2b1a0d;
+}
+
+.seg label:has(:focus-visible) { outline: 3px solid var(--ink); }
+
+/* the pieces stepper */
+.qty {
+    display: grid;
+    grid-template-columns: 2.9rem minmax(0, 1fr) 2.9rem;
+    gap: 0.5rem;
+    margin-top: 0.3rem;
+}
+
+.qty button {
+    min-height: 2.9rem;
+    border-radius: 0.6rem;
+    background: var(--soft);
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.qty input:not([type='checkbox'], [type='radio']) {
+    margin: 0;
+    font-weight: 700;
+    text-align: center;
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.qty input::-webkit-inner-spin-button { display: none; }
+
+.sheet .wide { width: 100%; }
+
+/* ---------- the send modal: an egg that works, then pops (filed) or shakes (not sent) ---------- */
+dialog.pop {
+    width: min(24rem, calc(100vw - 1.5rem));
+    text-align: center;
+    transform: scale(0.94);
+}
+
+dialog.pop[open] { transform: none; }
+
+@starting-style {
+    dialog.pop[open] { opacity: 0; transform: scale(0.94); }
+}
+
+dialog.pop::backdrop { background: #2b1a0d66; }
+
+.pe {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 6.5rem;
+    height: 6.5rem;
+    margin: 0.4rem auto 0.9rem;
+}
+
+.pe .egg { width: 4.2rem; height: 5rem; transform-origin: 50% 90%; }
+
+.pe .ring {
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--soft);
+    border-top-color: var(--yolk);
+    border-radius: 50%;
+    opacity: 0;
+}
+
+.pe .mk {
+    position: absolute;
+    right: 0.2rem;
+    bottom: 0.4rem;
+    width: 2.4rem;
+    height: 2.4rem;
+    padding: 0.45rem;
+    border: 3px solid var(--sheet);
+    border-radius: 50%;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transform: scale(0);
+}
+
+.pe .mk.ok { background: #1d8a3c; }
+
+.pe .mk.no { background: var(--red); stroke: light-dark(#fff, #2b1a0d); }
+
+.pop.busy .ring { opacity: 1; animation: egg-turn 0.9s linear infinite; }
+
+.pop.busy .egg { animation: egg-hop 0.9s ease-in-out infinite; }
+
+.pop.ok .egg { animation: egg-pop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); }
+
+.pop.ok .mk.ok { transform: scale(1); transition: transform 0.4s 0.2s cubic-bezier(0.3, 1.8, 0.5, 1); }
+
+.pop.ok .mk.ok path { stroke-dasharray: 20; stroke-dashoffset: 20; animation: egg-draw 0.35s 0.45s ease-out forwards; }
+
+.pop.no .egg { animation: egg-shake 0.5s ease-in-out; }
+
+.pop.no .mk.no { transform: scale(1); transition: transform 0.4s 0.15s cubic-bezier(0.3, 1.8, 0.5, 1); }
+
+@keyframes egg-turn { to { transform: rotate(1turn); } }
+
+@keyframes egg-hop {
+    0%, 100% { transform: none; }
+    30% { transform: translateY(-0.5rem) rotate(-7deg); }
+    60% { transform: translateY(0) rotate(5deg) scale(1.04, 0.96); }
+}
+
+@keyframes egg-pop {
+    0% { transform: scale(0.8); }
+    60% { transform: scale(1.12); }
+    100% { transform: none; }
+}
+
+@keyframes egg-shake {
+    0%, 100% { transform: none; }
+    20% { transform: translateX(-0.5rem) rotate(-6deg); }
+    40% { transform: translateX(0.45rem) rotate(5deg); }
+    60% { transform: translateX(-0.3rem) rotate(-3deg); }
+    80% { transform: translateX(0.15rem); }
+}
+
+@keyframes egg-draw { to { stroke-dashoffset: 0; } }
+
+.pop h2 { font: 800 1.3rem / 1.15 var(--disp); font-stretch: 115%; }
+
+.pop .pt p { margin-top: 0.35rem; }
+
+.pop .tk {
+    margin-top: 0.5rem !important;
+    font: 800 1.5rem / 1.1 var(--disp);
+    font-stretch: 115%;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+}
+
+.pop.no h2,
+.pop.no .pt p { color: var(--red); }
+
+.pop.no .pt p { font-weight: 600; }
+
+.pop .acts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.7rem;
+    margin-top: 1.2rem;
+}
+
+.pop .acts:empty { display: none; }
+
+.pop .acts .btn { text-decoration: none; }
+
+@media (max-width: 600px) {
+    .form { grid-template-columns: minmax(0, 1fr); }
+
+    .form > * { grid-column: 1 / -1; }
+
+    .sheet { padding: 1rem; }
+
+    .qty button,
+    .qty input:not([type='checkbox'], [type='radio']) { min-height: 3.2rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pop .egg,
+    .pop .ring,
+    .pop .mk path { animation: none !important; }
+
+    .pop .mk { transition: none !important; }
+
+    .pop .mk path { stroke-dashoffset: 0 !important; }
+
+    .form.sk input,
+    .form.sk select,
+    .form.sk textarea { animation: none; }
+}

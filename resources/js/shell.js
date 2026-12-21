@@ -13,6 +13,7 @@ const icons = {
     vouchers: 'M4.500 6.500h15A1.500 1.500 0 0 1 21 8v1.800a2.250 2.250 0 0 0 0 4.400V16a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 16v-1.800a2.250 2.250 0 0 0 0-4.400V8a1.500 1.500 0 0 1 1.500-1.500zM14.500 7v1.500M14.500 11v2M14.500 15.500V17',
     customers: 'M12 4a4 4 0 1 0 .01 0M4 21c0-5 4-7 8-7s8 2 8 7',
     ras: 'M3.500 8 12 4l8.500 4v8.500L12 20.500l-8.500-4zM3.500 8l8.500 4 8.500-4M12 12v8.500',
+    file: 'M12 5v14M5 12h14',
     issues: 'M12 4 3 19.500h18zM12 10v4M12 17v.01',
     reasons: 'M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3',
     team: 'M9 11a3.5 3.5 0 1 0-.01 0M2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14c2.500.700 3.500 3 3.500 6',
@@ -70,10 +71,11 @@ Alpine.data('shell', () => ({
         return this.pages.find((p) => p.key === this.key)?.label ?? '';
     },
 
-    // phone tabs: up to 5 pages show as they are, plus Me. More pages: the first 3 plus More (Me stays in the top bar)
+    // phone tabs, never more than 4 (the egg takes the middle): up to 3 pages show as they are, plus Me. More pages:
+    // the first 3 plus More (Me stays in the top bar)
     get tabs() {
         const p = this.pages;
-        return p.length > 5
+        return p.length > 3
             ? [...p.slice(0, 3), { key: 'more', label: 'More', icon: 'more' }]
             : [...p, { key: 'me', label: 'Me', icon: 'me' }];
     },

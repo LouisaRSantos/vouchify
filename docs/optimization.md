@@ -33,6 +33,11 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | Reference page shell (`/issues`, `/reasons`) | 1 | 0 | 1 |
 | Reference list (`GET /api/{kind}`) | 1 | 0 warm, +1 when the list cache is cold | 1 (2 cold) |
 | Reference write (`POST`, `PATCH /api/{kind}`) | 1 | write 1, `activity_logs` 1 | 3 |
+| File page and Requests shells | 1 | 0 | 1 |
+| `GET /api/requests/options` | 1 | the staff who can verify 1 (issue types from the cache) | 2 |
+| `POST /api/customers` | 1 | new: insert + log. Existing: failed insert + select | 3 |
+| `POST /api/requests` | 1 | insert request + event. A DR already filed: failed insert + select its ticket | 3 |
+| `GET /api/requests` | 1 | one page (`simplePaginate`) | 2 |
 
 - Auth is 1 query: the user row, by session id.
 - Permission checks cost 0: `Role::cached($roleId)` holds a role's name and permission codes in the file cache
@@ -60,7 +65,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - Models use `$fillable` (or `forceFill`), never `$guarded`: `$guarded` makes Eloquent read the table's
   columns once per process, and every real request is a new process. `TestCase` resets that cache so tests see it.
 - Sign out with `logoutCurrentDevice()`, not `logout()`: `logout()` spends a query cycling the remember token.
-- Insert and catch the unique-key violation. Do not check first and then insert.
+- Insert and catch the unique-key violation. Do not check first and then insert. (A failed insert is not counted by
+  the budget middleware, because it throws before the query event fires, but it is a real round trip: count it in the plan.)
+- `LIKE` search: escape `%` and `_` and say `escape '!'`, because SQLite (tests) has no default escape character.
 - Do not run `exists()` and then `get()` on the same data. One query.
 - Index every column used in a `WHERE`, `JOIN` or `ORDER BY` of a hot route.
 - Never run external HTTP (Shopify, BOS) in a request path. Use a job.

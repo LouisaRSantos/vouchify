@@ -137,20 +137,21 @@ class ShellTest extends TestCase
         $as = $this->userWithRole('account_specialist');
         $logistics = $this->userWithRole('logistics');
 
-        // only Home is built so far
+        // Home, Requests and File a request are built, and the Account Specialist holds the permissions for them
         $this->signedIn($as)->getJson('/api/me')->assertOk()
             ->assertJsonPath('name', $as->name)
             ->assertJsonPath('email', $as->email)
             ->assertJsonPath('role', 'Account Specialist')
-            ->assertJsonCount(1, 'pages')
-            ->assertJsonPath('pages.0', ['key' => 'home', 'label' => 'Home', 'group' => 'Work', 'icon' => 'home', 'url' => '/home']);
+            ->assertJsonCount(3, 'pages')
+            ->assertJsonPath('pages.0', ['key' => 'home', 'label' => 'Home', 'group' => 'Work', 'icon' => 'home', 'url' => '/home'])
+            ->assertJsonPath('pages.2', ['key' => 'file', 'label' => 'File a request', 'group' => 'Work', 'icon' => 'file', 'url' => '/requests/new']);
+        $this->assertSame(['home'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
 
         // a screen appears in the nav as soon as its route exists, for the roles that hold its permission
-        $this->screen('/requests', 'requests.index');
         $this->screen('/vouchers', 'vouchers.index');
         $this->screen('/people', 'team.index');
 
-        $this->assertSame(['home', 'requests', 'vouchers'], $this->signedIn($as)->getJson('/api/me')->json('pages.*.key'));
+        $this->assertSame(['home', 'requests', 'vouchers', 'file'], $this->signedIn($as)->getJson('/api/me')->json('pages.*.key'));
         $this->assertSame(['home', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
     }
 
@@ -170,11 +171,7 @@ class ShellTest extends TestCase
         $as = $this->userWithRole('account_specialist');
         $logistics = $this->userWithRole('logistics');
 
-        $this->signedIn($as)->getJson('/api/me')->assertJsonPath('find', false)->assertJsonPath('counts', []);
-
-        $this->screen('/requests', 'requests.index');
-
-        $this->signedIn($as)->getJson('/api/me')->assertJsonPath('find', true);
+        $this->signedIn($as)->getJson('/api/me')->assertJsonPath('find', true)->assertJsonPath('counts', []);
         $this->signedIn($logistics)->getJson('/api/me')->assertJsonPath('find', false);
     }
 

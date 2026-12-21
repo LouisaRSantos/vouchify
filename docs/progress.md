@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 4, filing a request. Post the plan and wait for the OK before building.
+**Next:** Slice 5, ERP check (`CheckDrInErp`). Post the plan and wait for the OK before building.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -30,7 +30,11 @@ reorder or split them when planning.
   controller (`ReferenceController`), page and Alpine component. List, add, rename, on/off; every write logged to
   `activity_logs`. Lists cached (`CachedList`). Left for slice 4: "Customer sees", request counts, Delete.
   Return reasons built as a plain list; "Sent to" waits for the Open item in `docs/rules.md`.
-- [ ] 4. Filing a request
+- [x] 4. Filing a request (done 2026-12-21, parts 4a to 4c): `customers`, `voucher_requests`, `request_events`;
+  permission `requests.file` (the seeder grants a new permission once to the roles that default to it); staff file for a
+  customer at `/requests/new` and see `/requests`. Ticket `RTV-<order digits>-<DR digits>`, a DR can be filed once, ever.
+  Phone bar is now at most 4 tabs. Left for 4d: proof photos (`request_photos`), the phone's 3-step wizard.
+  Left for the review slice: a request screen, an admin "reopen" button.
 - [ ] 5. ERP check (`CheckDrInErp`)
 - [ ] 6. Review flow: return, endorse, approve, covered, rejected
 - [ ] 7. Shopify voucher (`CreateShopifyVoucher`)

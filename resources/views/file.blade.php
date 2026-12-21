@@ -1,0 +1,104 @@
+@extends('layouts.app')
+
+@section('title', 'File a request · Vouchify')
+@section('page', 'file')
+
+@push('assets')
+    {{-- before shell.js: the "filing" component must exist when Alpine starts --}}
+    @vite(['resources/js/file.js', 'resources/css/lists.css', 'resources/css/file.css'])
+@endpush
+
+@section('content')
+    {{-- No data here: file.js reads GET /api/requests/options. --}}
+    <div class="band">
+        <div class="mod" x-data="filing">
+            <div class="mh">
+                <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+                <div>
+                    <p class="bc"><a href="{{ route('home') }}" x-text="pages[0]?.label ?? 'Home'">Home</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><span>File a request</span></p>
+                    <h1>File a voucher request</h1>
+                    <p>File a broken or missing eggs claim for a customer. An account specialist then verifies it.</p>
+                </div>
+            </div>
+
+            <form class="sheet" novalidate @submit.prevent="send()" @input="err = ''" :aria-busy="!opts">
+                <p class="err" role="alert" x-show="!opts && err" x-text="err"></p>
+                <div class="form" :class="{ sk: !opts }">
+                    <label for="f-order">Order reference
+                        <input id="f-order" x-model="f.order" placeholder="CRS45500" autocapitalize="characters" autocomplete="off" required>
+                        <small>The Shopify order the eggs came with.</small>
+                    </label>
+                    <label for="f-dr">DR number
+                        <input id="f-dr" x-model="f.dr" placeholder="MADBDR0000037690" autocapitalize="characters" autocomplete="off" required>
+                        <small>At the top of the delivery receipt. A DR can only be filed once.</small>
+                    </label>
+                    <label for="f-date">Delivery date
+                        <input id="f-date" type="date" x-model="f.date" :max="opts?.today" required>
+                    </label>
+                    <div>
+                        <label for="f-pcs">How many pcs?</label>
+                        <div class="qty">
+                            <button type="button" @click="step(-1)" aria-label="One less">−</button>
+                            <input id="f-pcs" type="number" inputmode="numeric" min="1" step="1" x-model="f.pcs" required>
+                            <button type="button" @click="step(1)" aria-label="One more">+</button>
+                        </div>
+                    </div>
+                    <label for="f-name">Customer name
+                        <input id="f-name" x-model="f.name" autocomplete="off" required>
+                    </label>
+                    <label for="f-email">Customer email
+                        <input id="f-email" type="email" x-model="f.email" autocomplete="off" required>
+                        <small>The email used in Shopify.</small>
+                    </label>
+                    <fieldset class="w">
+                        <legend class="lab">What went wrong?</legend>
+                        <div class="seg">
+                            <template x-for="t in opts?.issue_types ?? []" :key="t.id">
+                                <label><input type="radio" name="issue" :value="t.id" x-model.number="f.issue"><span x-text="t.name"></span></label>
+                            </template>
+                        </div>
+                    </fieldset>
+                    <label class="w" for="f-as">Account specialist
+                        <select id="f-as" x-model="f.as">
+                            <option value="">Not chosen yet</option>
+                            <template x-for="s in opts?.specialists ?? []" :key="s.id"><option :value="s.id" x-text="s.name" :selected="String(s.id) === String(f.as)"></option></template>
+                        </select>
+                    </label>
+                    <label class="w" for="f-notes">
+                        <span x-text="needsNotes ? 'Describe the issue' : 'Notes'">Notes</span> <small x-show="!needsNotes">(optional)</small>
+                        <textarea id="f-notes" rows="3" x-model="f.notes" maxlength="2000"></textarea>
+                    </label>
+                </div>
+                <p class="err" role="alert" x-show="opts && err" x-text="err"></p>
+                <button class="btn wide" type="submit" :disabled="busy || !opts">Send request</button>
+            </form>
+
+            {{-- Sending, then the result. It can't be closed while sending. --}}
+            <dialog class="pop" x-ref="pop" :class="pop" aria-labelledby="pop-h" aria-describedby="pop-p"
+                    @cancel="pop === 'busy' && $event.preventDefault()" @close="popClosed()">
+                <div class="pe" aria-hidden="true">
+                    <i class="ring"></i>
+                    <svg class="egg" viewBox="0 0 60 72"><circle cx="30" cy="36" r="26" fill="#ff9a00"/><path d="M56 36A26 26 0 0 1 10 52.600 26 26 0 0 0 51.500 21.500 26 26 0 0 1 56 36Z" fill="#e98300"/><ellipse cx="19" cy="25" rx="3.200" ry="6" transform="rotate(40 19 25)" fill="#ffc877"/></svg>
+                    <svg class="mk ok" viewBox="0 0 24 24"><path d="M6 12.500l4 4L18 8"/></svg>
+                    <svg class="mk no" viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg>
+                </div>
+                <div class="pt" role="status" aria-live="polite">
+                    <template x-if="pop === 'busy'"><div><h2 id="pop-h">Sending…</h2><p id="pop-p" class="mute">Filing the request</p></div></template>
+                    <template x-if="pop === 'ok'">
+                        <div>
+                            <h2 id="pop-h">Request filed</h2>
+                            <p class="tk" x-text="done?.ticket"></p>
+                            <p id="pop-p" class="mute">For <b x-text="done?.customer"></b>. It is now waiting to be verified.</p>
+                        </div>
+                    </template>
+                    <template x-if="pop === 'no'"><div><h2 id="pop-h">Not sent</h2><p id="pop-p" x-text="err"></p></div></template>
+                </div>
+                <div class="acts">
+                    <template x-if="pop === 'ok' && pages.some((p) => p.key === 'requests')"><a class="btn" href="{{ route('requests.index') }}">See requests</a></template>
+                    <template x-if="pop === 'ok'"><button class="btn alt" type="button" @click="closePop()">File another</button></template>
+                    <template x-if="pop === 'no'"><button class="btn" type="button" @click="closePop()">Fix it</button></template>
+                </div>
+            </dialog>
+        </div>
+    </div>
+@endsection

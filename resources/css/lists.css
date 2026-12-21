@@ -1,5 +1,6 @@
 /*
- * Reference-data lists (issue types, return reasons): header, searchable table card, add/edit drawer.
+ * Admin lists and forms' shared parts: page header, searchable table card, add/edit drawer. Used by the reference
+ * data lists (issue types, return reasons), the Requests list and the File a request page.
  * Source: docs/design/prototype.html, the final cascade (base rules, desktop density, then the sidebar/admin layer).
  * Admin surfaces are compact and quiet, so a top-bar layout and the sidebar layout share one look here.
  */
@@ -45,6 +46,8 @@
 }
 
 .tile .ic { width: 1.4rem; height: 1.4rem; }
+
+.mh a.btn { text-decoration: none; }
 
 .btn .ic {
     width: 1.15rem;
@@ -435,6 +438,9 @@ dialog.drawer::backdrop { background: #2b1a0d4d; }
 
     .mh > div,
     .mh .tile { display: none; }
+
+    /* no Add button on this page: the title is in the top bar already */
+    .mh:not(:has(.btn)) { display: none; }
 
     .mh .btn { min-height: 2.75rem; }
 

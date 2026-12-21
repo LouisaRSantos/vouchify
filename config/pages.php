@@ -19,6 +19,7 @@ return [
         ['key' => 'vouchers', 'label' => 'Vouchers', 'group' => 'Work', 'permission' => 'vouchers.view', 'route' => 'vouchers.index'],
         ['key' => 'customers', 'label' => 'Customers', 'group' => 'Work', 'permission' => 'customers.manage', 'route' => 'customers.index'],
         ['key' => 'ras', 'label' => 'RA records', 'group' => 'Work', 'permission' => 'ra.manage', 'route' => 'ras.index'],
+        ['key' => 'file', 'label' => 'File a request', 'group' => 'Work', 'permission' => 'requests.file', 'route' => 'requests.create'],
         ['key' => 'issues', 'label' => 'Issue types', 'group' => 'Reference data', 'permission' => 'reference.manage', 'route' => 'issues.index'],
         ['key' => 'reasons', 'label' => 'Return reasons', 'group' => 'Reference data', 'permission' => 'reference.manage', 'route' => 'reasons.index'],
         ['key' => 'team', 'label' => 'People and roles', 'group' => 'System', 'permission' => 'users.manage', 'route' => 'team.index'],

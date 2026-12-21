@@ -5,7 +5,7 @@
 
 @push('assets')
     {{-- before shell.js: the "ref" component must exist when Alpine starts --}}
-    @vite(['resources/js/reference.js', 'resources/css/reference.css'])
+    @vite(['resources/js/reference.js', 'resources/css/lists.css'])
 @endpush
 
 @section('content')
