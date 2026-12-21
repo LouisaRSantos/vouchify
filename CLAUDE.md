@@ -20,6 +20,12 @@ Vouchify tracks each code as usable or used and logs every change.
 Details: `docs/optimization.md`.
 
 ## Commands
+- PHP 8.4 is `C:\Users\HP\php84\php.exe` (portable, 8.4.29). XAMPP's PHP (`C:\xampp\php`) is 8.2: never use it.
+  `.vscode/settings.json` puts `C:\Users\HP\php84` first on PATH in VS Code terminals. Run `php -v` first;
+  if it shows 8.2, use the full path.
+- Its `php.ini` (`C:\Users\HP\php84\php.ini`) needs `pdo_sqlite` and `sqlite3` (tests) and OPcache with
+  `opcache.enable_cli=1` (speed, see `docs/optimization.md`). Check with `php -m`.
+- MySQL is XAMPP's. Apache is not used.
 - `php artisan serve` run the app
 - `php artisan test` run tests (in-memory SQLite, see `phpunit.xml`)
 - `php artisan test --filter=Name` run one test
