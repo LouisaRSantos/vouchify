@@ -131,6 +131,8 @@ class CheckDrInErp
                     'pcs_erp' => $r['pcs_erp'],
                     'amount_computed' => $r['amount'],
                     'auto_validated' => $r['status'] === 'ok',
+                    'bos_received_date' => $rows->first()?->dr_received_date,
+                    'bos_cust_no' => $rows->first()?->dr_cust_no,
                 ]);
 
                 RequestEvent::record($req->id, 'erp_checked', 'system', null, null, null, $this->note($req->pcs_claimed, $r, $cap), [
@@ -155,7 +157,7 @@ class CheckDrInErp
             'no_match' => $r['pcs_erp']
                 ? "BOS shows {$r['pcs_erp']} pcs returned on this DR; the claim is {$claimed} pcs."
                 : "BOS shows no returns on this DR; the claim is {$claimed} pcs.",
-            'price_check' => "Pieces match, but ₱{$r['max_per_pc']} per piece is over the ₱{$cap} limit. Held for the AS.",
+            'price_check' => 'Pieces match, but ₱'.bcadd($r['max_per_pc'], '0.005', 2)." per piece is over the ₱{$cap} limit. Held for the AS.",
             default => "BOS shows {$r['pcs_erp']} pcs returned, the same as the claim. Auto-validated.",
         };
     }

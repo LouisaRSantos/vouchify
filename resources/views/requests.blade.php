@@ -38,8 +38,8 @@
                     <tbody>
                         <template x-for="i in (items ? 0 : 4)" :key="i"><tr class="sk" aria-hidden="true"><td><i></i></td><td><i></i></td><td><i></i></td><td><i class="s"></i></td><td class="n"></td></tr></template>
                         <template x-for="r in items ?? []" :key="r.id">
-                            <tr>
-                                <td class="a"><b x-text="r.customer"></b><small class="ids" x-text="r.ticket"></small></td>
+                            <tr class="go" @click="open($event, r.id)">
+                                <td class="a"><b><a class="rl" :href="'/requests/' + r.id" x-text="r.customer"></a></b><small class="ids" x-text="r.ticket"></small></td>
                                 <td class="b"><span class="ids" x-text="r.dr"></span><small x-text="r.order"></small></td>
                                 <td class="c"><span x-text="r.pcs + (r.pcs === 1 ? ' pc' : ' pcs')"></span><small x-text="r.issue"></small></td>
                                 <td class="d"><span class="st" :class="chip(r.stage)" x-text="r.status"></span></td>

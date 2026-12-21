@@ -30,6 +30,7 @@ class VoucherRequest extends Model
     {
         return [
             'dr_date' => 'date:Y-m-d',
+            'bos_received_date' => 'date:Y-m-d',
             'amount_computed' => 'decimal:2',
             'amount_approved' => 'decimal:2',
             'auto_validated' => 'boolean',

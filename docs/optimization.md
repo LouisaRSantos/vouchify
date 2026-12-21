@@ -37,7 +37,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/requests/options` | 1 | the staff who can verify 1 (issue types from the cache) | 2 |
 | `POST /api/customers` | 1 | new: insert + log. Existing: failed insert + select | 3 |
 | `POST /api/requests` | 1 | insert request + event. A DR already filed: failed insert + select its ticket | 3 |
-| `GET /api/requests` | 1 | one page (`simplePaginate`) | 2 |
+| `GET /api/requests` | 1 | one page (`simplePaginate`), scoped to the user's own requests without `requests.view_all` | 2 |
+| `GET /api/requests/{id}` | 1 | the request joined with customer and specialist 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |
+| `GET /api/requests/{id}/history` | 1 | visibility and Previous / Next position in one query 1, the events 1 | 3 (2 for a hidden id: 404) |
 
 - Auth is 1 query: the user row, by session id.
 - Permission checks cost 0: `Role::cached($roleId)` holds a role's name and permission codes in the file cache

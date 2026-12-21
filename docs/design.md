@@ -87,7 +87,17 @@ prototype, until the slice that needs them:
   message stays under the form too). It can't be closed while sending. Reduced motion: no animation. Differences from the prototype for now: one scrolling form on a phone (no
   3-step wizard), no proof photos, no egg tray beside the form (slice 4d), and the order reference field.
 - **Requests:** search, status chips (colour plus a word), 25 rows then "Show more". Two-line rows on a phone.
-  Rows do not open yet (the request screen comes with the review slice).
+  A row (or the customer name) opens the request screen.
+
+## The request screen
+`request.blade.php` with `request.js` and `request.css` (the prototype's `request()` screen and its final cascade). A shell
+with no data: `/api/requests/{id}` and `/history` fill it. Crumb row with Back and Previous / "i of n" / Next (newest
+first, within what the person may see; on a phone only a slim Back link). Header, 4 progress eggs (same labels for
+everyone; approved and issued sit at egg 3), remarks, Proof, the BOS card, details, History, and a side panel.
+The BOS card is green only when the pieces match and the delivery dates agree; otherwise amber, with a tick or cross per
+row. Staff see the word BOS; customers never will. Differences from the prototype for now: no proof photos ("No photos
+yet.", slice 4d), the side panel is text only until the review buttons (6c), and the Customer row shows the BOS code
+because BOS has no email (no tick, with a note while codes are unmapped). Phone: the panel sits above History.
 
 ## Login
 Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open

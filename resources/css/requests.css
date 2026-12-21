@@ -49,6 +49,11 @@
 
 .mt.rq .e { color: var(--mute); }
 
+.mt.rq tr.go { cursor: pointer; }
+.mt.rq tr.go:hover { background: var(--soft); }
+.rl { color: inherit; text-decoration: none; }
+.rl:hover, .rl:focus-visible { text-decoration: underline; }
+
 .ft {
     display: flex;
     align-items: center;

@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 6b, the request screen (read-only). Post the plan and wait for the OK before building.
+**Next:** Slice 6c, review actions (Return, Endorse, Approve, Send back, auto-approve). Post the plan and wait for the OK before building.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -46,7 +46,11 @@ reorder or split them when planning.
   - [x] 6a. Who sees which requests (done 2026-12-21): `requests.view_own` added, Logistics gets `view_all`, the AS gets
     `view_own` (one-time migration `..._000007`, same result from the seeder); the list is scoped (AS: own only), the
     Requests page and nav open to either permission (gate `requests.view`, `pages.php` accepts a list). Customers wait for sign-in.
-  - [ ] 6b. The request screen, read-only, following the prototype's `request()` screen: header, 4 progress eggs with the
+  - [x] 6b. The request screen, read-only, in two parts (done 2026-12-21, 6b-1 and 6b-2 committed together).
+    - [x] 6b-1. Data and JSON (done 2026-12-21): `bos_received_date` and `bos_cust_no` on requests (filled by `CheckDrInErp`, backfilled
+      from earlier events), `GET /api/requests/{id}` (3 queries) and `/history` with the events and the Previous / Next position
+      (3 queries); a hidden id is a 404 after 2. `RequestDetailController`. No screen yet.
+    - [x] 6b-2. The screen itself (done 2026-12-21: `/requests/{id}` shell 1 query, list rows open it; `docs/design.md`, The request screen). Spec: following the prototype's `request()` screen: header, 4 progress eggs with the
     same labels for everyone, details, the BOS card with the comparison table (Affected, Customer, Delivered), history,
     Previous / Next with "i of n". Needs `bos_received_date` and `bos_cust_no` on the request, filled by `CheckDrInErp`.
     Customer row: request email against the BOS code, "Code not mapped yet", no tick (BOS has no email). No proof photos (4d).

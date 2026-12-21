@@ -42,6 +42,11 @@ Alpine.data('reqs', () => ({
         this.timer = setTimeout(() => this.load(), 250);
     },
 
+    // the whole row opens the request; the name inside it is a real link for the keyboard and for open-in-new-tab
+    open(e, id) {
+        if (!e.target.closest('a')) location.assign(`/requests/${id}`);
+    },
+
     chip: (stage) => 's-' + (chips[stage] ?? 'review'),
 
     when: (iso) => (iso ? day.format(new Date(iso)) : ''),

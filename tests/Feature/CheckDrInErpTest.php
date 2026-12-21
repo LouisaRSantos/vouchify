@@ -95,6 +95,7 @@ class CheckDrInErpTest extends TestCase
         $req->refresh();
         $this->assertSame(['ok', 71, '615.33', true], [$req->erp_status, $req->pcs_erp, $req->amount_computed, $req->auto_validated]);
         $this->assertSame('filed', $req->stage); // the check never moves a stage
+        $this->assertSame(['2026-12-18', 'CUST1'], [$req->bos_received_date->toDateString(), $req->bos_cust_no]);
         $line = RequestLine::sole();
         $this->assertSame(['14000084', 'BROWN LARGE PCS', 71, '615.33'], [$line->item_code, $line->item_desc, $line->pcs, $line->amount]);
 
@@ -119,6 +120,7 @@ class CheckDrInErpTest extends TestCase
         $this->assertSame(['no_match', 8, false], [$a->refresh()->erp_status, $a->pcs_erp, $a->auto_validated]);
         $this->assertSame(['no_match', 0], [$b->refresh()->erp_status, $b->pcs_erp]);
         $this->assertSame(['no_data', null], [$c->refresh()->erp_status, $c->pcs_erp]);
+        $this->assertSame([null, null], [$c->bos_received_date, $c->bos_cust_no]);
         $this->assertStringContainsString('claim is 10 pcs', RequestEvent::where('request_id', $a->id)->value('note'));
     }
 
@@ -250,6 +252,22 @@ class CheckDrInErpTest extends TestCase
 
         $this->assertSame('ok', $req->refresh()->erp_status);
         $this->assertNull(RequestLine::sole()->item_desc);
+    }
+
+    public function test_the_migration_fills_the_bos_fields_of_claims_checked_before_they_existed(): void
+    {
+        $r = $this->claim('OLD1', 5);
+        RequestEvent::record($r->id, 'erp_checked', 'system', meta: ['bos_customer_codes' => ['CUST9', 'CUST8'], 'bos_received_date' => '2026-12-17']);
+        RequestEvent::record($r->id, 'erp_checked', 'system', meta: ['bos_customer_codes' => ['CUST1'], 'bos_received_date' => '2026-12-18']); // the latest wins
+        $none = $this->claim('OLD2', 5, ['ticket_no' => 'RTV-1-2', 'customer_dr' => null]);
+
+        $migration = require database_path('migrations/2026_12_21_000008_add_bos_fields_to_voucher_requests.php');
+        $migration->down();
+        $migration->up();
+
+        $r = VoucherRequest::find($r->id);
+        $this->assertSame(['2026-12-18', 'CUST1'], [$r->bos_received_date->toDateString(), $r->bos_cust_no]);
+        $this->assertSame([null, null], [VoucherRequest::find($none->id)->bos_received_date, VoucherRequest::find($none->id)->bos_cust_no]);
     }
 
     public function test_it_is_on_the_schedule(): void
