@@ -51,7 +51,7 @@ class ReferenceSchemaTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(4, IssueType::count());
-        $this->assertSame(2, Setting::count());
+        $this->assertSame(count(Setting::DEFAULTS), Setting::count());
     }
 
     public function test_a_reseed_keeps_what_an_admin_changed(): void

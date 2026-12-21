@@ -86,6 +86,36 @@ return [
             ]) : [],
         ],
 
+        // BOS (the company ERP): the read-only `net_delivered` database. Never write to it (docs/rules.md).
+        'erp' => [
+            'driver' => 'mysql',
+            'host' => env('DB_NET_DELIVERED_HOST', '127.0.0.1'),
+            'port' => '3306',
+            'database' => env('DB_NET_DELIVERED_NAME'),
+            'username' => env('DB_NET_DELIVERED_USER'),
+            'password' => env('DB_NET_DELIVERED_PASS'),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => true,
+            'timezone' => '+08:00',
+        ],
+
+        // BVAP: the read-only item master (view `vw_items_dbase`). Never write to it.
+        'bvap' => [
+            'driver' => 'mysql',
+            'host' => env('DB_ONE_BVAP_HOST', '127.0.0.1'),
+            'port' => '3306',
+            'database' => env('DB_ONE_BVAP_NAME'),
+            'username' => env('DB_ONE_BVAP_USER'),
+            'password' => env('DB_ONE_BVAP_PASS'),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => true,
+            'timezone' => '+08:00',
+        ],
+
         'pgsql' => [
             'driver' => 'pgsql',
             'url' => env('DB_URL'),

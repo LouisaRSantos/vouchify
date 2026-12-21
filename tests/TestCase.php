@@ -17,6 +17,12 @@ abstract class TestCase extends BaseTestCase
         // A slow test request must not write to the real storage/logs/budget.log.
         config(['logging.channels.budget.path' => storage_path('framework/testing/budget.log')]);
 
+        // Tests never reach BOS or the BVAP item database: both connections become empty in-memory SQLite.
+        foreach (['erp', 'bvap'] as $name) {
+            config(["database.connections.{$name}" => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+            DB::purge($name);
+        }
+
         // Each real request is a fresh PHP process. Forget Eloquent's per-process column cache, so query counts
         // here match production (a $guarded model reads its table's columns once per process).
         (fn () => static::$guardableColumns = [])->bindTo(null, Model::class)();

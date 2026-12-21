@@ -32,10 +32,25 @@ Business rules, one place each. Tables, columns, the stage table, background job
   with before and after values in `meta`.
 - Log rows are never updated or deleted.
 
-## ERP (read-only, connection `erp`)
-- Never write to the ERP.
-- Table `net_delivered`: one row per SKU line of a DR. Key `dr_no`. One DR = one customer.
+## BOS, the company ERP (read-only, connection `erp`)
+- Never write to BOS. Item names come from the BVAP view `vw_items_dbase` (connection `bvap`, read-only),
+  matched on `i_bositemcode` = `dr_item_code`, field `i_ebtitemdesc`.
+- Table `net_delivered`: one row per SKU line of a DR (a SKU can repeat). Key `dr_no`. One DR = one customer in
+  practice (2 exceptions exist). BOS holds yesterday's data: today's DRs are missing until its next sync.
 - Join on `dr_no`. Never match `dr_cust_no` to Shopify.
+- **The check** (job `CheckDrInErp`, never moves a stage). The customer does not name a SKU. A claim **matches** when its
+  pieces equal the sum of `dr_ret_pcs` of the DR and that sum is above 0. Result in `erp_status`:
+  `ok` (match: auto-validated), `no_match` (DR found, pieces differ or no returns), `no_data` (DR not in BOS: wrong
+  DR or not synced yet), `price_check` (match, but a line's amount per returned piece is over the limit).
+  Only `ok` is auto-validated; the others wait for the AS, who returns it or endorses it to Logistics, who set the amount.
+- The claim's amount hint is the sum of `dr_ret_amount` (= `dr_ret_qty` x `dr_unit_price`); only the lines with
+  returns are copied into `request_lines`. `dr_ret_amount` on a per-piece item can carry a tray price (BOS data error),
+  hence the price limit.
+- Customer code and a delivery date that differs from BOS are recorded in the event only; they never block.
+- Settings (`settings` table, change with `php artisan vouchify:set-setting`, a Settings screen is not built):
+  `bos_price_check_on` (default on), `bos_max_price_per_pc` (default 50.00), `bos_recheck_times` (default 08:00 and
+  13:00), `bos_recheck_days` (default 7). New claims are checked within a minute; `no_data` and `no_match` claims
+  that are still filed and younger than `bos_recheck_days` are rechecked once a recheck time has passed.
 - A DR is found from the Shopify order reference (CRS number) through the company BOS API.
   One CRS order can have several DRs.
 
@@ -66,7 +81,6 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
   (`MADBDR0000004902` -> `MAD004902`). Confirm the exact rule before coding it.
 - **Customer sign-in.** Shopify email with a one-time link, or only a link sent to them?
 - **BOS API.** Endpoint, how it signs in, a sample response for one CRS number and for an order with two DRs.
-- **Which SKU broke.** Does the customer name the item, or does staff split the pieces?
 - **AS per customer.** Is each customer assigned one fixed AS?
 - **RA.** Are the ERP `dr_ret_*` columns the RA? If yes, an RA request is a DR with `dr_ret_pcs > 0` and no request.
 - **Sheet values.** Distinct values of `type_of_concern`, `checker_status`, `approval_status`, `unit`.

@@ -13,6 +13,22 @@ class Setting extends Model
 {
     const CREATED_AT = null;
 
+    /**
+     * Starting values, key => value (the seeder adds the missing ones; a job falls back to them).
+     * Peso amounts are decimal strings, never floats.
+     *
+     * @var array<string, mixed>
+     */
+    public const DEFAULTS = [
+        'auto_approve_limit' => '0.00',
+        'returned_reminder_days' => 14,
+        // BOS check (docs/rules.md, BOS): the price-per-piece guard, and when waiting claims are rechecked
+        'bos_price_check_on' => true,
+        'bos_max_price_per_pc' => '50.00',
+        'bos_recheck_times' => ['08:00', '13:00'],
+        'bos_recheck_days' => 7,
+    ];
+
     protected $primaryKey = 'key';
 
     public $incrementing = false;

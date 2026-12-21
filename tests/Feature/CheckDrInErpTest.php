@@ -1,0 +1,259 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\CheckDrInErp;
+use App\Models\Customer;
+use App\Models\IssueType;
+use App\Models\RequestEvent;
+use App\Models\RequestLine;
+use App\Models\Setting;
+use App\Models\SyncRun;
+use App\Models\VoucherRequest;
+use Database\Seeders\IssueTypeSeeder;
+use Database\Seeders\SettingSeeder;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class CheckDrInErpTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed([IssueTypeSeeder::class, SettingSeeder::class]);
+
+        Schema::connection('erp')->create('net_delivered', function (Blueprint $t) {
+            $t->id();
+            $t->string('dr_no', 50);
+            $t->string('dr_cust_no', 50)->nullable();
+            $t->string('dr_item_code', 50);
+            $t->decimal('dr_unit_price', 18, 6)->nullable();
+            $t->decimal('dr_net_qty', 18, 6)->nullable();
+            $t->decimal('dr_net_pcs', 18, 6)->nullable();
+            $t->decimal('dr_ret_qty', 18, 6)->nullable();
+            $t->decimal('dr_ret_pcs', 18, 6)->nullable();
+            $t->decimal('dr_ret_amount', 18, 6)->nullable();
+            $t->date('dr_received_date')->nullable();
+        });
+        Schema::connection('bvap')->create('vw_items_dbase', function (Blueprint $t) {
+            $t->string('i_bositemcode', 30);
+            $t->text('i_ebtitemdesc');
+        });
+        DB::connection('bvap')->table('vw_items_dbase')->insert([
+            ['i_bositemcode' => '14000084', 'i_ebtitemdesc' => 'BROWN LARGE PCS'],
+        ]);
+
+        Carbon::setTestNow('2026-12-21 09:00:00'); // after the 08:00 recheck time, before 13:00
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function bos(string $dr, string $item, string $retPcs, string $retAmount, string $date = '2026-12-18'): void
+    {
+        DB::connection('erp')->table('net_delivered')->insert([
+            'dr_no' => $dr, 'dr_cust_no' => 'CUST1', 'dr_item_code' => $item, 'dr_unit_price' => 1, 'dr_net_qty' => 100,
+            'dr_net_pcs' => 100, 'dr_ret_qty' => $retPcs, 'dr_ret_pcs' => $retPcs, 'dr_ret_amount' => $retAmount, 'dr_received_date' => $date,
+        ]);
+    }
+
+    private function claim(string $dr, int $pcs, array $over = []): VoucherRequest
+    {
+        $customer = Customer::firstOrCreate(['email' => 'maria@example.com'], ['name' => 'Maria Santos']);
+
+        return VoucherRequest::create([
+            'ticket_no' => 'RTV-1-'.substr($dr, -4).$pcs, 'customer_id' => $customer->id, 'dr_no' => $dr, 'customer_dr' => $dr,
+            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-18', 'pcs_claimed' => $pcs, 'source' => 'customer', 'stage' => 'filed',
+            'issue_type_id' => IssueType::where('code', 'returned_breakages')->value('id'), ...$over,
+        ]);
+    }
+
+    private function run_(): void
+    {
+        (new CheckDrInErp)->handle();
+    }
+
+    public function test_matching_pieces_auto_validate_and_copy_the_returned_lines_with_item_names(): void
+    {
+        $this->bos('VICBDR1', '14000084', '71', '615.333357');
+        $this->bos('VICBDR1', '14000999', '0', '0'); // delivered, nothing returned: not a line
+        $req = $this->claim('VICBDR1', 71);
+        Carbon::setTestNow('2026-12-21 07:00:00'); // before the first recheck time: a plain first check
+
+        $this->run_();
+
+        $req->refresh();
+        $this->assertSame(['ok', 71, '615.33', true], [$req->erp_status, $req->pcs_erp, $req->amount_computed, $req->auto_validated]);
+        $this->assertSame('filed', $req->stage); // the check never moves a stage
+        $line = RequestLine::sole();
+        $this->assertSame(['14000084', 'BROWN LARGE PCS', 71, '615.33'], [$line->item_code, $line->item_desc, $line->pcs, $line->amount]);
+
+        $event = RequestEvent::sole();
+        $this->assertSame(['erp_checked', 'system'], [$event->action, $event->actor_type]);
+        $this->assertSame(['CUST1'], $event->meta['bos_customer_codes']);
+        $this->assertTrue($event->meta['date_matches']);
+        $run = SyncRun::sole();
+        $this->assertSame(['erp_check', 'done', 1, 1], [$run->type, $run->status, $run->counts['checked'], $run->counts['ok']]);
+    }
+
+    public function test_other_pieces_no_returns_and_a_missing_dr_all_wait_for_the_as(): void
+    {
+        $this->bos('MADBDR1', 'X', '8', '68');
+        $this->bos('MADBDR2', 'X', '0', '0');
+        $a = $this->claim('MADBDR1', 10);
+        $b = $this->claim('MADBDR2', 10);
+        $c = $this->claim('NOPE', 10);
+
+        $this->run_();
+
+        $this->assertSame(['no_match', 8, false], [$a->refresh()->erp_status, $a->pcs_erp, $a->auto_validated]);
+        $this->assertSame(['no_match', 0], [$b->refresh()->erp_status, $b->pcs_erp]);
+        $this->assertSame(['no_data', null], [$c->refresh()->erp_status, $c->pcs_erp]);
+        $this->assertStringContainsString('claim is 10 pcs', RequestEvent::where('request_id', $a->id)->value('note'));
+    }
+
+    public function test_the_price_limit_holds_a_tray_price_and_can_be_turned_off(): void
+    {
+        $this->bos('MADBDR1', 'X', '15', '3600'); // 240 a piece
+        $held = $this->claim('MADBDR1', 15);
+
+        $this->run_();
+        $this->assertSame(['price_check', false], [$held->refresh()->erp_status, $held->auto_validated]);
+
+        Setting::find('bos_price_check_on')->update(['value' => false]);
+        $free = $this->claim('MADBDR1', 15, ['ticket_no' => 'RTV-1-2', 'customer_dr' => null]);
+
+        $this->run_();
+        $this->assertSame(['ok', true], [$free->refresh()->erp_status, $free->auto_validated]);
+    }
+
+    public function test_a_second_run_changes_nothing(): void
+    {
+        $this->bos('VICBDR1', 'X', '5', '40');
+        $this->claim('VICBDR1', 5);
+
+        $this->run_();
+        $this->run_();
+
+        $this->assertSame(1, RequestEvent::count());
+        $this->assertSame(1, RequestLine::count());
+        $this->assertSame(1, SyncRun::count()); // the second run found nothing to do
+    }
+
+    public function test_a_waiting_claim_is_rechecked_only_after_a_recheck_time_and_validates_once_bos_has_it(): void
+    {
+        $req = $this->claim('LATE1', 5);
+        Carbon::setTestNow('2026-12-21 07:00:00'); // before the first recheck time: a plain first check
+        $this->run_();
+        $this->assertSame('no_data', $req->refresh()->erp_status);
+
+        $this->bos('LATE1', 'X', '5', '40'); // BOS gets the DR on its next sync
+        Carbon::setTestNow('2026-12-21 09:00:00');
+
+        $this->run_(); // 09:00: 08:00 has passed and no recheck has run yet, so this is the recheck
+        $this->assertSame(['ok', true], [$req->refresh()->erp_status, $req->auto_validated]);
+        $this->assertSame(['erp_check', 'erp_recheck'], SyncRun::orderBy('id')->pluck('type')->all());
+        $this->assertSame([1], RequestLine::pluck('id')->all());
+    }
+
+    public function test_no_recheck_before_the_first_time_of_the_day_or_after_one_already_ran(): void
+    {
+        $req = $this->claim('LATE1', 5);
+        Carbon::setTestNow('2026-12-21 07:00:00');
+        $this->run_(); // first check (new claim)
+        $this->bos('LATE1', 'X', '5', '40');
+
+        $this->run_(); // 07:00: no configured time has passed
+        $this->assertSame('no_data', $req->refresh()->erp_status);
+
+        Carbon::setTestNow('2026-12-21 08:01:00');
+        $this->run_();
+        $this->assertSame('ok', $req->refresh()->erp_status);
+        $this->assertSame(1, SyncRun::where('type', 'erp_recheck')->count());
+
+        // a changed schedule: 13:00 passes, but a recheck already ran at 08:01, so only a run after 13:00 counts
+        $other = $this->claim('LATE2', 5, ['ticket_no' => 'RTV-1-3', 'customer_dr' => null]);
+        $this->run_(); // new claim: first check, not a recheck
+        $this->assertSame('no_data', $other->refresh()->erp_status);
+        $this->bos('LATE2', 'X', '5', '40');
+        $this->run_();
+        $this->assertSame('no_data', $other->refresh()->erp_status); // 08:01 run already counts for 08:00
+        Carbon::setTestNow('2026-12-21 13:05:00');
+        $this->run_();
+        $this->assertSame('ok', $other->refresh()->erp_status);
+    }
+
+    public function test_old_and_non_filed_claims_are_not_rechecked(): void
+    {
+        $old = $this->claim('OLD1', 5);
+        $old->forceFill(['erp_status' => 'no_data', 'created_at' => now()->subDays(8)])->save(); // past bos_recheck_days (7)
+        $moved = $this->claim('MOVED1', 5, ['ticket_no' => 'RTV-1-2', 'customer_dr' => null]);
+        $moved->forceFill(['erp_status' => 'no_match', 'stage' => 'endorsed'])->save();
+        $this->bos('OLD1', 'X', '5', '40');
+        $this->bos('MOVED1', 'X', '5', '40');
+
+        $this->run_();
+
+        $this->assertSame(['no_data', 'no_match'], [$old->refresh()->erp_status, $moved->refresh()->erp_status]);
+        $this->assertSame(0, SyncRun::count());
+    }
+
+    public function test_one_claim_costs_a_handful_of_queries_and_bos_is_only_read(): void
+    {
+        $this->bos('VICBDR1', '14000084', '71', '615.33');
+        $this->claim('VICBDR1', 71);
+        DB::connection('erp')->enableQueryLog();
+
+        // settings 1, last recheck 1, claims 1, sync_runs 2, BOS 1, items 1, lines 1, request 1, event 1 = 10
+        $this->assertMaxQueries(10, fn () => $this->run_());
+
+        foreach (DB::connection('erp')->getQueryLog() as $q) {
+            $this->assertStringStartsWith('select', strtolower($q['query']));
+        }
+    }
+
+    public function test_an_idle_run_is_cheap(): void
+    {
+        $this->assertMaxQueries(3, fn () => $this->run_()); // settings, last recheck, claims
+    }
+
+    public function test_a_bos_failure_marks_the_run_failed_keeps_the_claim_pending_and_leaks_no_connection_details(): void
+    {
+        $req = $this->claim('VICBDR1', 5);
+        Schema::connection('erp')->drop('net_delivered');
+
+        $this->run_();
+
+        $run = SyncRun::sole();
+        $this->assertSame('failed', $run->status);
+        $this->assertStringNotContainsString('Connection:', $run->error);
+        $this->assertSame('pending', $req->refresh()->erp_status);
+    }
+
+    public function test_the_item_view_being_down_only_drops_the_names(): void
+    {
+        $this->bos('VICBDR1', '14000084', '5', '40');
+        $req = $this->claim('VICBDR1', 5);
+        Schema::connection('bvap')->drop('vw_items_dbase');
+
+        $this->run_();
+
+        $this->assertSame('ok', $req->refresh()->erp_status);
+        $this->assertNull(RequestLine::sole()->item_desc);
+    }
+
+    public function test_it_is_on_the_schedule(): void
+    {
+        $this->artisan('schedule:list')->expectsOutputToContain('check-dr-in-erp')->assertSuccessful();
+    }
+}

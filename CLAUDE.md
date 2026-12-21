@@ -7,7 +7,7 @@ Vouchify tracks each code as usable or used and logs every change.
 
 ## Stack
 - Laravel 13, PHP 8.4, MySQL (XAMPP `127.0.0.1:3306`, db `vouchify`, user `root`, no password).
-  A second read-only connection `erp` for the company ERP.
+  Read-only connections: `erp` is BOS (the company ERP, table `net_delivered`), `bvap` is the item names view.
 - Local: `php artisan serve`. Apache is not used.
 - Production: InMotion cPanel shared hosting. No daemons, no Node. Scheduler and queue run from cron.
   Build assets locally (`npm run build`).

@@ -153,6 +153,8 @@ Unique on `shopify_order_name` + `dr_no`. Vouchify asks BOS once per order and k
 | source | enum: customer, ra, import |  |
 | stage | enum: filed, returned, endorsed, approved, issued, rejected, covered |  |
 | auto\_validated | boolean | ERP pieces matched the claim |
+| erp\_status | enum: pending, ok, no\_match, no\_data, price\_check | Where the claim stands against BOS (`docs/rules.md`, BOS) |
+| erp\_checked\_at | timestamp, null | Last BOS check |
 | account\_specialist\_id | FK users, null | Who should verify |
 | endorsed\_by, endorsed\_at | FK users, timestamp | The app checks that endorser and approver differ |
 | approved\_by, approved\_at | FK users, timestamp |  |
@@ -170,8 +172,9 @@ Unique on `shopify_order_name` + `dr_no`. Vouchify asks BOS once per order and k
 | id | bigint, PK |  |
 | request\_id | FK voucher\_requests |  |
 | item\_code | varchar(50) | `dr_item_code` |
-| pcs | int | Pieces claimed on this SKU |
-| price\_per\_pc | decimal(12,4) | `dr_unit_price × qty ÷ pcs` from the same ERP line: net columns, or the return columns when net is 0 |
+| pcs | int | Pieces returned on this SKU (`dr_ret_pcs`) |
+| item\_desc | varchar(255), null | The item's name from the BVAP view, copied at check time |
+| price\_per\_pc | decimal(12,4) | `dr_ret_amount ÷ dr_ret_pcs` of the BOS line |
 | amount | decimal(12,2) | pcs × price\_per\_pc, rounded |
 
 The lines are copied from the ERP when the request is checked, so a later ERP change never changes an approved amount.
@@ -233,7 +236,7 @@ The lines are copied from the ERP when the request is checked, so a later ERP ch
 | Column | Type | Note |
 | --- | --- | --- |
 | id | bigint, PK |  |
-| type | varchar(40) | erp\_check, shopify\_customers, shopify\_usage, sheet\_import |
+| type | varchar(40) | erp\_check, erp\_recheck, shopify\_customers, shopify\_usage, sheet\_import |
 | status | enum: running, done, failed |  |
 | started\_at, finished\_at | timestamps |  |
 | counts | json, null | e.g. rows read, created, skipped |
@@ -323,7 +326,7 @@ Each job runs on Laravel’s queue or scheduler, writes a `sync_runs` row, and a
 | Job | When it runs | What it does | Writes |
 | --- | --- | --- | --- |
 | LookupOrderDrs | Customer opens the claim form for an order | Asks the BOS API for the CRS order’s DRs (later: reads `net_delivered`) | `order_drs` |
-| CheckDrInErp | A request is filed or resent | Reads the DR’s lines, works out price per piece and the amount, compares pieces | `request_lines`, `pcs_erp`, `amount_computed`, `auto_validated` |
+| CheckDrInErp | Every minute for new or resent claims; waiting claims at the admin’s recheck times | Reads the DR’s BOS rows, compares returned pieces with the claim (rules: `docs/rules.md`, BOS) | `request_lines`, `pcs_erp`, `amount_computed`, `auto_validated`, `erp_status` |
 | CreateShopifyVoucher | A request is approved | Checks Shopify for the DR’s code first, then creates it: fixed amount, this customer only, 1 use, combines with order discounts, no end date | `vouchers` (pending → active, or failed) |
 | SendVoucherEmail | The code is active | Emails the code and amount to the customer | `vouchers.emailed_at` |
 | SyncVoucherUsage | Every hour | Asks Shopify which active codes were used, and on which order | `vouchers.used_at`, `used_order_name` |
@@ -342,7 +345,7 @@ Because the voucher code comes from the DR (`MAD004902`), a retry can never crea
 | Same, but different pieces | Both stay open on one DR; the AS picks the right one, and the other closes as covered by it |
 | The customer has no BOS code yet | The request is accepted and flagged “Customer code not mapped”; it cannot be auto-approved |
 | The DR’s `dr_cust_no` is not one of the customer’s codes | Filing is blocked; the customer is told to contact their AS |
-| The BOS API or the ERP has no data for the order yet | The request stays filed, marked “ERP data pending”; the job retries every hour, and the AS can still continue by hand |
+| The BOS API or the ERP has no data for the order yet | The request stays filed as `no_data`; the job rechecks at the admin’s recheck times, and the AS can still continue by hand |
 | Shopify refuses or times out | The voucher is marked failed with the error, the request stays approved, the job retries, and admins see it on the dashboard |
 | A returned request is never fixed | After 14 days the customer gets a reminder; the request stays returned until they act or an admin rejects it |
 

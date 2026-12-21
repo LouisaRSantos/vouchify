@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 5, ERP check (`CheckDrInErp`). Post the plan and wait for the OK before building.
+**Next:** Slice 6, review flow. Post the plan and wait for the OK before building. It must settle the auto-approve rule first (see slice 5's notes).
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -35,7 +35,13 @@ reorder or split them when planning.
   customer at `/requests/new` and see `/requests`. Ticket `RTV-<order digits>-<DR digits>`, a DR can be filed once, ever.
   Phone bar is now at most 4 tabs. Left for 4d: proof photos (`request_photos`), the phone's 3-step wizard.
   Left for the review slice: a request screen, an admin "reopen" button.
-- [ ] 5. ERP check (`CheckDrInErp`)
+- [x] 5. BOS check (done 2026-12-21, parts 5a and 5b): job `CheckDrInErp` runs from the scheduler every minute, reads BOS
+  (`erp`) and item names (`bvap`), sets `erp_status`, `pcs_erp`, `amount_computed`, `auto_validated`, copies the returned
+  lines to `request_lines`, logs a `request_events` row and a `sync_runs` row. Never moves a stage. Rules in `docs/rules.md`, BOS.
+  5b: rechecks at admin times (`bos_recheck_times`, `bos_recheck_days`) and a price limit (`bos_price_check_on`,
+  `bos_max_price_per_pc`); change them with `php artisan vouchify:set-setting`. Left for later: a Settings screen, the
+  "BOS: no data yet" chip on Requests (needs the user's OK), the customer-code check (customer slices), and slice 6
+  turning `ok` into approved. Open: does auto-approve still need the `auto_approve_limit` and a confirmed code? (`docs/rules.md`, Requests)
 - [ ] 6. Review flow: return, endorse, approve, covered, rejected
 - [ ] 7. Shopify voucher (`CreateShopifyVoucher`)
 - [ ] 8. Voucher email

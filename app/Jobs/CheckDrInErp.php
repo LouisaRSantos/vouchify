@@ -1,0 +1,162 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\RequestEvent;
+use App\Models\RequestLine;
+use App\Models\Setting;
+use App\Models\SyncRun;
+use App\Models\VoucherRequest;
+use App\Support\DrCheck;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Checks filed claims against BOS (the company ERP, read-only) and auto-validates the ones that match
+ * (docs/rules.md, BOS). It never changes a request's stage.
+ *
+ * Runs from the scheduler every minute, inline (no queue worker). Each run does:
+ *  - new claims (erp_status pending): always;
+ *  - waiting claims (no_data, no_match, still filed, younger than bos_recheck_days): only when a bos_recheck_times
+ *    time has passed since the last recheck run, so a missed cron tick never skips a check.
+ * Safe to run twice: a claim whose result did not change is only touched (one update, no event).
+ *
+ * Queries, per run: settings 1, last recheck 1, claims 1 per 200, then per 200 claims 1 BOS read (all their DRs at
+ * once), 1 item-name read, and per claim 3 writes (lines, request, event) or 1 when nothing changed.
+ * A run with nothing to do ends after 2 to 3 queries and writes no sync_runs row.
+ */
+class CheckDrInErp
+{
+    private const CHUNK = 200;
+
+    public function handle(): void
+    {
+        $s = [...Setting::DEFAULTS, ...Setting::pluck('value', 'key')->all()];
+        $now = now();
+        $recheck = $this->recheckDue((array) $s['bos_recheck_times'], $now);
+        $cutoff = $now->copy()->subDays((int) $s['bos_recheck_days']);
+        $cap = $s['bos_price_check_on'] ? bcadd((string) $s['bos_max_price_per_pc'], '0', 2) : null;
+
+        $run = null;
+        $counts = ['checked' => 0, 'ok' => 0, 'no_match' => 0, 'no_data' => 0, 'price_check' => 0, 'unchanged' => 0];
+
+        try {
+            VoucherRequest::query()
+                ->where('stage', 'filed')
+                ->where(fn ($q) => $q->where('erp_status', 'pending')
+                    ->when($recheck, fn ($q) => $q->orWhere(fn ($q) => $q
+                        ->whereIn('erp_status', ['no_data', 'no_match'])
+                        ->where('created_at', '>=', $cutoff))))
+                ->select('id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'erp_checked_at', 'pcs_erp', 'amount_computed')
+                ->chunkById(self::CHUNK, function (Collection $chunk) use (&$run, &$counts, $recheck, $cap, $now) {
+                    $run ??= SyncRun::create(['type' => $recheck ? 'erp_recheck' : 'erp_check', 'status' => 'running', 'started_at' => $now]);
+                    $this->check($chunk, $cap, $now, $counts);
+                });
+        } catch (Throwable $e) {
+            // Keep the cause, never the connection details that a query error appends.
+            $run?->update(['status' => 'failed', 'finished_at' => now(), 'counts' => $counts,
+                'error' => class_basename($e).': '.mb_substr(preg_replace('/\s*\(Connection:.*$/s', '', $e->getMessage()), 0, 500)]);
+
+            return;
+        }
+
+        $run?->update(['status' => 'done', 'finished_at' => now(), 'counts' => $counts]);
+    }
+
+    /** True when a configured time has passed today since the last recheck run. */
+    private function recheckDue(array $times, Carbon $now): bool
+    {
+        $due = collect($times)
+            ->map(fn ($t) => $now->copy()->setTimeFromTimeString($t))
+            ->filter(fn ($t) => $t->lte($now))
+            ->max();
+        if ($due === null) {
+            return false;
+        }
+
+        $last = SyncRun::where('type', 'erp_recheck')->max('started_at');
+
+        return $last === null || Carbon::parse($last)->lt($due);
+    }
+
+    /** @param Collection<int, VoucherRequest> $chunk */
+    private function check(Collection $chunk, ?string $cap, Carbon $now, array &$counts): void
+    {
+        // One BOS read for every DR of the chunk (dr_no is indexed). Select only the columns the check uses.
+        $bos = DB::connection('erp')->table('net_delivered')
+            ->whereIn('dr_no', $chunk->pluck('dr_no')->unique()->all())
+            ->get(['dr_no', 'dr_cust_no', 'dr_item_code', 'dr_ret_pcs', 'dr_ret_amount', 'dr_received_date'])
+            ->groupBy(fn ($row) => strtoupper($row->dr_no));
+
+        $results = $chunk->mapWithKeys(fn ($req) => [
+            $req->id => DrCheck::evaluate($req->pcs_claimed, $bos->get(strtoupper($req->dr_no), collect())->all(), $cap),
+        ]);
+
+        // Item names come from the BVAP item view. They are cosmetic: if it is down, the lines keep the code only.
+        $codes = $results->flatMap(fn ($r) => array_column($r['lines'], 'item_code'))->unique()->all();
+        try {
+            $names = $codes ? DB::connection('bvap')->table('vw_items_dbase')
+                ->whereIn('i_bositemcode', $codes)->pluck('i_ebtitemdesc', 'i_bositemcode')->all() : [];
+        } catch (Throwable) {
+            $names = [];
+        }
+
+        foreach ($chunk as $req) {
+            $r = $results[$req->id];
+            $counts['checked']++;
+
+            if ($req->erp_status === $r['status'] && $req->pcs_erp === $r['pcs_erp'] && $req->amount_computed === $r['amount']) {
+                VoucherRequest::whereKey($req->id)->update(['erp_checked_at' => $now]);
+                $counts['unchanged']++;
+
+                continue;
+            }
+
+            $rows = $bos->get(strtoupper($req->dr_no), collect());
+            $counts[$r['status']]++;
+
+            DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap) {
+                if ($req->erp_checked_at !== null) {
+                    RequestLine::where('request_id', $req->id)->delete(); // a recheck replaces the old lines
+                }
+                if ($r['lines']) {
+                    RequestLine::insert(array_map(fn ($l) => [...$l, 'request_id' => $req->id, 'item_desc' => $names[$l['item_code']] ?? null], $r['lines']));
+                }
+
+                VoucherRequest::whereKey($req->id)->update([
+                    'erp_status' => $r['status'],
+                    'erp_checked_at' => $now,
+                    'pcs_erp' => $r['pcs_erp'],
+                    'amount_computed' => $r['amount'],
+                    'auto_validated' => $r['status'] === 'ok',
+                ]);
+
+                RequestEvent::record($req->id, 'erp_checked', 'system', null, null, null, $this->note($req->pcs_claimed, $r, $cap), [
+                    'status' => $r['status'],
+                    'pcs_claimed' => $req->pcs_claimed,
+                    'pcs_erp' => $r['pcs_erp'],
+                    'amount' => $r['amount'],
+                    'max_price_per_pc' => $r['max_per_pc'],
+                    // Recorded only: the customer-code check waits for the customer slices, and a date mismatch never blocks.
+                    'bos_customer_codes' => $rows->pluck('dr_cust_no')->unique()->values()->all(),
+                    'bos_received_date' => $rows->first()?->dr_received_date,
+                    'date_matches' => $rows->isEmpty() ? null : (string) $rows->first()->dr_received_date === $req->dr_date->toDateString(),
+                ]);
+            });
+        }
+    }
+
+    private function note(int $claimed, array $r, ?string $cap): string
+    {
+        return match ($r['status']) {
+            'no_data' => 'DR not found in BOS (wrong DR, or not synced yet). It is rechecked on the schedule.',
+            'no_match' => $r['pcs_erp']
+                ? "BOS shows {$r['pcs_erp']} pcs returned on this DR; the claim is {$claimed} pcs."
+                : "BOS shows no returns on this DR; the claim is {$claimed} pcs.",
+            'price_check' => "Pieces match, but ₱{$r['max_per_pc']} per piece is over the ₱{$cap} limit. Held for the AS.",
+            default => "BOS shows {$r['pcs_erp']} pcs returned, the same as the claim. Auto-validated.",
+        };
+    }
+}
