@@ -165,7 +165,6 @@ class ShellTest extends TestCase
 
         // a screen appears in the nav as soon as its route exists, for the roles that hold its permission
         $this->screen('/vouchers', 'vouchers.index');
-        $this->screen('/people', 'team.index');
 
         $this->assertSame(['home', 'requests', 'vouchers', 'file'], $this->signedIn($as)->getJson('/api/me')->json('pages.*.key'));
         $this->assertSame(['home', 'requests', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
@@ -174,12 +173,11 @@ class ShellTest extends TestCase
     public function test_an_admin_sees_a_dashboard_where_others_see_home(): void
     {
         $admin = $this->userWithRole('admin');
-        $this->screen('/people', 'team.index');
 
         $pages = $this->signedIn($admin)->getJson('/api/me')->json('pages');
 
         $this->assertSame(['key' => 'home', 'label' => 'Dashboard', 'group' => 'Work', 'icon' => 'dash', 'url' => '/home'], $pages[0]);
-        $this->assertSame(['key' => 'team', 'label' => 'People and roles', 'group' => 'System', 'icon' => 'team', 'url' => '/people'], collect($pages)->firstWhere('key', 'team'));
+        $this->assertSame(['key' => 'team', 'label' => 'People and roles', 'group' => 'System', 'icon' => 'team', 'url' => '/team'], collect($pages)->firstWhere('key', 'team'));
     }
 
     public function test_the_find_egg_needs_a_built_request_list_and_the_permission(): void

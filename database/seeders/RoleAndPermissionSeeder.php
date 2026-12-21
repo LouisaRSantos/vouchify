@@ -9,7 +9,7 @@ use Illuminate\Database\Seeder;
 class RoleAndPermissionSeeder extends Seeder
 {
     /** @var array<string, array{string, string}> code => [name, group] */
-    private const PERMISSIONS = [
+    public const PERMISSIONS = [
         'requests.file' => ['File requests for a customer', 'Work'],
         'requests.verify' => ['Verify requests', 'Work'],
         'requests.approve' => ['Approve requests', 'Work'],

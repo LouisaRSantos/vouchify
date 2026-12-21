@@ -11,6 +11,7 @@ use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RequestDetailController;
 use App\Http\Controllers\RequestFixController;
 use App\Http\Controllers\RequestReviewController;
+use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/home');
@@ -46,6 +47,16 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
             Route::post('/', 'store');
             Route::patch('/{id}', 'update');
         });
+    });
+
+    // People and roles (slice 14a). The page is a shell; the people come from /api/team.
+    Route::middleware('can:users.manage')->group(function () {
+        Route::view('/team', 'team')->name('team.index');
+        Route::get('/api/team', [TeamController::class, 'index']);
+        Route::get('/api/team/roles', [TeamController::class, 'roles']);
+        Route::put('/api/team/roles/{role}/permissions/{code}', [TeamController::class, 'setPermission'])->whereNumber('role');
+        Route::post('/api/team', [TeamController::class, 'store']);
+        Route::patch('/api/team/{id}', [TeamController::class, 'update'])->whereNumber('id');
     });
 
     // The Shopify customer list (slice 11b). The page is a shell; the rows come from /api/customers.

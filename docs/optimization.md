@@ -7,6 +7,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - Max 200 ms server time per request on localhost.
   One exception: sign-in (`POST /login`) may take 600 ms, because the bcrypt check (cost 12) alone takes about
   300 ms. Security wins over speed there (user's decision, 2026-12-21). Its 3-query limit stays.
+  `POST /api/team` and a `PATCH /api/team/{id}` that sets a password may take 600 ms for the same reason (user's OK, 2026-12-21).
   The Google callback (`GET /auth/google/callback`) may take 1500 ms: it makes two calls to Google that we do not
   control (user's OK, 2026-12-21). Its 3-query limit stays. No other route gets an exception without the user's OK.
 - A module and its data on screen in under 1 second on localhost.
@@ -48,6 +49,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/dashboard` (`users.manage`) | 1 | requests grouped by period, stage, issue 1, the 20 open ones that waited longest 1 | 3 |
 | `GET /api/dashboard/eggs` | 1 | pcs per item (BOS lines) 1 | 2 |
 | `GET /api/dashboard/vouchers` | 1 | approvals grouped by day 1 | 2 |
+| `/team` shell, `GET /api/team` (`users.manage`) | 1 | shell 0; list: people joined to roles 1, roles 1 | 1, 3 |
+| `POST /api/team`, `PATCH /api/team/{id}` | 1 | add: insert 1, log 1. Change: log row first with INSERT ... SELECT (reads "before" in the same query) 1, update 1, in one transaction | 3 |
+| `GET /api/team/roles`, `PUT /api/team/roles/{role}/permissions/{code}` | 1 | matrix: permissions 1, roles with their codes 1. Switch: one write (INSERT ... SELECT or DELETE) 1, log 1 (none when nothing changed) | 3 |
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 
 - Auth is 1 query: the user row, by session id.

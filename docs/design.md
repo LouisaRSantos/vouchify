@@ -150,6 +150,11 @@ and email, then "Store code ..." and "ID ..." (the headers are hidden, as on Req
 Differences from the prototype for now: no City, Orders, Spent, Claims or Usable vouchers columns, no filter chips and no "Sync now" button
 (the sync is nightly and Shopify never runs from a page); the name does not open anything yet.
 
+## People and roles
+`/team`, the prototype's `team()` (slice 14a): one card, Name (avatar, name, email), Role, an Active switch and a pencil; the row opens a
+drawer (name, email on add only, role, password). Search is in the browser (the list is short). Off people are dimmed. On a phone the
+role moves under the email and the Role column goes. Under it, "What each role can do" (14b): permissions down in the seeder's order, roles across, one switch each, a "Role updated" toast; on a phone an Admin / Specialist / Logistics picker shows one role at a time. Your own role's "Manage users and roles" switch is disabled.
+
 ## The Dashboard
 Home for whoever holds `users.manage` (the nav calls it Dashboard; `/api/me` gives that page the `dash` icon and `shell.js` `isDash` decides, so the shell
 stays at 1 query and holds no data). `home.blade.php` + `dashboard.js` + `dashboard.css`, the prototype's `dash()` and its final cascade, animations kept:

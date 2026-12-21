@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** the order the user chose (2026-12-21): 14 (People and roles), 10a and 10b (RA endpoint and Covered), 15 (Customer BOS codes), 13 (System configuration). The user decides when to start each; no plan beyond 12 is approved yet. Slices 12 and 16 are done.
+**Next:** the order the user chose (2026-12-21): 10a and 10b (RA endpoint and Covered), 15 (Customer BOS codes), 13 (System configuration). The user decides when to start each; no plan beyond 12 is approved yet. Slices 12, 14 and 16 are done.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -77,7 +77,10 @@ reorder or split them when planning.
 - [ ] 13. System configuration (added by the user, 2026-12-21, runs beside slice 9): a Settings screen under System for the
   values that today need `php artisan vouchify:set-setting`. Investigate what belongs there, plan, then design and build.
   Plan not yet approved.
-- [ ] 14. People and roles (proposed 2026-12-21, not approved): the admin screen (the prototype's `team`) to create staff users and give a role (Admin, Account Specialist, Logistics), turn people on or off, and set what each role may do; every change logged. Needs the sign-in rule for new people (an initial password is the proposal). Customers are not users. Slices 10 and 12 match AS emails to users.
+- [x] 14. People and roles, in two parts (user's decisions 2026-12-21: initial password typed by the admin, reissue allowed, no delete)
+  - [x] 14a. People (done 2026-12-21): `/team` shell (1 query), `GET/POST /api/team`, `PATCH /api/team/{id}` (3 queries each; add and password changes may take 600 ms). Name, role, active switch, new password; log with before and after. No migration. Rules in `docs/rules.md`, Roles. Checked in headless Chromium, desktop and phone.
+  - [x] 14b. What each role can do (done 2026-12-21): the switches card on `/team`; `GET /api/team/roles` and `PUT /api/team/roles/{role}/permissions/{code}` (3 queries each). Rules in `docs/rules.md`, Roles. Checked in headless Chromium, desktop and phone.
+  - original proposal: the admin screen (the prototype's `team`) to create staff users and give a role (Admin, Account Specialist, Logistics), turn people on or off, and set what each role may do; every change logged. Needs the sign-in rule for new people (an initial password is the proposal). Customers are not users. Slices 10 and 12 match AS emails to users.
 - [ ] 15. Customer BOS codes (proposed 2026-12-21, not approved): table `customer_bos_codes` filled from the imported DRs (`dr_cust_no` in BOS, unconfirmed), a screen to confirm or map the rest, then the customer-code check and the "code is confirmed" condition for auto-approve. Needs the open item "AS per customer".
 - [x] 16. In-place navigation (done 2026-12-21, one slice, 120 ms fade by the user's choice; no new routes, a swap costs the page shell's 1 query; rules in `docs/design.md`, Layout and navigation; was asked as "14", but 14 and 15 are already taken in **Next**):
   moving between admin modules swaps the content area with `fetch` instead of reloading the page. Sidebar, bottom bar and

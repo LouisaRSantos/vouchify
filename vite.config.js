@@ -22,6 +22,7 @@ export default defineConfig({
                 'resources/js/customers.js',
                 'resources/js/dashboard.js',
                 'resources/js/file.js',
+                'resources/js/team.js',
             ],
             refresh: true,
         }),

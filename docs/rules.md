@@ -10,6 +10,14 @@ Business rules, one place each. Tables, columns, the stage table, background job
   unassigned one. Customers will see only their own (waits for customer sign-in). The list and the request screen both follow this.
 - Customers never see the words BOS or ERP, anywhere (screens, emails). They see the system's result in general
   terms, like "Checked by the system" or "Auto validated". Staff screens may say BOS.
+- People and roles (slice 14a, user's decisions 2026-12-21): admins (`users.manage`) add staff with a name, email, role and an initial
+  password they hand over, change a person's name, role or password (reissue), and turn people on or off. No delete. Nobody can switch
+  themselves off or change their own role (so there is always an active admin). An imported inactive person is activated here and given a
+  password. Changing a role does not move the requests an AS owns. Customers are not users. Every change is in `activity_logs`
+  (`user.created`, `user.updated` with before and after; a password is logged only as changed). Role permissions (slice 14b): the card "What each role can do" switches one permission for one role, at once, with a
+  `role.permission_changed` log row (before and after; a switch already in that state changes and logs nothing). A person cannot
+  switch off `users.manage` on their own role. The three roles are fixed: creating roles waits for the Open item "Extra staff roles".
+  "The endorser cannot approve" is a rule in code, not a switch.
 - Customer sign-in is undecided. Do not build it until asked.
 
 ## Requests
