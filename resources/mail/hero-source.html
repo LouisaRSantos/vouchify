@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8">
+<!-- Source of the four email hero images (resources/mail/hero-*.png). Open with #received, #returned, #rejected or
+     #voucher, screenshot at 600x210 with --force-device-scale-factor=2, save as hero-<name>.png. -->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:600px;height:210px;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
+.hero{position:relative;width:600px;height:210px;overflow:hidden;text-align:center;padding-top:24px}
+.received,.returned{background:#ff9a00}.rejected{background:#ff8391}.voucher{background:#2b1a0d}
+.brand{font:700 13px Arial;letter-spacing:.14em;text-transform:uppercase;color:#2b1a0d;opacity:.8}
+.voucher .brand{color:#ff9a00;opacity:1}
+.egg{position:absolute;left:50%;bottom:-24px;width:112px;height:140px;margin-left:-56px;background:#fff8ec;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;box-shadow:inset -10px -12px 0 #f4e3c8,0 8px 0 rgba(43,26,13,.12)}
+.gold{background:#ffd34d;box-shadow:inset -10px -12px 0 #f0a800,0 0 0 8px rgba(255,211,77,.25),0 0 0 18px rgba(255,211,77,.12)}
+.egg i{position:absolute;display:block}
+.eye{width:9px;height:12px;background:#2b1a0d;border-radius:50%;top:62px}.l{left:36px}.r{right:36px}
+.smile{left:44px;top:84px;width:24px;height:12px;border-bottom:4px solid #2b1a0d;border-radius:0 0 24px 24px}
+.sad{left:44px;top:90px;width:24px;height:12px;border-top:4px solid #2b1a0d;border-radius:24px 24px 0 0}
+.mid{left:44px;top:92px;width:24px;height:4px;background:#2b1a0d;border-radius:4px}
+.badge{position:absolute;width:44px;height:44px;border-radius:50%;background:#2b1a0d;color:#fff;font:700 24px/44px Arial;text-align:center;left:calc(50% + 40px);top:62px;box-shadow:0 0 0 4px #fff}
+.spark{position:absolute;color:#fff;font-size:20px}.voucher .spark{color:#ffd34d}
+.show{display:none}
+</style>
+<div class="hero" id="h"></div>
+<script>
+const k = location.hash.slice(1) || 'received';
+const face = {received:'<i class="smile"></i>', returned:'<i class="mid"></i>', rejected:'<i class="sad"></i>', voucher:'<i class="smile"></i>'}[k];
+const badge = {received:'&#10003;', returned:'!', rejected:'&#10005;', voucher:''}[k];
+const sparks = k==='received'
+  ? '<span class="spark" style="left:210px;top:60px">&#10022;</span><span class="spark" style="right:200px;top:90px;font-size:14px">&#10022;</span>'
+  : k==='voucher' ? '<span class="spark" style="left:190px;top:56px">&#10022;</span><span class="spark" style="right:180px;top:80px;font-size:14px">&#10022;</span><span class="spark" style="left:230px;top:130px;font-size:12px">&#10022;</span>' : '';
+const h = document.getElementById('h');
+h.className = 'hero ' + k;
+h.innerHTML = '<div class="brand">Bounty Eggs</div>' + sparks +
+  '<div class="egg' + (k==='voucher' ? ' gold' : '') + '"><i class="eye l"></i><i class="eye r"></i>' + face + '</div>' +
+  (badge ? '<div class="badge" style="' + (k==='returned' ? 'background:#ff8391;color:#2b1a0d' : '') + '">' + badge + '</div>' : '');
+</script>

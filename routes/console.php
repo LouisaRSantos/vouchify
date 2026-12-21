@@ -2,6 +2,7 @@
 
 use App\Jobs\CheckDrInErp;
 use App\Jobs\CreateShopifyVoucher;
+use App\Jobs\SendRequestEmails;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,3 +16,6 @@ Schedule::job(new CheckDrInErp)->name('check-dr-in-erp')->everyMinute()->without
 
 // Shopify codes (docs/shopify.md): makes the code of every approved request, at most 10 a run, retries failures.
 Schedule::job(new CreateShopifyVoucher)->name('create-shopify-voucher')->everyMinute()->withoutOverlapping(10);
+
+// Customer emails (docs/rules.md, Customer emails): received, returned, rejected, voucher. At most 10 a run, retries failures.
+Schedule::job(new SendRequestEmails)->name('send-request-emails')->everyMinute()->withoutOverlapping(10);

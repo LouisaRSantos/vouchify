@@ -33,7 +33,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Reject and reopen (slice 6d, permission `requests.close`, Admin only by default): a request that is filed, returned or
   endorsed can be rejected with a reason (required). A request that is approved or later is never rejected: a voucher code
   may exist. A rejected request is reopened to filed (BOS result kept). The DR stays used up after a reject: reopening is
-  the only way back. Emails for these wait for slice 8.
+  the only way back. The customer is emailed for a reject (Customer emails).
 - RA (auto-created) requests need AS approval only and skip Logistics.
   An RA request and a customer claim on the same DR resolve with "Covered by".
 - Review actions (user's decisions, 2026-12-21). A customer request goes customer > account specialist > Logistics:
@@ -64,6 +64,17 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Looped Shopify writes are allowed here only up to 10 codes a run (user's OK, 2026-12-21). Nothing else is bulk.
 - Customers never see the code in Vouchify until the voucher is `active` (the email, slice 8).
 - Known gaps (user's decision): no dashboard alert for failed vouchers, and no button to retry by hand after 5 attempts.
+
+## Customer emails (slice 8, user's decisions 2026-12-21)
+- Job `SendRequestEmails` (scheduler, every minute, at most 10 a run) reads `request_events` and mails the customer: `filed` -> received
+  (customer-filed only), `returned` -> returned (the remarks), `rejected` -> rejected (the reason), `code_created` -> voucher (code and
+  amount). Approval alone sends nothing: the voucher email follows within a minute. Endorse, send back, fix, reopen send nothing.
+- No controller sends mail. `request_emails` (unique `event_id`) means an event is mailed once. A failure keeps the error, retries after
+  15 minutes, up to 5 attempts. Events older than 2 days and `source = import` requests are never mailed (the sheet import must not mail anyone).
+  The voucher mail sets `vouchers.emailed_at`; every send writes an `emailed` event.
+- From `MAIL_FROM_ADDRESS` (cPanel mailbox). Short and direct: instructions only where needed (reply to this email). Never says BOS or ERP.
+  The hero image per kind (`resources/mail/hero-*.png`, source `hero-source.html`) is embedded in the message, so no public address is needed.
+- Left out: the "Shop now" button (no public store address yet), an animated egg, Filipino copy.
 
 ## Logging
 - Every request state change writes a `request_events` row: who, what, when, from and to stage.

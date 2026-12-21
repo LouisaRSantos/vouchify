@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** Slice 8 (voucher email, `SendVoucherEmail`); the user decides when. Slice 7 is done.
+**Next:** Slice 9 (usage sync, `SyncVoucherUsage`); the user decides when. Slice 8 is done.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -63,7 +63,7 @@ reorder or split them when planning.
   - [x] 6d. Fix and resend, Reject, Reopen (done 2026-12-21, one slice): Fix and resend opens the filing form filled in at `/requests/{id}/fix` (`POST /api/requests/{id}/fix`, 3 queries; back to filed, BOS check again, ticket kept). Reject (admin, before approval, reason required) and Reopen (to filed) through the review route; new permission `requests.close` (migration `000009`, Admin only). "Covered" moves to slice 10.
 - [x] 7. Shopify voucher (done 2026-12-21, one slice by the user's choice): `vouchers` table (migration `000010`), `Voucher` model, `App\Support\Shopify` (token cached 23 h, retry on 401, find, create, customer by email, delete), `App\Support\VoucherCode` (`MAD004902`), job `CreateShopifyVoucher` on the scheduler every minute (max 10 codes a run, retry after 15 min, 5 attempts). `approved` becomes `issued`, event `code_created`; a failure keeps the request `approved` with `code_failed`. Rules in `docs/rules.md`, Vouchers. Live test passed (a 1-peso `TEST-VOUCHIFY` code for the tester, deleted). No new routes. **Known gaps (user's decision):** no dashboard alert for failed vouchers, no manual retry after 5 attempts, the code is not shown on any screen. Needs `SHOPIFY_*` in `.env` (set).
 - [x] 7b. Live updates (done 2026-12-21, user's request between slices): `GET /api/pulse` (2 queries), `pulse.js` polls every 30 s while the tab is visible and active, the list and Dashboard reload on a change, the open request refreshes quietly. Index on `voucher_requests.updated_at`. Rules in `docs/optimization.md`, Polling. Left out: the bell and nav badges (notifications), toasts, the Used status (slice 9 adds vouchers to the stamp).
-- [ ] 8. Voucher email
+- [x] 8. Customer emails (done 2026-12-21, one slice): job `SendRequestEmails` (scheduler every minute, 10 a run) mails received, returned, rejected and voucher (code and amount) from `request_events`; table `request_emails` (migration `000012`, once per event, retry after 15 min, 5 attempts); `RequestMail` + one view with a hero egg image per kind embedded in the message (`resources/mail/`). Mailbox on the cPanel server (`MAIL_*` set). No routes, no controller changes. Rules in `docs/rules.md`, Customer emails. Left out: "Shop now" button (needs the public store address), animated egg, a dashboard alert for emails that keep failing.
 - [ ] 9. Usage sync (`SyncVoucherUsage`)
 - [ ] 10. RA scan (`ScanErpReturns`)
 - [ ] 11. Customer refresh (`RefreshShopifyCustomers`)
