@@ -45,6 +45,11 @@ Business rules, one place each. Tables, columns, the stage table, background job
   (`CRS45500` + `MADBDR0000037690` = `RTV-45500-37690`). Built when the request is filed and stored in `ticket_no`.
   The order reference is required when filing.
 - Whoever endorses a request cannot approve it.
+- **Needs you** (slice 25, one rule, `VoucherRequest::needsYou`): a *filed* request needs anyone who can endorse (`requests.endorse`); an *endorsed*
+  one needs anyone who can approve (`requests.approve`) and did not endorse it. Only requests the person may see count (the scope above). Someone who can
+  do neither has no "Needs you". It drives the staff Home (heading, chip, list `?stage=me`, the **Up next** card = the oldest such request by filing
+  date) and the phone's Home badge (`counts.home` in `/api/me`; the admin's Home is the Dashboard, so no badge). The Dashboard's "need you" is the same rule.
+  Not applied: the prototype hides an RA request while a customer claim on the same DR is open (`CoverRaRequests` already closes one of such a pair).
 - Stages: filed (To verify) -> returned or endorsed -> approved -> issued (Ready) -> used.
   Side exits: covered, rejected. RA requests go straight to approved.
 - Fix and resend (slice 6d): a returned request is corrected by staff for the customer (`requests.edit`; an AS only their own)

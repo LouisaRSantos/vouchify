@@ -28,7 +28,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | JSON endpoint | 1 | up to 2 | 3 |
 | Sign-in submit | 0 | find user, `last_login_at`, log | 3 |
 | Sign-out | 1 | log | 2 |
-| `GET /api/me` (the shell's nav and account) | 1 | 0 warm, +1 when the role cache is cold | 1 (2 cold) |
+| `GET /api/me` (the shell's nav and account) | 1 | 0 warm, +1 when the role cache is cold; +1 for the Home badge `counts.home` of someone who can act and has no Dashboard (slice 25) | 1 (2 cold; 2 warm and 3 cold with the badge) |
 | Google redirect | 0 | none | 0 |
 | Google callback | 0 | find user, `last_login_at`, log | 3 |
 | Reference page shell (`/issues`, `/reasons`) | 1 | 0 | 1 |
@@ -38,7 +38,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/requests/options` | 1 | the staff who can verify 1 (issue types from the cache) | 2 |
 | `POST /api/customers` | 1 | new: insert + log. Existing: failed insert + select | 3 |
 | `POST /api/requests` | 1 | insert request + event. A DR already filed: failed insert + select its ticket | 3 |
-| `GET /api/requests` | 1 | counts per stage (and matches for the search) 1, one page of 10 (sorted, filtered) 1; scoped to the user's own requests without `requests.every` | 3 |
+| `GET /api/requests` | 1 | counts per stage (and matches for the search, and "Needs you" via `?stage=me`) 1, one page of 10 (sorted, filtered) 1; scoped to the user's own requests without `requests.every` | 3 |
 | `GET /api/requests/{id}` | 1 | the request joined with customer and specialist 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |
 | `GET /api/requests/{id}/history` | 1 | visibility and Previous / Next position in one query 1, the events 1 | 3 (2 for a hidden id: 404) |
 | `POST /api/requests/{id}/review` | 1 | one guarded update (stage, who may see it, endorser) 1, event 1. Refused: update 0 rows + 1 read | 3 |
@@ -64,6 +64,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `POST /api/requests/{id}/photos` (`requests.add`, one file, 2 MB) | 1 | one guarded `INSERT ... SELECT` (right stage, allowed person, under 6 files; 0 rows = 409, the file is removed). A refusal by the file checks (type, size) is 1 | 2 (1 for a refused file) |
 | `GET /api/requests/{id}/photos` (`requests.view`) | 1 | the uploaded files joined to the request's visibility 1 (a hidden request gives an empty list) | 2 |
 | `GET /api/photos/{id}` (`requests.view`; the file is read from disk, no cache header: `no-store` stays) | 1 | the file joined to visibility 1; 404 for a hidden, deleted or missing file | 2 |
+| `GET /api/staff/home` (`requests.view`; the Up next card, slice 25b) | 1 | the oldest request that needs this person, joined to its customer, with the first image proof as a subselect 1 (none for someone who cannot act) | 2 (1) |
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 
 - Auth is 1 query: the user row, by session id.

@@ -172,7 +172,7 @@ class RequestController extends Controller
 
     /**
      * One page of 10, newest first unless sorted. ?q= searches ticket, order, DR and customer name; ?page= pages;
-     * ?stage= is a chip (review, logistics, returned, issued, used, closed) or `auto`; ?sort= is name, issue, t, amt or
+     * ?stage= is a chip (review, logistics, returned, issued, used, closed), `auto`, or `me` (what needs this person, slice 25); ?sort= is name, issue, t, amt or
      * stage with ?dir=asc|desc. `counts` is for the chips (not narrowed by the search), `total` is what matches.
      * The Logistics chip's number is what waits for Logistics; its tab lists every endorsed request, Pending first,
      * each item with `logistics` = pending, approved or sent_back.
@@ -194,10 +194,19 @@ class RequestController extends Controller
             ->whereNull('r.deleted_at')
             ->when($own, fn ($query) => $query->where(VoucherRequest::mine($request->user()->id, 'r.')));
 
-        // 1: how many per stage (per auto-validated flag, and whether it was ever endorsed), and how many match the search
+        // 1: how many per stage (per auto-validated flag, and whether it was ever endorsed), how many match the search, and
+        // how many need this person (VoucherRequest::needsYou: the Staff Home's "Needs you", the same rule as the Dashboard)
+        $need = VoucherRequest::needsYou($request->user(), 'r.');
+        [$meSql, $meArgs] = $need ?? ['0 = 1', []];
         $rows = $base()
             ->groupBy('r.stage', 'r.auto_validated', DB::raw('r.endorsed_at is not null'))
-            ->selectRaw(($q === '' ? 'r.stage, r.auto_validated as auto, (r.endorsed_at is not null) as e, count(*) as n, count(*) as hit' : "r.stage, r.auto_validated as auto, (r.endorsed_at is not null) as e, count(*) as n, sum(case when {$match} then 1 else 0 end) as hit"), $q === '' ? [] : $args)
+            ->selectRaw(
+                'r.stage, r.auto_validated as auto, (r.endorsed_at is not null) as e, count(*) as n, '
+                .($q === '' ? 'count(*) as hit, ' : "sum(case when {$match} then 1 else 0 end) as hit, ")
+                ."sum(case when {$meSql} then 1 else 0 end) as me, "
+                .($q === '' ? 'sum(case when '.$meSql.' then 1 else 0 end) as me_hit' : "sum(case when {$match} and {$meSql} then 1 else 0 end) as me_hit"),
+                $q === '' ? [...$meArgs, ...$meArgs] : [...$args, ...$meArgs, ...$args, ...$meArgs],
+            )
             ->get();
         $counts = [];
         $hits = [];
@@ -212,6 +221,10 @@ class RequestController extends Controller
         $hits['logistics'] = (int) $tab->sum('hit');
         $counts['auto'] = (int) $rows->where('auto', 1)->sum('n');
         $hits['auto'] = (int) $rows->where('auto', 1)->sum('hit');
+        if ($need) { // someone who can neither endorse nor approve has no "Needs you": ?stage=me then lists All
+            $counts['me'] = (int) $rows->sum('me');
+            $hits['me'] = (int) $rows->sum('me_hit');
+        }
 
         $stage = (string) $request->query('stage', '');
         $total = $hits[$stage === '' ? 'all' : $stage] ?? $hits['all'];
@@ -235,6 +248,7 @@ class RequestController extends Controller
             ->when($stage === 'logistics', fn ($query) => $query->whereNotNull('r.endorsed_at')->whereIn('r.stage', self::TAB_LOGISTICS))
             ->when(isset(self::GROUPS[$stage]) && $stage !== 'logistics', fn ($query) => $query->whereIn('r.stage', self::GROUPS[$stage] ?: ['-']))
             ->when($stage === 'auto', fn ($query) => $query->where('r.auto_validated', true))
+            ->when($stage === 'me' && $need, fn ($query) => $query->whereRaw($meSql, $meArgs))
             ->when($sort !== null, fn ($query) => $query->orderBy($sort, $request->query('dir') === 'desc' ? 'desc' : 'asc'))
             ->when($sort === null && $stage === 'logistics', fn ($query) => $query->orderByRaw("case r.stage when 'endorsed' then 0 else 1 end")) // Pending first
             ->orderByDesc('r.id')
@@ -262,7 +276,14 @@ class RequestController extends Controller
             'page' => $page,
             'pages' => $pages,
             'total' => $total,
-            'counts' => $counts,
+            'counts' => $counts + ['me' => null], // null: this person cannot act, so there is no "Needs you"
+            // the one stage this person acts on alone: the Staff Home leaves its chip out (it is what "Needs you" shows)
+            'own' => match (true) {
+                $need === null => '',
+                $request->user()->hasPermission('requests.endorse') && ! $request->user()->hasPermission('requests.approve') => 'review',
+                $request->user()->hasPermission('requests.approve') && ! $request->user()->hasPermission('requests.endorse') => 'logistics',
+                default => '',
+            },
         ]);
     }
 

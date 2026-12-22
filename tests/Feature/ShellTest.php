@@ -186,7 +186,7 @@ class ShellTest extends TestCase
         $logistics = $this->userWithRole('logistics');
 
         // requests.view opens the list (the AS sees their own, Logistics every request); a role with neither is covered in RequestAccessTest
-        $this->signedIn($as)->getJson('/api/me')->assertJsonPath('find', true)->assertJsonPath('counts', []);
+        $this->signedIn($as)->getJson('/api/me')->assertJsonPath('find', true)->assertJsonPath('counts.home', 0);
         $this->signedIn($logistics)->getJson('/api/me')->assertJsonPath('find', true);
     }
 

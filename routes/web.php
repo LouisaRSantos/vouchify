@@ -16,6 +16,7 @@ use App\Http\Controllers\RequestResendController;
 use App\Http\Controllers\RequestReviewController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TeamController;
+use App\Http\Controllers\StaffHomeController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/home');
@@ -112,6 +113,7 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::get('/api/requests/reasons', [RequestReviewController::class, 'reasons']);
         Route::post('/api/requests/{id}/review', [RequestReviewController::class, 'store'])->whereNumber('id');
         Route::post('/api/requests/{id}/cover', [RequestReviewController::class, 'cover'])->whereNumber('id'); // slice 10b
+        Route::get('/api/staff/home', StaffHomeController::class); // the staff Home's "Up next" card (slice 25b)
         Route::post('/api/requests/{id}/resend', [RequestResendController::class, 'store'])->whereNumber('id')->middleware('can:vouchers.resend'); // slice 18b
     });
 

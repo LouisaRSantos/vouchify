@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\VoucherRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /**
  * GET /api/me: who is signed in and which pages they can open. The staff shell reads it to draw the nav.
- * Queries: 1 (auth) when the role cache is warm, 2 when cold. Pages come from config/pages.php and the
+ * Queries: 1 (auth) when the role cache is warm, 2 when cold; +1 for the Home badge of someone who can act and has no Dashboard
+ * (slice 25), so at most 3. Pages come from config/pages.php and the
  * role's cached permissions, so this never looks at a role name.
  */
 class MeController extends Controller
@@ -31,6 +33,14 @@ class MeController extends Controller
             $pages[] = ['key' => $page['key'], 'label' => $label, 'group' => $page['group'], 'icon' => $icon, 'url' => route($page['route'], [], false)];
         }
 
+        $counts = [];
+        if (! $user->hasPermission('dashboard.view') && $user->hasPermission('requests.view') && Route::has('requests.index')) {
+            $waiting = VoucherRequest::needingQuery($user); // null when this person can neither endorse nor approve
+            if ($waiting) {
+                $counts['home'] = $waiting->count(); // 1 query
+            }
+        }
+
         return response()->json([
             'name' => $user->name,
             'email' => $user->email,
@@ -38,8 +48,9 @@ class MeController extends Controller
             'pages' => $pages,
             // the phone bar's egg: Find, once there is a request list to search
             'find' => Route::has('requests.index') && $user->can('requests.view'),
-            // badge numbers by page key, e.g. ['requests' => 3]; nothing to count until those screens exist
-            'counts' => (object) [],
+            // badge numbers by page key. `home` (slice 25) is what waits for this person, on the phone's Home tab; the admin's
+            // Home is the Dashboard, which has its own bar, so the admin gets none and this costs no query for them
+            'counts' => (object) $counts,
         ]);
     }
 }

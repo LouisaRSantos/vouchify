@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One claim on one DR. Soft delete only (docs/vouchify-phase1.md). Money is a decimal string, never a float.
@@ -48,7 +50,44 @@ class VoucherRequest extends Model
     }
 
     /**
-     * The ticket number: RTV-, the order's digits, then the DR's last digits without leading zeros.
+     * "Needs you" (slice 25), the one rule behind the Staff Home, the Requests list's `?stage=me` and the phone badge: a filed
+     * request waits for someone who can endorse; an endorsed one waits for someone who can approve and did not endorse it.
+     * (The Dashboard's `need` is the same rule, worked out over its grouped rows.) A SQL condition and its bindings, with $p
+     * the table alias like 'r.'; null when this person can do neither, so nothing ever needs them.
+     *
+     * @return array{0: string, 1: list<int>}|null
+     */
+    public static function needsYou(User $user, string $p = ''): ?array
+    {
+        $parts = [];
+        $bind = [];
+        if ($user->hasPermission('requests.endorse')) {
+            $parts[] = "{$p}stage = 'filed'";
+        }
+        if ($user->hasPermission('requests.approve')) {
+            $parts[] = "({$p}stage = 'endorsed' and ({$p}endorsed_by is null or {$p}endorsed_by <> ?))";
+            $bind[] = $user->id;
+        }
+
+        return $parts ? ['('.implode(' or ', $parts).')', $bind] : null;
+    }
+
+    /**
+     * The requests this person can see that need them, oldest first; null when nothing can. Alias `r`, not deleted.
+     * Without requests.every only their own (self::mine).
+     */
+    public static function needingQuery(User $user): ?Builder
+    {
+        $need = self::needsYou($user, 'r.');
+
+        return $need === null ? null : DB::table('voucher_requests as r')
+            ->whereNull('r.deleted_at')
+            ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(self::mine($user->id, 'r.')))
+            ->whereRaw($need[0], $need[1]);
+    }
+
+    /**
+     * The ticket number: RTV-,the order's digits, then the DR's last digits without leading zeros.
      * CRS45500 + MADBDR0000037690 gives RTV-45500-37690. Null when either has no usable digits, or it will not
      * fit the column.
      */

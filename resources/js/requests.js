@@ -21,8 +21,10 @@ const COLS = [['name', 'Request'], ['issue', 'Issue'], ['t', 'Filed'], ['amt', '
 
 Alpine.data('reqs', () => ({
     chips: CHIPS,
-    options: OPTIONS,
     cols: COLS,
+    home: false, // the Staff Home (data-home="1"): the list opens on Needs you and a chip row sits above it
+    own: '', // the stage this person acts on alone (the Home leaves its chip out)
+    next: undefined, // the Home's Up next card: undefined while loading, null when nothing waits (GET /api/staff/home)
     items: null, // null while loading (the page shows skeleton rows)
     counts: null,
     q: '',
@@ -38,11 +40,51 @@ Alpine.data('reqs', () => ({
     timer: 0,
 
     init() {
-        // the Dashboard links here with ?stage= (a chip it knows); anything else is ignored
-        const s = new URLSearchParams(location.search).get('stage');
-        if (OPTIONS.some((o) => o[0] === s) || CHIPS.some((c) => c[0] === s)) this.stage = s;
+        this.home = this.$el.dataset.home === '1';
+        if (this.home) {
+            this.stage = 'me'; // someone who can act lands on what needs them (corrected after the first answer when they cannot)
+        } else {
+            // the Dashboard links here with ?stage= (a chip it knows); anything else is ignored
+            const s = new URLSearchParams(location.search).get('stage');
+            if (s === 'me' || OPTIONS.some((o) => o[0] === s) || CHIPS.some((c) => c[0] === s)) this.stage = s;
+        }
         this.load();
+        if (this.home) this.loadNext();
         startPulse();
+    },
+
+    // The Up next card. Not part of load(): a search, a chip or a page of the list does not change it. A failed call leaves
+    // the card as it was (the list shows its own error).
+    async loadNext() {
+        const r = await call('GET', '/api/staff/home');
+        if (r?.ok) this.next = r.data.next;
+        else this.next ??= null;
+    },
+
+    // opens the request: a popup with the sidebar layout, else its page (as a row of the list does)
+    openNext() {
+        const id = this.next.id;
+        dispatchEvent(this.side ? new CustomEvent('rq-open', { detail: id }) : new CustomEvent('go', { detail: `/requests/${id}` }));
+    },
+
+    // the select's choices; "Needs you" first, but only for someone who can act
+    get options() {
+        return this.counts?.me == null ? OPTIONS : [['me', 'Needs you'], ...OPTIONS];
+    },
+
+    // the Home's chip row (prototype staff()): Needs you, All, then the stages except the one this role acts on alone
+    get tabs() {
+        const c = this.counts;
+        return [...(c?.me == null ? [] : [['me', 'Needs you', 'me']]), ...CHIPS.filter((x) => x[0] !== this.own)];
+    },
+
+    // the Home's heading: what waits for you, or (a person who cannot act) how many are in progress
+    get heading() {
+        const c = this.counts;
+        if (!c) return ' ';
+        const n = c.me ?? c.review + c.logistics + c.returned;
+        const word = n === 1 ? 'request' : 'requests';
+        return c.me == null ? `${n} ${word} in progress` : n ? `${n} ${word} waiting for you` : 'You’re all caught up';
     },
 
     async load() {
@@ -58,7 +100,11 @@ Alpine.data('reqs', () => ({
             this.items ??= [];
             return;
         }
-        ({ items: this.items, counts: this.counts, page: this.page, pages: this.pageCount, total: this.total } = r.data);
+        ({ items: this.items, counts: this.counts, page: this.page, pages: this.pageCount, total: this.total, own: this.own } = r.data);
+        // someone who cannot act has no Needs you: the server listed everything, so the chip just goes to All
+        if (this.stage === 'me' && this.counts.me == null) this.stage = '';
+        // the phone's Home tab shows the same number (the shell's /api/me gave it at page load)
+        if (this.home && this.me?.counts && this.counts.me != null) this.me.counts.home = this.counts.me;
     },
 
     // a new search, stage or sort starts again at page 1

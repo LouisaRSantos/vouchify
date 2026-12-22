@@ -115,7 +115,7 @@ prototype, until the slice that needs them:
   **Logistics tab (user's request, 2026-12-21):** lists every request that was ever endorsed (not rejected or covered), Pending first,
   with a "Logistics" column (Pending blue, Approved green, Sent back red, the existing chip colours). The chip's number counts only
   what waits for Logistics. On a phone the decision chip sits under the status chip. Other tabs are unchanged.
-  Differences for now: "Used" shows 0 until vouchers exist, no "From RA" filter until RA, the header keeps a
+  The stage select also has "Needs you" for someone who can act (`/requests?stage=me`; slice 25). Differences for now: "Used" shows 0 until vouchers exist, no "From RA" filter until RA, the header keeps a
   "File a request" button (the prototype's admin has none), and the chip counts do not change with the search (the
   footer total does).
 
@@ -167,6 +167,18 @@ BOS codes (slice 15c, the prototype has no screen for it, so it follows this lis
 row that opens a drawer (a bottom sheet on a phone): the customer, each code with where it came from, a Confirmed or Not confirmed chip,
 Confirm / Unconfirm and Remove (the first click asks "Sure? Remove"), and an "Add a code" form (code, optional branch). Staff only.
 
+## Items
+`items.blade.php` + `items.js` + `items.css` (the prototype-v2 `itemsPage()`, slice 19b), a shell with no data: `GET /api/items` fills it (`items.view`,
+Admin only by default; read only, user's decisions 2026-12-22). Title, four totals (Items with "N claimed", Claims "on N items", Pieces claimed,
+Refunded in pesos; 2 by 2 on a phone), search (name, code, type), chips All and Claimed with counts, and a card with sortable headers (Item, Type,
+Claims, Pieces, Amount, Last claimed; Unit is plain text). A row is the item's egg (tinted white, salted or brown from its name), the name and the BOS
+code in monospace, the type, "CAS of 360", claims, "25 pcs", the amount and the last claimed date; 25 a page, started on Amount, biggest first.
+"Showing 1–25 of 699. Product info comes from the BOS item master, last synced 22 Dec, 1:45 pm. Claim info is counted from Vouchify requests."
+Under 1100 px the Type and Last claimed columns go; on a phone a row is two lines (item and amount, then code and "2 claims"). A row opens a drawer
+(a bottom sheet on a phone): the item, Product info (code, name, type, unit "CAS, 360 eggs") and Claim info (times claimed, pieces, total amount, last
+claimed). Differences from the prototype, by the user's decisions: no Active or Inactive (no chips, no Status column, no switch), no Sync from BOS
+button and no "Latest claims" yet (slice 19c). Amount says what the rules say (BOS line amounts, `docs/rules.md`, Items).
+
 ## People and roles
 `/team`, the prototype's `team()` (slice 14a): one card, Name (avatar, name, email), Role, an Active switch and a pencil; the row opens a
 drawer (name, email on add only, role, password). Search is in the browser (the list is short). Off people are dimmed. On a phone the
@@ -177,6 +189,19 @@ role moves under the email and the Role column goes. Under it, "What each role c
 each row a label with one line of help on the left and its control on the right (a peso field, a switch, time chips with an add-time
 field, a days field); stacked on a phone. A field saves when it loses focus, a switch at once, with a "Saved" toast; a refused value
 shows its message under the label and the field goes back. Turning the sheet sync on asks first.
+
+## The staff Home
+Home for staff without `dashboard.view` (Account Specialist, Logistics; the prototype's `staff()`, slice 25). `home.blade.php` with the same `reqs` component as
+the Requests list (`requests.js`, `data-home="1"`), a shell with no data: `GET /api/requests` and `GET /api/staff/home` fill it. Heading "N requests waiting for
+you" ("1 request"), or "You’re all caught up"; for someone who can neither endorse nor approve, "N requests in progress". Under it a row of stage chips with
+counts (`.stages`, a coloured dot per stage): **Needs you** (only for someone who can act; the Home opens on it), All, then To verify, Logistics, Returned, Ready, Used,
+without the one stage the person acts on alone (Logistics: Logistics; an AS can both endorse and approve, so nothing is left out). Below: left, the Requests list card
+(`partials/request-list`, with the stage select, which has a "Needs you" option); right, the **Up next** card: the oldest request that needs you, with its first image
+proof (a PDF gets no picture), customer, "N pcs, issue", "DR, filed N days ago", one amber line when BOS does not agree with the claim ("BOS shows 4 pcs returned, the
+claim is 6."; "BOS has no record of this DR yet."; "A price in BOS is over the limit."), and **Verify RTV-…** (a filed request) or **Check DR for RTV-…** (an endorsed one).
+"Nothing needs you right now" when empty. A row or the button opens the request (popup with the sidebar layout, else its page). Phone: the chips scroll sideways, Up next
+sits above the list with a 2:1 picture, and the Home tab carries the waiting count. Differences from the prototype: tickets (RTV-…) where it says VR-n; no "Latest
+activity" card for someone who can neither endorse nor approve (there is no activity feed); the admin keeps the Dashboard (rule in `docs/rules.md`, Requests, Needs you).
 
 ## The Dashboard
 Home for whoever holds `dashboard.view` (the nav calls it Dashboard; `/api/me` gives that page the `dash` icon and `shell.js` `isDash` decides, so the shell

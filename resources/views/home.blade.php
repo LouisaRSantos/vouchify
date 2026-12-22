@@ -6,7 +6,7 @@
 @push('assets')
     {{-- before shell.js: the "dash" and "request" components must exist when Alpine starts. Who sees the Dashboard is decided
          by /api/me (isDash in shell.js), so this shell stays at 1 query and holds no permission data. --}}
-    @vite(['resources/js/dashboard.js', 'resources/js/request.js', 'resources/css/lists.css', 'resources/css/requests.css', 'resources/css/request.css', 'resources/css/dashboard.css'])
+    @vite(['resources/js/dashboard.js', 'resources/js/requests.js', 'resources/js/request.js', 'resources/css/lists.css', 'resources/css/requests.css', 'resources/css/request.css', 'resources/css/dashboard.css'])
 @endpush
 
 @section('content')
@@ -132,8 +132,55 @@
         </div>
         @include('partials.request-popup')
     </div></template>
-    {{-- Placeholder until the real home is built. The title comes from the nav (Home). --}}
-    <template x-if="pages.length && !isDash">
+    {{-- The staff Home (slice 25; the prototype's staff()): what waits for you, the stage chips and the Requests list. No data
+         here: requests.js reads GET /api/requests. Needs the Requests page, so a person without it gets the placeholder below. --}}
+    <template x-if="pages.length && !isDash && pages.some((p) => p.key === 'requests')"><div>
+        <div class="band" x-data="reqs" data-home="1" @rq-changed.window="load(); loadNext()">
+            <h1 x-text="heading" aria-live="polite">&nbsp;</h1>
+            <div class="stages" role="group" aria-label="Filter by stage">
+                <template x-for="t in tabs" :key="t[0]">
+                    <button type="button" :aria-pressed="stage === t[0]" @click="pick(t[0])">
+                        <i class="sdot" :class="'s-' + t[0]" x-show="t[0] && t[0] !== 'me'"></i>
+                        <b x-text="counts?.[t[2]] ?? ''"></b><span x-text="t[0] === 'me' ? 'Needs you' : t[1]"></span>
+                    </button>
+                </template>
+            </div>
+            <div class="two work" :class="counts && counts.me == null && 'solo'">
+                <div class="stack">
+                    <div class="mod">@include('partials.request-list')</div> {{-- .mod: the list's phone rows and card styles hang on it --}}
+                </div>
+                {{-- Up next (the prototype's .upn): the oldest request that needs you. Only for someone who can act. --}}
+                <div class="stack nxt" x-show="!counts || counts.me != null">
+                    <div class="sheet upn sk" x-show="next === undefined" aria-hidden="true"><i class="s"></i><i></i><i class="s"></i></div>
+                    <template x-if="next">
+                        <div class="sheet upn">
+                            <h2>Up next</h2>
+                            <button type="button" class="upp" @click="openNext()" :aria-label="'Open ' + next.ticket" x-show="next.photo">
+                                <img :src="'/api/photos/' + next.photo" alt="" loading="lazy">
+                            </button>
+                            <div class="upw-who">
+                                <i class="ava" x-text="initials(next.customer)"></i>
+                                <div>
+                                    <h3 x-text="next.customer"></h3>
+                                    <p x-text="next.pcs + (next.pcs === 1 ? ' pc, ' : ' pcs, ') + next.issue.toLowerCase()"></p>
+                                    <p class="mute"><span x-text="next.dr + ', filed ' + age(next.filed_at).toLowerCase()"></span></p>
+                                </div>
+                            </div>
+                            <p class="upw" x-show="next.warning" x-text="next.warning"></p>
+                            <button type="button" class="btn" @click="openNext()" x-text="next.action + ' ' + next.ticket"></button>
+                        </div>
+                    </template>
+                    <div class="sheet" x-show="next === null && counts && counts.me != null">
+                        <h2>Nothing needs you right now</h2>
+                        <p>New requests show up here when it’s your turn.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @include('partials.request-popup')
+    </div></template>
+    {{-- Placeholder for a person who cannot open the Requests page. The title comes from the nav (Home). --}}
+    <template x-if="pages.length && !isDash && !pages.some((p) => p.key === 'requests')">
         <div class="band">
             <h1 x-text="title"></h1>
             <div class="card placeholder">

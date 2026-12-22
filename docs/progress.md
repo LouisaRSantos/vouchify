@@ -192,7 +192,10 @@ list, the request screen with its review actions, Fix and resend, the Logistics 
 the phone Find, and every customer screen (no customer sign-in, no customer role, no customer guard). The voucher code is shown on no screen.
 Run order is not decided. Proposed: finish 19, then 25 to 29 (staff, no decisions needed), then 20 to 24, then 30 to 35 once customer
 sign-in is decided. The user sets **Next**.
-- [ ] 25. Staff Home (AS and Logistics; prototype `staff()`, `home0`, `queued`). The admin keeps the Dashboard.
+- [x] 25. Staff Home (done 2026-12-22, in two parts, 25a then 25b, the user's OK to run both in a row; done out of order, **Next** stays 19b; AS and Logistics; prototype `staff()`, `home0`, `queued`). The admin keeps the Dashboard.
+  - 25a: the "Needs you" rule (`VoucherRequest::needsYou`, `needingQuery`; `docs/rules.md`, Requests), `GET /api/requests` gained `counts.me`, `own` and `?stage=me` (still 3 queries), `/api/me` gained `counts.home` (the phone's Home tab badge; +1 query, so 2 warm and 3 cold, none for the admin), the Home screen (heading, chips, the list as the shared `partials/request-list`). The stage select got the prototype's `.cap select` rule (beside the search).
+  - 25b: `GET /api/staff/home` (`StaffHomeController`, 2 queries) and the Up next card. The BOS warning says "returned", as `CheckDrInErp::note` does (BOS counts returned pieces). Tests: `StaffHomeTest` (14). `docs/design.md`, The staff Home. Left out: the RA-pair hiding of the prototype, the admin's "stuck over 3 days" badge, the "Latest activity" card. Known, not from this slice: the request popup throws `you_endorsed` of null in the console (see slice 16); the Home now loads the popup too.
+  - Original proposal, kept for the record:
   - Heading "N requests waiting for you" / "You're all caught up" (people who can endorse or approve), else "N requests in progress"; stage chips
     with counts, **Needs you** first, the chip for the role's own stage left out (it is the same list); the Requests list below; an **Up next** card:
     the oldest waiting request with its first proof photo, customer, pieces and issue, DR, how long ago it was filed, a one-line BOS mismatch

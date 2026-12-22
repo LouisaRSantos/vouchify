@@ -68,7 +68,7 @@ class RequestListTest extends TestCase
         $counts = $this->list()->json('counts');
 
         $this->assertSame(
-            ['review' => 2, 'logistics' => 1, 'returned' => 1, 'issued' => 1, 'used' => 1, 'closed' => 2, 'all' => 9, 'auto' => 0],
+            ['review' => 2, 'logistics' => 1, 'returned' => 1, 'issued' => 1, 'used' => 1, 'closed' => 2, 'all' => 9, 'auto' => 0, 'me' => 3],
             $counts,
         );
     }
