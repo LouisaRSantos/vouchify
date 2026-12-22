@@ -3,6 +3,11 @@
 The source is `docs/design/prototype.html`, a clickable demo with sample data. Its CSS and markup are the
 visual spec. Its JS logic is not: the app uses Blade shells, Alpine and `fetch` to JSON endpoints.
 
+`docs/design/prototype-v2.html` (added 2026-12-22) is the same prototype plus six system modules: Items, Settings, Users, Roles,
+Audit logs and API logs (slices 18 to 24 in `docs/progress.md`). For those six screens, and the sidebar and role permissions that
+go with them, v2 is the spec; everywhere else the two files are the same. The sections People and roles and Settings below describe
+what is built today and are rewritten in the slice that replaces them.
+
 ## The rule
 The built app must look and behave like the prototype. Any visual or UX difference needs the user's OK
 first. "Simpler" or "lighter" is not a reason to change the look. When this doc and the prototype
@@ -48,7 +53,8 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   an **Appearance** row (Light, Dark, Auto; Auto follows the device and is the default), then **Log out**. Tighter than the prototype (user's request, 2026-12-21): 22 rem wide, a slim header, 2.75 rem rows. The choice is
   kept in the browser (`localStorage` `vouchify-theme`, no query) and applied by a head script before first paint.
   The login page stays light in every case, as in the prototype. The store link and Language rows come with later slices. Prototype pages: Home (Dashboard for admin),
-  Orders, Requests, Vouchers, Customers, RA records, File a request, Reference data, People and roles, Activity.
+  Orders, Requests, Vouchers, Customers, RA records, File a request, Items, Issue types, Return reasons, Settings, Users, Roles,
+  Audit logs, API logs (v2; People and roles and Activity of the first prototype are replaced).
 - **In-place navigation (slice 16):** a click on a link inside the app fetches that page, loads the scripts and styles it needs,
   and swaps only `<main>` (120 ms fade-in; none with reduced motion; the old screen stays until the new one is ready). Sidebar, bar,
   top bar and menus stay; the address, title, nav highlight and Back / Forward follow. Not swapped (normal load): Ctrl, Cmd, Shift or

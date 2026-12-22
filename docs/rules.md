@@ -214,3 +214,22 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
 - **AS per customer.** Is each customer assigned one fixed AS?
 - **Extra staff roles.** Finance, read-only viewer, others?
 - **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.
+- **System modules (slices 18 to 24, asked 2026-12-22).** Answer the one that touches the slice you start:
+  - *Permissions (18):* default grants per role: keep today's seeder grants (proposed; no one gains or loses anything) or follow the
+    prototype's (it takes file, edit, endorse and approve away from Admin). Reject and Reopen (`requests.close`) have no place in the
+    prototype's list: keep it as an extra? Who sees the admin Dashboard instead of Home (today `users.manage`; the prototype says role
+    Admin, but code never checks role names)? `vouchers.resend` has no feature behind it: skip it?
+  - *Items (19):* what `vw_items_dbase` holds besides code and name (type, unit, pieces per unit; no pack size is ever assumed, see
+    Money). What does Inactive do, since a claim never names an item? Proposal: only hides it from the Items filters and the Dashboard's
+    "Which eggs", past claims never change.
+  - *Settings (20):* which of the prototype's extra fields are real: system name, company name, voucher expiry (30, 60, 90 days or never),
+    "combine with order discounts" (today codes never expire and combine), "flag requests with no move after N days" (and what it
+    flags), returned-request reminder days (same as the item above), email on/off, sender name, reply-to (the mailbox address is `MAIL_*`
+    in `.env`). Each one that is real changes a job. Save bar or the current save on blur? Do the connection tests and Run now queue a job
+    (proposed)?
+  - *Users (21):* keep the admin typing the initial password (decided in slice 14a), or switch to the prototype's email link
+    ("Send a password reset link")? The link needs a token table, a public set-password page and a mail.
+  - *Audit logs (23):* merge `request_events` into the list with `activity_logs` (the prototype shows both, kinds Request and Voucher) or
+    show only `activity_logs`? Export size cap and format.
+  - *API logs (24):* may calls be deleted after 90 days (the prototype's footnote) when other logs never are? Which calls are logged:
+    every ERP read of the check job, or one row per run? Retry means "queue the job again".

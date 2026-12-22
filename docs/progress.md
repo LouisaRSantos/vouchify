@@ -1,6 +1,9 @@
 # Progress
 
-**Next:** nothing is queued. The user decides what comes next. Slices 10 to 17 are done.
+**Next:** slice 18, Detailed permissions (see "System modules from `docs/design/prototype-v2.html`" below). Slices 10 to 17 are done.
+Slices 18 to 24 are the system modules of `docs/design/prototype-v2.html`, to be done in that order (19 to 24 need 18's permission
+codes). Post the plan and wait for the user's OK, as always. Before planning a slice, ask the user the matching questions in
+`docs/rules.md`, Open (System modules). When a slice is done, set **Next** to the following number (18 -> 19 ... 24 -> nothing queued).
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -86,3 +89,89 @@ reorder or split them when planning.
   moving between admin modules swaps the content area with `fetch` instead of reloading the page. Sidebar, bottom bar and
   top bar stay; the URL and Back button keep working; each screen's script must start and clean up (polling, popups,
   listeners). Checked in headless Chromium, desktop and phone. Left out: nav count badges do not refresh on a swap. Known, not from this slice: the empty-state request popup throws `you_endorsed` of null in the console.
+
+## System modules from `docs/design/prototype-v2.html` (proposed 2026-12-22, nothing built, plans need the user's OK)
+The prototype v2 is the first prototype plus six modules (Items, Settings, Users, Roles, Audit logs, API logs) and a new permission model.
+Everything else in it is the same as `prototype.html`. Sidebar groups: Work; Reference data (Items, Issue types, Return reasons);
+System (Settings, Users, Roles, Audit logs, API logs). The old `/team` (People and roles) is replaced by Users and Roles; "Activity" becomes
+Audit logs. Each slice follows `docs/workflow.md` (plan with a query table, then stop). Rules go to `docs/rules.md` and the look to
+`docs/design.md` when the slice is built, not before. Open questions for these slices are in `docs/rules.md`, Open.
+- [ ] 18. Detailed permissions (foundation, no new screen). Prototype: `MODS()`, `ACL0()`, `OLD`.
+  - Permission codes become `page.action`: `view`, `add`, `edit`, never `delete` (records are turned off or closed), plus a few extras
+    (`requests.endorse`, `requests.approve`, `requests.every`, `settings.run`, `logs.export`, `api.retry`). Pages: dashboard, requests,
+    vouchers, customers, ras, items, issues, reasons, settings, users, roles, logs, api.
+  - A migration maps today's flat codes to the new ones, per role, so nobody gains or loses a thing (`requests.file` to `requests.add`,
+    `requests.view_all` to `requests.every`, `users.manage` to `users.*` and `roles.*`, `settings.manage` to `settings.*`, and so on),
+    and removes the old codes. Gates and `config/pages.php` use the new codes. The seeder grants new codes once, as slice 4 did.
+  - Built-in rules in code, not switches: Add or Edit turns View on; turning View off removes the page's other actions; everyone keeps
+    `dashboard.view` and their own requests; an admin keeps `users`, `roles` and `settings` (view, edit), so the system always has an admin;
+    the endorser can never approve.
+  - Only create a code for a feature that exists (`vouchers.resend` and `requests.close`, reject and reopen, need a decision first).
+  - Done when: every existing screen and route behaves exactly as before, tests green, `docs/rules.md` Roles and `docs/vouchify-phase1.md`
+    (`permissions`) show the new codes. No routes, no screens.
+- [ ] 19. Items (`/items`, group Reference data, first in the group). Prototype: `itemsPage`, `itemRows`, `itemView`.
+  - New table `items` (code, name, type, unit, pieces per unit, `active`, `synced_at`), filled by a job from the BOS item view `vw_items_dbase`
+    (connection `bvap`, read only, nightly and on **Sync from BOS**). The button only queues the job: a page never calls BOS.
+  - Screen: four totals (Items, Claims, Pieces claimed, Refunded), search, chips All / Active / Inactive / Claimed with counts, sortable
+    table (Item with shell picture and code, Type, Unit, Claims, Pieces, Amount, Last claimed, Status), a drawer with product info, an
+    Active switch (`items.edit`), claim info and the latest 5 claims. "Last synced" line.
+  - Claim numbers are counted from `request_lines` (BOS returned lines per item, as the Dashboard's "Which eggs" does) and the voucher amounts.
+    Budget watch: the list is 2 data queries at most (items, one grouped count over `request_lines`); cache if it cannot fit.
+  - Routes: `GET /items`, `GET /api/items`, `PATCH /api/items/{code}` (active), `POST /api/items/sync`; every change logged.
+  - Needs answers first: which columns the view really has (type, unit, pieces per unit) and what "inactive" does (see Open).
+- [ ] 20. Settings, rebuilt to the prototype (`/settings`, replaces the slice 13 screen). Prototype: `setPage`, `SET`, `JOBS`, `ctl`.
+  - Left section list on desktop, a sticky chip row on a phone, one section at a time: General, Vouchers, Approvals, Email, Connections,
+    Background jobs. A save bar ("N unsaved changes", Save, Discard) with a dot on sections that changed; a viewer role sees it read only
+    (`settings.view`, `settings.edit`, `settings.run`).
+  - Keeps the six values of slice 13 (auto-approve limit, BOS price check, max price per piece, recheck times, recheck days, sheet sync) and
+    their rules (`SettingRules`, cached, logged with before and after). The save model changes from "save on blur" to the save bar:
+    the user must OK that, since it is a UX change.
+  - Connections: Shopify, ERP (BOS), BOS order API. **Test** queues a job and the card shows its last result (a page never calls
+    Shopify or BOS). Background jobs: name, when it runs, last run (from `sync_runs`) with OK or Failed, **Run now** (`settings.run`, queues
+    the job), an on/off for jobs that have a switch. Never any secret on the page.
+  - Not built unless decided (see Open): system name, company name, time zone (fixed `Asia/Manila`, shown read only), voucher expiry,
+    "combine with order discounts", "flag requests with no move after N days", returned-request reminder days, email on/off, sender name,
+    reply-to. Several change how vouchers or mail already behave.
+  - Left over from before: a Settings link for people without `settings.edit` (now they get the read-only view).
+- [ ] 21. Users (`/users`, replaces the people half of `/team`). Prototype: `usersPage`, `userRows`, `userForm`, the add drawer.
+  - List: search, chips All / role / Turned off with counts, avatar, name, "You", email, role with icon, Active or Turned off, last sign-in
+    ("Never signed in"), a row that opens an edit drawer (a bottom sheet on a phone). Add user drawer with role cards that describe each role.
+  - Edit drawer: name, role, "Can sign in" switch, a note when it is your own account (own role and sign-in locked, as today), a
+    read-only note and disabled fields for `users.view` without `users.edit`. Every change logged with before and after.
+  - Keeps the user's decisions of slice 14a: the admin types the initial password, reissue allowed, no delete. The prototype's
+    "They get an email with a link" and "Send a password reset link" need a decision (see Open).
+  - The roles' "N people" button on the Roles screen opens this list filtered by role.
+  - Routes: `GET /users`, then `GET/POST /api/users`, `PATCH /api/users/{id}` (moved from `/api/team`; the 600 ms exception for password hashing
+    moves with them). `/team` keeps only the roles card until slice 22.
+- [ ] 22. Roles (`/roles`, replaces the roles card of `/team`). Prototype: `rolesPage2`, `rSync`, the `data-acl` handlers.
+  - Roles list (icon, name, people count, "N of M pages") and a detail card: view, add, edit boxes per page, an extras column
+    (Endorse or return, Approve amounts, See every customer, Run jobs, Export, Retry failed calls), a search box over pages and actions,
+    **Select all** per group and per column that only touches the rows on screen, locked boxes with a lock icon, customers shown only the
+    "Work" pages (staff pages say "Staff only"), a legend saying there is no delete, and a "Compare all roles side by side" table.
+  - Each box saves at once with a "Permission updated" toast and a log row (before and after); bulk actions log one row with the count.
+    Rules are those of slice 18, enforced in the server, not in the page.
+  - Routes: `GET /roles`, `GET /api/roles`, `PUT /api/roles/{role}/permissions/{code}`, `PUT /api/roles/{role}/permissions` (bulk, one
+    transaction). Budget watch: 3 queries each; the permission cache is cleared once per write. `/team` and its nav item are removed.
+  - Creating new roles still waits for the Open item "Extra staff roles".
+- [ ] 23. Audit logs (`/logs`, `logs.view`, replaces the unbuilt "Activity" page). Prototype: `auditPage`, `auditRows`, `auditView`.
+  - One read-only, append-only list of every change: when ("Today", "Yesterday"), who (avatar and role, or the system), what happened, the
+    request number (opens it), a kind chip (Request, Voucher, Users, Roles, Settings, System). Four totals (changes today, by people, by
+    the system, admin changes in 7 days), search (person, action, VR number), Who (everyone, people only, system only, one person),
+    period (today, 7, 30 days, all time), kind chips with counts, "Show 50 more". A drawer shows the entry, a Before / After table built
+    from `meta`, and "Entry #n. Audit entries can't be edited or removed, not even by admins." No edit or delete route exists.
+  - Export CSV (`logs.export`): the filtered period, never more than a set number of rows. It is itself logged.
+  - Data: `activity_logs` plus `request_events` (whether to merge both is an Open item). Needs a `kind` the screen can filter on (derived
+    from the action prefix, or a column added by migration) and server paging (the prototype's 200-entry shortcut is not used).
+    Budget watch: auth 1, one query for the page (union or one source), one for the counts.
+  - Routes: `GET /logs`, `GET /api/logs`, `GET /api/logs/{id}`, `GET /api/logs/export`.
+- [ ] 24. API logs (`/api-logs`, `api.view`). Prototype: `apiPage`, `apiRows`, `apiView`, `seedApi`.
+  - New table `api_logs` (system Shopify, ERP or Email; call name; endpoint text; status code; duration ms; ok; request id; masked request and
+    response JSON; `created_at`). Written by the code that already makes those calls: `App\Support\Shopify` (token, find, create, usage,
+    customers), the ERP reads in `CheckDrInErp` and the backfill, and the mail send. Keys, secrets, tokens and full customer IDs are masked
+    before saving. A Shopify answer of 200 with `userErrors` counts as failed.
+  - Screen: four totals (Calls and Failed in 24 h, Average time, BOS order API Off), search (call, code, request), chips All / Shopify / ERP /
+    Email / Errors with counts, table (Time, System, Call with endpoint, Result chip, Took, Request), the latest 100, a drawer with Sent and
+    Received, a note for 200-with-errors, and **Retry** for failed calls (`api.retry`) that queues the same job again, not a raw replay.
+  - A prune job deletes calls older than 90 days (needs the user's OK: other logs are never deleted, see Open).
+  - Routes: `GET /api-logs`, `GET /api/api-logs`, `GET /api/api-logs/{id}`, `POST /api/api-logs/{id}/retry`. The page itself never calls Shopify or BOS.
+  - Budget watch: log writes happen in jobs, never in a page request; list plus counts in 2 data queries.
