@@ -141,13 +141,19 @@ Business rules, one place each. Tables, columns, the stage table, background job
   the code is found; best effort, Shopify only shows recent orders) and the request `issued` -> `used`, with a `code_used`
   event. A code Shopify no longer knows stays `active` with the error saved. A Shopify failure changes nothing; the next hour
   retries. Once used, a voucher never goes back. Customers are not emailed about it.
-- Vouchers screen (slice 26a, `vouchers.view`, user's decisions 2026-12-22): `GET /api/vouchers` lists only `active` (shown as Ready) and `used` vouchers of
+- Vouchers screen (slices 26a and 26b, `vouchers.view`, user's decisions 2026-12-22): `GET /api/vouchers` lists only `active` (shown as Ready) and `used` vouchers of
   requests that are not deleted; a pending or failed one has no code to hand out. Who sees which: `requests.every` (Admin, Logistics) sees all, anyone
   else only the vouchers of requests they may see (`VoucherRequest::mine`, as the request list); the status totals are scoped the same way. The three
   totals (All issued, Ready to use, Used: amount and count) follow the search, so they always match the list. Search covers code, customer name, email and
   the order that used it. A used voucher whose order Shopify no longer shows (`used_order_name` is best effort) shows "Used" with the date and no order.
   The code is shown to staff only, here and in the drawer; **Copy code** is always there, **Resend email** only for a Ready voucher on an `issued` request
   to someone with `vouchers.resend` (the route of slice 18b decides the rest). The page writes nothing and never calls Shopify.
+  Filters (26b): `?customers=` (up to 50 ids; the rest are ignored, junk is dropped), `?days=7|30|90` ("the last 7 days" is today and the 6 days before, in
+  `Asia/Manila`; any other number means any time); they join the search in narrowing the three totals. The Customer picker (`GET /api/vouchers/customers`)
+  lists the customers that have a voucher the person may see, by name, 30 at most, with what each can still use (`active` amounts) and how many vouchers; typing
+  narrows it by name or email. By customer (`?view=customers`) gives one row per customer, with their vouchers under the status and filters in force: how many,
+  the total, what is usable and what is used; biggest usable first, then biggest total, 10 a page. Opening a group reads that customer's tickets
+  (`?customers=ID&per=50`), the newest 50: a customer with more says so and points to the List view, where more can be read page by page.
 
 ## Customer emails (slice 8, user's decisions 2026-12-21)
 - Job `SendRequestEmails` (scheduler, every minute, at most 10 a run) reads `request_events` and mails the customer: `filed` -> received

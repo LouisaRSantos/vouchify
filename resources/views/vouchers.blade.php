@@ -9,7 +9,7 @@
 @endpush
 
 @section('content')
-    {{-- No data here: vouchers.js reads GET /api/vouchers. Markup follows the prototype's vouchDesk() (slice 26a: the list; pickers and By customer come in 26b). --}}
+    {{-- No data here: vouchers.js reads GET /api/vouchers. Markup follows the prototype's vouchDesk() (slice 26a the list, 26b the pickers and By customer). --}}
     <div class="band">
         <div class="mod" x-data="voucherList">
             <div class="mh">
@@ -37,8 +37,28 @@
                         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 .01 0M16 16l5 5"/></svg>
                         <input type="search" x-model="q" @input="search()" aria-label="Search code, name or order" placeholder="Search code, name or order" autocomplete="off">
                     </div>
+                    <button type="button" class="pk" :class="{ on: customers.length }" aria-haspopup="dialog" @click="openPick('c')">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.500 3.500-6 8-6s8 2.500 8 6"/></svg>
+                        <span x-text="customers.length > 1 ? customers.length + ' customers' : customers.length ? customers[0].name : 'Customer'">Customer</span>
+                        <svg class="ic dn" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                    </button>
+                    <button type="button" class="pk" :class="{ on: days }" aria-haspopup="dialog" @click="openPick('d')">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v15H5zM5 10h14M9 3v4M15 3v4"/></svg>
+                        <span x-text="days ? dayLabel(days) : 'Issued'">Issued</span>
+                        <svg class="ic dn" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                    </button>
+                    <div class="sg" role="group" aria-label="View">
+                        <button type="button" :aria-pressed="view === 'list'" @click="setView('list')"><span>List</span></button>
+                        <button type="button" :aria-pressed="view === 'who'" @click="setView('who')"><span>By customer</span></button>
+                    </div>
                 </div>
-                <table class="mt vl">
+                <div class="chips" x-show="chipList.length" x-cloak>
+                    <template x-for="c in chipList" :key="c.key">
+                        <button type="button" class="chp" :aria-label="'Remove filter: ' + c.text" @click="c.drop()"><span x-text="c.text"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                    </template>
+                    <button type="button" class="vclr" @click="clearFilters()">Clear all</button>
+                </div>
+                <table class="mt vl" x-show="view === 'list'">
                     <thead>
                         <tr>
                             <template x-for="c in cols" :key="c[0]">
@@ -68,12 +88,43 @@
                         </template>
                         <template x-if="vouchers && !vouchers.length">
                             <tr class="none"><td colspan="6">
-                                <span x-show="q.trim() || status">No voucher matches. Try another search or status.</span>
-                                <span x-show="!q.trim() && !status">No vouchers yet. Approved requests show up here.</span>
+                                <span x-show="filtered">No vouchers match these filters. <button type="button" class="vclr" @click="clearFilters(true)">Clear all filters</button></span>
+                                <span x-show="!filtered">No vouchers yet. Approved requests show up here.</span>
                             </td></tr>
                         </template>
                     </tbody>
                 </table>
+                {{-- By customer: one group per customer; opening one reads that customer's tickets (GET /api/vouchers?customers=ID&per=50). --}}
+                <div class="vgs" x-show="view === 'who'" x-cloak>
+                    <template x-for="i in (groups ? 0 : 4)" :key="i"><div class="vg sk" aria-hidden="true"><i></i></div></template>
+                    <template x-for="g in groups ?? []" :key="g.id">
+                        <div class="vg" :class="{ open: g.id in openG }">
+                            <button type="button" class="vgh" :aria-expanded="g.id in openG" @click="toggleGroup(g)">
+                                <i class="ava" x-text="ini(g.name)"></i>
+                                <span class="vn"><b x-text="g.name"></b><small x-text="plural(g.n)"></small></span>
+                                <span class="vb"><span class="bar"><i :style="'width:' + share(g) + '%'"></i></span><small x-text="peso(g.used) + ' used'"></small></span>
+                                <span class="va"><b x-text="peso(g.usable)"></b><small>still usable</small></span>
+                                <svg class="ic dn" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                            </button>
+                            <div class="vgb" x-show="g.id in openG" x-cloak>
+                                <p class="mute" x-show="openG[g.id] === null">Loading…</p>
+                                <div class="tks">
+                                    <template x-for="v in openG[g.id]?.items ?? []" :key="v.id">
+                                        <button type="button" class="tk" :class="{ used: v.used }" @click="open(v)">
+                                            <span><small x-text="v.customer"></small><b x-text="peso(v.amount)"></b><em x-text="v.code"></em></span>
+                                            <span><span x-text="v.used ? 'Used' : 'Ready'"></span><span x-text="v.used ? (v.used_at ? short(v.used_at) : '') : 'to use'"></span></span>
+                                        </button>
+                                    </template>
+                                </div>
+                                <p class="mute" x-show="openG[g.id] && openG[g.id].total > openG[g.id].items.length" x-text="'Showing the latest ' + openG[g.id].items.length + ' of ' + num(openG[g.id].total) + '. Pick this customer in the List view to see them all.'"></p>
+                            </div>
+                        </div>
+                    </template>
+                    <p class="none pad" x-show="groups && !groups.length">
+                        <span x-show="filtered">No vouchers match these filters. <button type="button" class="vclr" @click="clearFilters(true)">Clear all filters</button></span>
+                        <span x-show="!filtered">No vouchers yet. Approved requests show up here.</span>
+                    </p>
+                </div>
                 <p class="err pad" role="alert" x-show="err" x-text="err"></p>
                 <p class="ft" role="status">
                     <span x-text="foot"></span>
@@ -84,6 +135,58 @@
                     </span>
                 </p>
             </div>
+
+            {{-- The Customer picker: who has vouchers, with what each can still use. A pick applies at once. --}}
+            <dialog class="drawer" x-ref="pickC" aria-labelledby="pkc-h" @click="$event.target === $el && $el.close()">
+                <form novalidate @submit.prevent>
+                    <div class="dh">
+                        <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.500 3.500-6 8-6s8 2.500 8 6"/></svg></span>
+                        <h2 id="pkc-h">Customer</h2>
+                        <button type="button" @click="$refs.pickC.close()" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                    </div>
+                    <div class="fields">
+                        <div class="find">
+                            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 .01 0M16 16l5 5"/></svg>
+                            <input type="search" x-model="pq" @input="searchPick()" aria-label="Search customers" placeholder="Search name or email" autocomplete="off">
+                        </div>
+                        <div class="pkl">
+                            <template x-for="c in pickRows" :key="c.id">
+                                <label>
+                                    <input type="checkbox" :checked="picked(c.id)" @change="toggle(c)">
+                                    <i class="ava" x-text="ini(c.name)"></i>
+                                    <span><b x-text="c.name"></b><small x-text="c.usable === null ? 'Picked' : peso(c.usable) + ' usable'"></small></span>
+                                </label>
+                            </template>
+                            <p class="mute" x-show="pickList === null">Loading…</p>
+                            <p class="mute" x-show="pickList && !pickRows.length">No customer by that name.</p>
+                            <p class="mute" x-show="pickList && pickList.length >= 30">Showing the first 30. Type to find others.</p>
+                        </div>
+                    </div>
+                    <div class="foot">
+                        <button class="btn alt" type="button" x-show="customers.length" x-cloak @click="clearCustomers()">Clear</button>
+                        <button class="btn" type="button" @click="$refs.pickC.close()">Done</button>
+                    </div>
+                </form>
+            </dialog>
+
+            {{-- The Issued picker: any time, or the last 7, 30 or 90 days. --}}
+            <dialog class="drawer" x-ref="pickD" aria-labelledby="pkd-h" @click="$event.target === $el && $el.close()">
+                <form novalidate @submit.prevent>
+                    <div class="dh">
+                        <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v15H5zM5 10h14M9 3v4M15 3v4"/></svg></span>
+                        <h2 id="pkd-h">Issued</h2>
+                        <button type="button" @click="$refs.pickD.close()" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                    </div>
+                    <div class="fields">
+                        <fieldset class="pkl">
+                            <legend>Issued</legend>
+                            <template x-for="d in dayChoices" :key="d[0]">
+                                <label><input type="radio" name="vd" :value="d[0]" :checked="days === d[0]" @change="setDays(d[0])"><span><b x-text="d[1]"></b></span></label>
+                            </template>
+                        </fieldset>
+                    </div>
+                </form>
+            </dialog>
 
             {{-- One voucher: the coral ticket with the code, and what happened to it (prototype: the voucher drawer). --}}
             <dialog class="drawer" x-ref="drawer" aria-labelledby="vch-h" @click="$event.target === $el && $el.close()" @close="cur = null">

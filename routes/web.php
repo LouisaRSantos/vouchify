@@ -55,6 +55,7 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
     Route::middleware('can:vouchers.view')->group(function () {
         Route::view('/vouchers', 'vouchers')->name('vouchers.index');
         Route::get('/api/vouchers', [VoucherController::class, 'index']);
+        Route::get('/api/vouchers/customers', [VoucherController::class, 'customers']); // the Customer picker (slice 26b)
     });
 
     // Reference data (docs/design.md, Components). The pages are shells; the lists come from /api/{kind}.

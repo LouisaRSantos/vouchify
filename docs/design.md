@@ -203,8 +203,14 @@ and a pager. Under 1100 px the Customer and Order columns go (the code cell then
 customer and chip) and the cards shrink. A row opens a drawer (a bottom sheet on a phone): the coral ticket (customer, amount, code, and a stub saying
 "Ready to use" or "Used" with the date; a used ticket is greyed with the amount struck through), then Customer, Issued, Approved by, Request (a link),
 Used on. **Copy code** (orange; "Copied" for 2 s) and **Resend email** (outline, only when the server says so; after a click the toast says "Queued. The
-email goes out within a minute." and the button goes). Left for slice 26b: the Customer and Issued pickers, filter chips with "Clear all" and the By
-customer view. Left out on purpose: "Simulate a checkout" (Shopify reports use). The drawer's label and value pairs (`.kv`) are shared with Items, in `lists.css`.
+email goes out within a minute." and the button goes). Slice 26b adds, beside the search box, a **Customer** and an **Issued** picker button (each shows what is
+picked, and turns orange with a tinted fill while on) and a List / By customer switch. A picker opens as a drawer (a bottom sheet on a phone). The Customer picker has a search box
+and rows of checkbox, initials, name and "₱2,725.00 usable"; the picked customers stay at the top while you search, a pick applies at once, **Clear** and **Done** at the foot; it shows the
+first 30 and says to type for others. The Issued picker is four radios (Any time, Last 7, 30, 90 days) and closes on a pick. A chip row sits under the search when something is filtered: a chip per
+customer, "Issued: last 30 days" and the search text in quotes, each with a cross, then **Clear all** (the status card stays). By customer is a list of groups: initials, name and "4 vouchers", a bar
+(how much of what was issued is still usable) over "₱0.00 used", the usable amount over "still usable", and a chevron; a group opens to its coral tickets (a grid; a
+ticket opens the same drawer) and says "Showing the latest 50 of 163" when there are more. On a phone the group row drops the bar, the two pickers share a row and the tickets stack. An empty
+result says "No vouchers match these filters." with **Clear all filters**. Left out on purpose: "Simulate a checkout" (Shopify reports use). The drawer's label and value pairs (`.kv`) are shared with Items, in `lists.css`.
 
 ## People and roles
 `/team`, the prototype's `team()` (slice 14a): one card, Name (avatar, name, email), Role, an Active switch and a pencil; the row opens a

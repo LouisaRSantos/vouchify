@@ -236,4 +236,198 @@ class VoucherListTest extends TestCase
         // Logistics sees every voucher but holds no vouchers.resend
         $this->assertSame(['READY1' => false, 'USED01' => false], $byCode($this->list('', 'logistics')));
     }
+
+    // ----- slice 26b: pickers, chips, By customer -----
+
+    private function picker(string $query = '', string $role = 'admin')
+    {
+        $user = $this->staff($role);
+
+        return $this->assertMaxQueries(2, fn () => $this->acting($user)->getJson('/api/vouchers/customers'.$query)->assertOk());
+    }
+
+    private function customerId(string $email): int
+    {
+        return Customer::where('email', $email)->value('id');
+    }
+
+    public function test_the_customers_filter_keeps_those_customers_and_the_cards_follow(): void
+    {
+        $this->voucher('active', '100.00', 'Maria Santos', 'maria@example.com', code: 'MARIA1');
+        $this->voucher('used', '40.00', 'Maria Santos', 'maria@example.com', order: 'CRS1', code: 'MARIA2');
+        $this->voucher('active', '10.00', 'Jose Reyes', 'jose@example.com', code: 'JOSE01');
+        $this->voucher('active', '5.00', 'Ana Cruz', 'ana@example.com', code: 'ANA001');
+        $maria = $this->customerId('maria@example.com');
+        $jose = $this->customerId('jose@example.com');
+
+        $one = $this->list("?customers={$maria}")->json();
+        $this->assertEqualsCanonicalizing(['MARIA1', 'MARIA2'], array_column($one['vouchers'], 'code'));
+        $this->assertSame(['n' => 2, 'amt' => '140.00'], $one['counts']['all']);
+        $this->assertSame(['n' => 1, 'amt' => '40.00'], $one['counts']['used']);
+
+        $two = $this->list("?customers={$maria},{$jose}")->json();
+        $this->assertSame(3, $two['total']);
+
+        // numbers only: junk, zero and negative ids are dropped, and an array value is ignored
+        $this->assertSame(2, $this->list("?customers=abc,0,-4,{$maria}")->json('total'));
+        $this->assertSame(4, $this->list('?customers[]='.$maria)->json('total'));
+        // more than 50 ids do not break it (only the first 50 count)
+        $many = implode(',', range(1000, 1060)).",{$maria}";
+        $this->assertSame(0, $this->list("?customers={$many}")->json('total'));
+    }
+
+    public function test_the_days_filter_counts_today_and_the_days_before_it(): void
+    {
+        $today = now()->startOfDay();
+        $this->voucher('active', '1.00', issued: $today->copy()->addMinutes(30)->toDateTimeString(), code: 'D00');
+        $this->voucher('active', '2.00', issued: $today->copy()->subDays(6)->addHours(12)->toDateTimeString(), code: 'D06'); // the 7th day back: in
+        $this->voucher('active', '4.00', issued: $today->copy()->subDays(7)->addHours(12)->toDateTimeString(), code: 'D07'); // one day too old for 7
+        $this->voucher('active', '8.00', issued: $today->copy()->subDays(29)->addHours(12)->toDateTimeString(), code: 'D29');
+        $this->voucher('active', '16.00', issued: $today->copy()->subDays(60)->toDateTimeString(), code: 'D60');
+        $this->voucher('active', '32.00', issued: $today->copy()->subDays(200)->toDateTimeString(), code: 'D200');
+
+        $codes = fn (string $q) => array_column($this->list($q)->json('vouchers'), 'code');
+
+        $this->assertEqualsCanonicalizing(['D00', 'D06'], $codes('?days=7'));
+        $this->assertEqualsCanonicalizing(['D00', 'D06', 'D07', 'D29'], $codes('?days=30'));
+        $this->assertEqualsCanonicalizing(['D00', 'D06', 'D07', 'D29', 'D60'], $codes('?days=90'));
+        $this->assertCount(6, $codes('?days=5')); // not one of 7, 30, 90: ignored
+        $this->assertCount(6, $codes('?days=0'));
+        $this->assertSame('3.00', $this->list('?days=7')->json('counts.all.amt')); // the cards follow
+    }
+
+    public function test_by_customer_groups_the_vouchers_biggest_usable_first_in_three_queries(): void
+    {
+        $this->voucher('active', '100.00', 'Maria Santos', 'maria@example.com');
+        $this->voucher('active', '50.00', 'Maria Santos', 'maria@example.com');
+        $this->voucher('used', '30.00', 'Maria Santos', 'maria@example.com', order: 'CRS1');
+        $this->voucher('active', '500.00', 'Jose Reyes', 'jose@example.com');
+        $this->voucher('used', '70.00', 'Ana Cruz', 'ana@example.com');
+        $this->voucher('pending', '999.00', 'Never Seen', 'never@example.com');
+
+        $r = $this->list('?view=customers')->json();
+
+        $this->assertSame(3, $r['total']);
+        $this->assertSame([], $r['vouchers']);
+        $this->assertSame(['Jose Reyes', 'Maria Santos', 'Ana Cruz'], array_column($r['groups'], 'name'));
+        $this->assertSame(['id' => $this->customerId('maria@example.com'), 'name' => 'Maria Santos', 'email' => 'maria@example.com', 'n' => 3,
+            'total' => '180.00', 'usable' => '150.00', 'used' => '30.00'], $r['groups'][1]);
+        $this->assertSame(['usable' => '0.00', 'used' => '70.00'], ['usable' => $r['groups'][2]['usable'], 'used' => $r['groups'][2]['used']]);
+        $this->assertSame(3, $r['counts']['ready']['n']); // the cards do not change with the view
+    }
+
+    public function test_by_customer_follows_the_status_search_and_the_other_filters(): void
+    {
+        $this->voucher('active', '100.00', 'Maria Santos', 'maria@example.com');
+        $this->voucher('used', '30.00', 'Maria Santos', 'maria@example.com', order: 'CRS1');
+        $this->voucher('active', '500.00', 'Jose Reyes', 'jose@example.com');
+        $this->voucher('used', '70.00', 'Ana Cruz', 'ana@example.com');
+
+        $names = fn (string $q) => array_column($this->list('?view=customers'.$q)->json('groups'), 'name');
+
+        // only customers that have a voucher in that status, counted and totalled over those vouchers
+        $this->assertEqualsCanonicalizing(['Maria Santos', 'Ana Cruz'], $names('&status=used'));
+        $this->assertSame(2, $this->list('?view=customers&status=used')->json('total'));
+        $this->assertEqualsCanonicalizing(['Maria Santos', 'Jose Reyes'], $names('&status=ready'));
+        $this->assertSame(1, $this->list('?view=customers&status=used&q=Ana')->json('total'));
+        $this->assertSame(['Jose Reyes'], $names('&customers='.$this->customerId('jose@example.com')));
+        $this->assertSame([], $names('&q=zzzz'));
+        $maria = array_values(array_filter($this->list('?view=customers&status=ready')->json('groups'), fn ($g) => $g['name'] === 'Maria Santos'))[0];
+        $this->assertSame(1, $maria['n']); // the ready ones only
+    }
+
+    public function test_by_customer_pages_ten_customers_at_a_time(): void
+    {
+        foreach (range(1, 12) as $i) {
+            $this->voucher('active', (string) ($i * 10).'.00', "Cust {$i}", "x{$i}@example.com");
+        }
+
+        $first = $this->list('?view=customers')->json();
+        $this->assertSame(12, $first['total']);
+        $this->assertSame(2, $first['pages']);
+        $this->assertCount(10, $first['groups']);
+        $this->assertSame('Cust 12', $first['groups'][0]['name']); // the most usable first
+        $this->assertSame(['Cust 2', 'Cust 1'], array_column($this->list('?view=customers&page=2')->json('groups'), 'name'));
+    }
+
+    public function test_an_opened_group_reads_one_customers_tickets_with_a_page_size(): void
+    {
+        foreach (range(1, 3) as $i) {
+            $this->voucher('active', "{$i}0.00", 'Maria Santos', 'maria@example.com', sprintf('2026-12-%02d 09:00:00', $i), code: "M{$i}");
+        }
+        $this->voucher('active', '9.00', 'Jose Reyes', 'jose@example.com');
+        $maria = $this->customerId('maria@example.com');
+
+        $all = $this->list("?customers={$maria}&per=50")->json();
+        $this->assertSame(['M3', 'M2', 'M1'], array_column($all['vouchers'], 'code'));
+        $this->assertSame(3, $all['total']);
+
+        $one = $this->list("?customers={$maria}&per=1")->json();
+        $this->assertCount(1, $one['vouchers']);
+        $this->assertSame(3, $one['total']);
+        $this->assertSame(3, $one['pages']);
+        $this->assertCount(1, $this->list("?customers={$maria}&per=0")->json('vouchers')); // never below 1
+    }
+
+    public function test_the_picker_lists_customers_with_vouchers_and_what_they_can_still_use(): void
+    {
+        $this->voucher('active', '100.00', 'Maria Santos', 'maria@example.com');
+        $this->voucher('active', '50.00', 'Maria Santos', 'maria@example.com');
+        $this->voucher('used', '30.00', 'Maria Santos', 'maria@example.com', order: 'CRS1');
+        $this->voucher('used', '70.00', 'Ana Cruz', 'ana@example.com');
+        $this->voucher('failed', '999.00', 'Never Seen', 'never@example.com');
+        Customer::create(['email' => 'novoucher@example.com', 'name' => 'No Voucher']);
+
+        $r = $this->picker()->json('customers');
+
+        $this->assertSame(['Ana Cruz', 'Maria Santos'], array_column($r, 'name')); // by name; no vouchers, no row
+        $this->assertSame(['usable' => '0.00', 'n' => 1], ['usable' => $r[0]['usable'], 'n' => $r[0]['n']]);
+        $this->assertEquals(['id' => $this->customerId('maria@example.com'), 'name' => 'Maria Santos', 'email' => 'maria@example.com', 'n' => 3, 'usable' => '150.00'], $r[1]);
+
+        $this->assertSame(['Maria Santos'], array_column($this->picker('?q=maria@')->json('customers'), 'name'));
+        $this->assertSame(['Ana Cruz'], array_column($this->picker('?q=cruz')->json('customers'), 'name'));
+        $this->assertSame([], $this->picker('?q=%25')->json('customers')); // % is plain text
+    }
+
+    public function test_the_picker_shows_at_most_thirty_customers(): void
+    {
+        foreach (range(1, 35) as $i) {
+            $this->voucher('active', '1.00', sprintf('Cust %02d', $i), "p{$i}@example.com");
+        }
+
+        $r = $this->picker()->json('customers');
+
+        $this->assertCount(30, $r);
+        $this->assertSame('Cust 01', $r[0]['name']);
+        $this->assertCount(1, $this->picker('?q=Cust 35')->json('customers'));
+    }
+
+    public function test_an_account_specialist_gets_only_their_own_customers_in_the_picker_and_the_groups(): void
+    {
+        $mine = $this->staff('account_specialist');
+        $other = $this->staff('account_specialist');
+        $this->voucher('active', '10.00', 'Mine Customer', 'mine@example.com', as: $mine);
+        $this->voucher('active', '20.00', 'Other Customer', 'other@example.com', as: $other);
+
+        $this->assertMaxQueries(2, function () use ($mine) {
+            $this->assertSame(['Mine Customer'], array_column($this->acting($mine)->getJson('/api/vouchers/customers')->assertOk()->json('customers'), 'name'));
+        });
+        $this->assertMaxQueries(3, function () use ($mine) {
+            $g = $this->acting($mine)->getJson('/api/vouchers?view=customers')->assertOk()->json();
+            $this->assertSame(['Mine Customer'], array_column($g['groups'], 'name'));
+            $this->assertSame(1, $g['total']);
+        });
+        // asking for another AS's customer by id returns nothing
+        $this->assertSame(0, $this->acting($mine)->getJson('/api/vouchers?customers='.$this->customerId('other@example.com'))->assertOk()->json('total'));
+        $this->assertCount(2, $this->picker()->json('customers')); // the admin sees both
+    }
+
+    public function test_the_picker_needs_vouchers_view(): void
+    {
+        $this->getJson('/api/vouchers/customers')->assertUnauthorized();
+
+        $nobody = Role::forceCreate(['code' => 'plain', 'name' => 'Plain']);
+        $user = User::factory()->create(['role_id' => $nobody->id]);
+        $this->acting($user)->getJson('/api/vouchers/customers')->assertForbidden();
+    }
 }
