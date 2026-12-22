@@ -291,3 +291,54 @@ dialog.pop::backdrop { background: #2b1a0d66; }
     .form.sk select,
     .form.sk textarea { animation: none; }
 }
+
+/* The customer picker (slice 4e): a search box with a list under it, and the email that follows the pick */
+.cust { min-width: 0; }
+.cust > label { display: block; }
+.combo { position: relative; }
+
+.combo ul {
+    position: absolute;
+    z-index: 20;
+    inset: calc(100% + 0.25rem) 0 auto;
+    margin: 0;
+    padding: 0.3rem;
+    list-style: none;
+    max-height: 17rem;
+    overflow-y: auto;
+    background: var(--sheet);
+    border: 1px solid var(--rim);
+    border-radius: 0.8rem;
+    box-shadow: var(--sh);
+}
+
+.combo li {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.55rem 0.7rem;
+    min-height: 2.75rem;
+    border-radius: 0.55rem;
+    cursor: pointer;
+}
+
+.combo li[aria-selected='true'] { background: var(--soft); }
+.combo li b { font-weight: 650; }
+.combo li small { margin: 0; color: var(--mute); overflow-wrap: anywhere; }
+.combo li.none { color: var(--mute); cursor: default; }
+
+.form .lk {
+    padding: 0.2rem 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    cursor: pointer;
+}
+
+.form .lk:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 0.2rem; }
+
+/* the email that follows the pick: shown, not typed */
+.form input[readonly] { background: var(--soft); color: var(--mute); cursor: default; }

@@ -5,8 +5,9 @@ import { call, say } from './http.js';
  * File a request, for a customer (staff with requests.add). With { fix: true } (/requests/{id}/fix) it is the same form
  * for a returned request: filled from GET /api/requests/{id}, and Resend posts to /api/requests/{id}/fix.
  * The Blade page carries no data; this reads
- * GET /api/requests/options, then on Send makes the customer (POST /api/customers, found by email if they exist)
- * and files the request (POST /api/requests). A modal shows it happening: an animated egg while sending, then
+ * GET /api/requests/options. The customer is picked from a search box (GET /api/requests/customers?q=, slice 4e) and the email
+ * follows; "Add a new customer" turns name and email into typed fields, and on Send they are made (POST /api/customers, found by
+ * email if they exist). Then it files the request (POST /api/requests). A modal shows it happening: an animated egg while sending, then
  * success (the ticket) or the error. Loaded before shell.js (see the @push in file.blade.php).
  */
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,6 +40,14 @@ Alpine.data('filing', (opt = {}) => ({
     done: null, // { ticket, customer } once filed
     pop: null, // the modal: 'busy', 'ok' or 'no'
     who: null, // the customer found or made for the name and email in the form: { key, id, name }
+    picked: null, // the customer chosen from the list: { id, name, email } (id is null for the one a returned request already has)
+    addNew: false, // typing a customer that is not in the list yet
+    hits: [], // the search results (up to 8)
+    cOpen: false, // the list is showing
+    cI: 0, // the highlighted result
+    cNone: false, // the search came back empty
+    cSeq: 0, // the newest search wins
+    cTimer: 0,
     files: [], // the proof: { name, blob, url, pdf, saved } (a new request only; fixing a returned one adds photos in a later slice)
     over: false, // a file is being dragged over the drop area
     filedId: null, // the request once it is filed, so a retry only sends the photos that did not go
@@ -63,12 +72,17 @@ Alpine.data('filing', (opt = {}) => ({
         this.locked = false;
         this.ticket = r.ticket;
         this.f = { order: r.order ?? '', dr: r.dr, date: r.delivered, pcs: r.pcs, name: r.customer, email: r.email, issue: r.issue_id, as: r.specialist_id ?? '', notes: r.notes ?? '' };
+        this.picked = { id: null, name: r.customer, email: r.email }; // already a customer; found again by email when sent
     },
 
     reset() {
         const as = this.f.as;
         this.f = { ...blank(), issue: this.opts.issue_types[0]?.id ?? null, as: as || (this.opts.specialists.some((s) => s.id === this.opts.me) ? this.opts.me : '') };
         this.who = null;
+        this.picked = null;
+        this.addNew = false;
+        this.hits = [];
+        this.cOpen = this.cNone = false;
         this.done = null;
         this.err = '';
         this.files.forEach((p) => URL.revokeObjectURL(p.url));
@@ -110,6 +124,79 @@ Alpine.data('filing', (opt = {}) => ({
         this.files.splice(i, 1);
     },
 
+    // ---- the customer picker ----
+
+    // the search box changed: forget the pick, and look again after a short pause
+    typed() {
+        if (this.addNew) return;
+        if (this.picked) {
+            this.picked = null;
+            this.f.email = '';
+        }
+        clearTimeout(this.cTimer);
+        const q = this.f.name.trim();
+        if (q.length < 2) {
+            ++this.cSeq;
+            this.hits = [];
+            this.cOpen = this.cNone = false;
+            return;
+        }
+        this.cTimer = setTimeout(() => this.search(q), 250);
+    },
+
+    async search(q) {
+        const seq = ++this.cSeq;
+        const r = await call('GET', `/api/requests/customers?q=${encodeURIComponent(q)}`);
+        if (seq !== this.cSeq || !r || !r.ok) return; // an older answer, or it failed (the box just stays as typed)
+        this.hits = r.data.items;
+        this.cI = 0;
+        this.cNone = !this.hits.length;
+        this.cOpen = true;
+    },
+
+    move(by) {
+        if (!this.cOpen || !this.hits.length) return;
+        this.cI = (this.cI + by + this.hits.length) % this.hits.length;
+        this.$nextTick(() => this.$root.querySelector('#cust-list [aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
+    },
+
+    // Enter picks the highlighted result; with the list closed it is left alone (the form's own Enter)
+    enter(e) {
+        if (this.cOpen && this.hits[this.cI]) {
+            e.preventDefault();
+            this.pick(this.hits[this.cI]);
+        }
+    },
+
+    pick(c) {
+        this.picked = { id: c.id, name: c.name, email: c.email };
+        this.f.name = c.name;
+        this.f.email = c.email;
+        this.cOpen = this.cNone = false;
+        this.hits = [];
+        this.err = '';
+    },
+
+    clearPick() {
+        this.picked = null;
+        this.f.name = this.f.email = '';
+        this.$refs.name.focus();
+    },
+
+    startNew() {
+        this.addNew = true;
+        this.picked = null;
+        this.cOpen = false;
+        this.f.email = '';
+        this.$refs.name.focus();
+    },
+
+    backToList() {
+        this.addNew = false;
+        this.f.name = this.f.email = '';
+        this.$refs.name.focus();
+    },
+
     get needsNotes() {
         return !!this.opts?.issue_types.find((t) => t.id === this.f.issue)?.needs_notes;
     },
@@ -120,6 +207,7 @@ Alpine.data('filing', (opt = {}) => ({
 
     async send() {
         if (this.busy) return;
+        if (!this.addNew && !this.picked) return (this.err = 'Pick the customer from the list, or add a new one.');
         if (!this.fix && !this.files.length) return (this.err = 'Add at least one photo or PDF as proof.');
         this.busy = true;
         this.err = '';
@@ -189,7 +277,9 @@ Alpine.data('filing', (opt = {}) => ({
             // the customer first. Not again when only the claim was wrong and they send it a second time
             const key = f.name.trim() + '|' + f.email.trim().toLowerCase();
             this.up = '';
-            if (this.who?.key !== key) {
+            if (this.picked?.id) {
+                this.who = { key, id: this.picked.id, name: this.picked.name }; // from the list: nothing to make
+            } else if (this.who?.key !== key) {
                 const c = await call('POST', '/api/customers', { name: f.name, email: f.email });
                 if (!c) return (this.pop = null);
                 if (!c.ok) return (this.err = say(c));

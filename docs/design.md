@@ -97,7 +97,7 @@ prototype, until the slice that needs them:
 ## File a request and Requests
 `file.blade.php` and `requests.blade.php`, with `file.js`, `requests.js`, `file.css`, `requests.css` and the shared
 `lists.css`. For staff (the prototype's File page, filed for a customer; customers have no sign-in yet).
-- **File a request:** a form sheet with order reference, DR number, delivery date, pieces (stepper), customer name and
+- **File a request:** a form sheet with order reference, DR number, delivery date, pieces (stepper), customer and
   email, issue type (tappable blocks), account specialist, notes. Notes are required for "Others", where they are
   "Describe the issue". Sending opens a modal (user's request, 2026-12-21): an egg hops inside a
   spinning ring while it sends (at least 0.7 s, so it reads), then either pops with a green check and the ticket
@@ -107,6 +107,11 @@ prototype, until the slice that needs them:
   grid, 2 columns on a phone): a dashed "Add photos or a PDF" area (tap or drag), a card per file with a round ✕, at least one required; a
   PDF shows a "PDF" tile. While sending, the modal says "Sending photo 2 of 3". If some photos fail: "Filed, but not all photos went" with
   "Try again" and "Carry on without". Not shown when fixing a returned request. Rules in `docs/rules.md`, Proof photos.
+  **The customer (slice 4e, user's request, 2026-12-22; the prototype types name and email):** a search box over the customer list (2 characters
+  or more of a name, email or store code, 250 ms after typing, up to 8 matches with name, email and store code; arrow keys, Enter, Esc; "No customer
+  matches that."). Picking one fills the **email**, which is read-only ("Filled from the customer you pick."); "Change customer" clears it. Sending needs a
+  pick, or "Not in the list? Add a new customer" (the Shopify list is read nightly), which makes name and email typed fields as before ("Back to the
+  customer list" returns). Fix and resend opens with the request's customer already picked.
 - **Requests** (the prototype's admin list): title and subtitle, search, stage chips with counts (All, To verify,
   Logistics, Returned, Ready, Used; a select instead with the top-bar layout), sortable headers (Request, Issue, Filed,
   Amount, Status), an avatar per row, "Auto validated" under what was claimed, "Today / 1 day ago" for the age, "Not set"

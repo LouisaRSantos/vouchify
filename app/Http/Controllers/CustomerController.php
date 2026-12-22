@@ -76,6 +76,30 @@ class CustomerController extends Controller
         ]);
     }
 
+    /**
+     * GET /api/requests/customers?q= (requests.form): the filing form's customer picker (slice 4e). Up to 8 customers whose
+     * name, email or store code contains `q` (2 characters or more, else an empty list and no query), by name. 2 queries (auth,
+     * the select). The leading `%` cannot use an index; the table is a couple of thousand rows (docs/optimization.md).
+     */
+    public function lookup(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json(['items' => []]);
+        }
+        // `!` is the escape character: SQLite's LIKE has no default one, so say so for both databases
+        $like = '%'.strtr($q, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+
+        $items = DB::table('customers')
+            ->whereRaw("(name like ? escape '!' or email like ? escape '!' or store_code like ? escape '!')", [$like, $like, $like])
+            ->orderBy('name')
+            ->orderBy('id')
+            ->limit(8)
+            ->get(['id', 'name', 'email', 'store_code']);
+
+        return response()->json(['items' => $items->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'email' => $c->email, 'store_code' => $c->store_code])->values()]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([

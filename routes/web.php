@@ -96,6 +96,7 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
     // requests.view: with requests.every it shows everything, without it only the requests assigned to them
     // (see RequestController::index).
     Route::get('/api/requests/options', [RequestController::class, 'options'])->middleware('can:requests.form');
+    Route::get('/api/requests/customers', [CustomerController::class, 'lookup'])->middleware('can:requests.form'); // the filing form's customer picker (slice 4e)
     Route::middleware('can:requests.add')->group(function () {
         Route::view('/requests/new', 'file')->name('requests.create');
         Route::post('/api/customers', [CustomerController::class, 'store']);

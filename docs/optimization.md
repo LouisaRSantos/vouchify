@@ -36,7 +36,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | Reference write (`POST`, `PATCH /api/{kind}`) | 1 | write 1, `activity_logs` 1 | 3 |
 | File page and Requests shells | 1 | 0 | 1 |
 | `GET /api/requests/options` | 1 | the staff who can verify 1 (issue types from the cache) | 2 |
-| `POST /api/customers` | 1 | new: insert + log. Existing: failed insert + select | 3 |
+| `GET /api/requests/customers?q=` (`requests.form`; the filing form's customer picker, slice 4e) | 1 | up to 8 customers by name, email or store code 1 (an empty list for under 2 characters: no query) | 2 (1) |
+| `POST /api/customers` (only "Add a new customer" on the filing form) | 1 | new: insert + log. Existing: failed insert + select | 3 |
 | `POST /api/requests` | 1 | insert request + event. A DR already filed: failed insert + select its ticket | 3 |
 | `GET /api/requests` | 1 | counts per stage (and matches for the search, and "Needs you" via `?stage=me`) 1, one page of 10 (sorted, filtered) 1; scoped to the user's own requests without `requests.every` | 3 |
 | `GET /api/requests/{id}` | 1 | the request joined with customer and specialist 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |

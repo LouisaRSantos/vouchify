@@ -50,12 +50,35 @@
                             <button type="button" @click="step(1)" aria-label="One more">+</button>
                         </div>
                     </div>
-                    <label for="f-name">Customer name
-                        <input id="f-name" x-model="f.name" autocomplete="off" required>
-                    </label>
+                    {{-- The customer (slice 4e): search the customer list, the email follows the pick. "Add a new customer" (not in the
+                         list yet, Shopify is read nightly) turns both into typed fields, as before. --}}
+                    <div class="cust" @keydown.escape="cOpen = false" @focusout="$el.contains($event.relatedTarget) || (cOpen = false)">
+                        <label for="f-name" x-text="addNew ? 'Customer name' : 'Customer'">Customer</label>
+                        <div class="combo">
+                            <input id="f-name" x-ref="name" x-model="f.name" @input="typed()" @focus="cOpen = hits.length > 0 || cNone"
+                                   @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter="enter($event)"
+                                   :role="addNew ? null : 'combobox'" :aria-expanded="addNew ? null : String(cOpen)" :aria-controls="addNew ? null : 'cust-list'"
+                                   :aria-activedescendant="cOpen && hits[cI] ? 'cust-' + hits[cI].id : null" :aria-autocomplete="addNew ? null : 'list'"
+                                   :placeholder="addNew ? '' : 'Search a name, email or store code'" autocomplete="off" required>
+                            <ul id="cust-list" role="listbox" aria-label="Customers" x-show="cOpen && !addNew" x-cloak>
+                                <template x-for="(c, i) in hits" :key="c.id">
+                                    <li role="option" :id="'cust-' + c.id" :aria-selected="i === cI" @mousedown.prevent="pick(c)" @mousemove="cI = i">
+                                        <b x-text="c.name"></b>
+                                        <small x-text="c.email + (c.store_code ? ' · ' + c.store_code : '')"></small>
+                                    </li>
+                                </template>
+                                <li class="none" x-show="cNone && !hits.length">No customer matches that.</li>
+                            </ul>
+                        </div>
+                        <small>
+                            <template x-if="picked"><button type="button" class="lk" @click="clearPick()">Change customer</button></template>
+                            <template x-if="!picked && !addNew"><button type="button" class="lk" @click="startNew()">Not in the list? Add a new customer</button></template>
+                            <template x-if="addNew"><button type="button" class="lk" @click="backToList()">Back to the customer list</button></template>
+                        </small>
+                    </div>
                     <label for="f-email">Customer email
-                        <input id="f-email" type="email" x-model="f.email" autocomplete="off" required>
-                        <small>The email used in Shopify.</small>
+                        <input id="f-email" type="email" x-model="f.email" autocomplete="off" required :readonly="!addNew" :placeholder="addNew ? '' : 'Filled when you pick a customer'">
+                        <small x-text="addNew ? 'The email used in Shopify.' : 'Filled from the customer you pick.'"></small>
                     </label>
                     <fieldset class="w">
                         <legend class="lab">What went wrong?</legend>
