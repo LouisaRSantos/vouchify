@@ -50,36 +50,61 @@
                             <button type="button" @click="step(1)" aria-label="One more">+</button>
                         </div>
                     </div>
-                    {{-- The customer (slice 4e): search the customer list, the email follows the pick. "Add a new customer" (not in the
-                         list yet, Shopify is read nightly) turns both into typed fields, as before. --}}
-                    <div class="cust" @keydown.escape="cOpen = false" @focusout="$el.contains($event.relatedTarget) || (cOpen = false)">
-                        <label for="f-name" x-text="addNew ? 'Customer name' : 'Customer'">Customer</label>
-                        <div class="combo">
-                            <input id="f-name" x-ref="name" x-model="f.name" @input="typed()" @focus="cOpen = hits.length > 0 || cNone"
-                                   @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter="enter($event)"
-                                   :role="addNew ? null : 'combobox'" :aria-expanded="addNew ? null : String(cOpen)" :aria-controls="addNew ? null : 'cust-list'"
-                                   :aria-activedescendant="cOpen && hits[cI] ? 'cust-' + hits[cI].id : null" :aria-autocomplete="addNew ? null : 'list'"
-                                   :placeholder="addNew ? '' : 'Search a name, email or store code'" autocomplete="off" required>
-                            <ul id="cust-list" role="listbox" aria-label="Customers" x-show="cOpen && !addNew" x-cloak>
-                                <template x-for="(c, i) in hits" :key="c.id">
-                                    <li role="option" :id="'cust-' + c.id" :aria-selected="i === cI" @mousedown.prevent="pick(c)" @mousemove="cI = i">
-                                        <b x-text="c.name"></b>
-                                        <small x-text="c.email + (c.store_code ? ' · ' + c.store_code : '')"></small>
-                                    </li>
-                                </template>
-                                <li class="none" x-show="cNone && !hits.length">No customer matches that.</li>
-                            </ul>
-                        </div>
-                        <small>
-                            <template x-if="picked"><button type="button" class="lk" @click="clearPick()">Change customer</button></template>
-                            <template x-if="!picked && !addNew"><button type="button" class="lk" @click="startNew()">Not in the list? Add a new customer</button></template>
-                            <template x-if="addNew"><button type="button" class="lk" @click="backToList()">Back to the customer list</button></template>
-                        </small>
+                    {{-- The customer (slice 4e): one full-width field. Search the customer list; a pick becomes a card with the email in it.
+                         "+ Add a new customer" (last row of the list; the Shopify list is read nightly) turns it into typed name and email. --}}
+                    <div class="w cust" @keydown.escape="cOpen = false" @focusout="$el.contains($event.relatedTarget) || (cOpen = false)">
+                        <template x-if="!addNew">
+                            <div>
+                                <label for="f-cust">Customer</label>
+                                {{-- picked: the card --}}
+                                <div class="pkd" x-show="picked">
+                                    <i class="ava" x-text="initials(picked?.name ?? '')"></i>
+                                    <div>
+                                        <b x-text="picked?.name"></b>
+                                        <small><span x-text="picked?.email"></span><span class="sc ids" x-show="picked?.store_code" x-text="picked?.store_code"></span></small>
+                                    </div>
+                                    <button type="button" class="btn alt" @click="clearPick()">Change</button>
+                                </div>
+                                {{-- not picked: the search box and its list --}}
+                                <div class="combo" x-show="!picked">
+                                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 .01 0M16 16l5 5"/></svg>
+                                    <input id="f-cust" x-ref="cust" x-model="cq" @input="typed()" @focus="cOpen = cDone"
+                                           @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter="enter($event)"
+                                           role="combobox" :aria-expanded="String(cOpen)" aria-controls="cust-list" aria-autocomplete="list"
+                                           :aria-activedescendant="cOpen ? (cI < hits.length ? 'cust-' + hits[cI].id : 'cust-add') : null"
+                                           placeholder="Search a name, email or store code" autocomplete="off">
+                                    <button type="button" class="clr" x-show="cq" @click="clearSearch()" aria-label="Clear the search">✕</button>
+                                    <ul id="cust-list" role="listbox" aria-label="Customers" x-show="cOpen" x-cloak>
+                                        <template x-for="(c, i) in hits" :key="c.id">
+                                            <li role="option" :id="'cust-' + c.id" :aria-selected="i === cI" @mousedown.prevent="pick(c)" @mousemove="cI = i">
+                                                <i class="ava" x-text="initials(c.name)"></i>
+                                                <span class="t"><b x-html="hl(c.name)"></b><small x-html="hl(c.email)"></small></span>
+                                                <span class="sc ids" x-show="c.store_code" x-html="hl(c.store_code ?? '')"></span>
+                                            </li>
+                                        </template>
+                                        <li class="none" x-show="!hits.length">No customer matches “<span x-text="cq.trim()"></span>”.</li>
+                                        <li role="option" id="cust-add" class="add" :aria-selected="cI === hits.length" @mousedown.prevent="startNew()" @mousemove="cI = hits.length">
+                                            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add a new customer</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <small x-show="!picked">Type at least 2 letters. The email comes with the customer you pick.</small>
+                            </div>
+                        </template>
+                        {{-- a customer not in the list yet: typed, as before --}}
+                        <template x-if="addNew">
+                            <div class="newc">
+                                <label for="f-name">Customer name
+                                    <input id="f-name" x-ref="name" x-model="f.name" autocomplete="off" required>
+                                </label>
+                                <label for="f-email">Customer email
+                                    <input id="f-email" type="email" x-model="f.email" autocomplete="off" required>
+                                    <small>The email used in Shopify.</small>
+                                </label>
+                                <small class="w"><button type="button" class="lk" @click="backToList()">Back to the customer list</button></small>
+                            </div>
+                        </template>
                     </div>
-                    <label for="f-email">Customer email
-                        <input id="f-email" type="email" x-model="f.email" autocomplete="off" required :readonly="!addNew" :placeholder="addNew ? '' : 'Filled when you pick a customer'">
-                        <small x-text="addNew ? 'The email used in Shopify.' : 'Filled from the customer you pick.'"></small>
-                    </label>
                     <fieldset class="w">
                         <legend class="lab">What went wrong?</legend>
                         <div class="seg">

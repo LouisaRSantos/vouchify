@@ -83,6 +83,16 @@ class CustomerLookupTest extends TestCase
         $this->assertSame(['Cruz 01', 'Cruz 02', 'Cruz 03', 'Cruz 04', 'Cruz 05', 'Cruz 06', 'Cruz 07', 'Cruz 08'], array_column($items, 'name'));
     }
 
+    public function test_the_best_match_comes_first(): void
+    {
+        $this->customer('Alcris Jacob', 'aljacob@example.com');           // a word in the name starts with "ja"
+        $this->customer('Ajay Sari Sari', 'ajay@example.com');            // "ja" only inside the name
+        $this->customer('Bert Uy', 'jaff@example.com');                    // the email starts with "ja"
+        $this->customer('Jasmin Cruz', 'cruz@example.com');               // the name starts with "ja"
+
+        $this->assertSame(['Jasmin Cruz', 'Alcris Jacob', 'Bert Uy', 'Ajay Sari Sari'], array_column($this->find('ja')->json('items'), 'name'));
+    }
+
     public function test_less_than_two_characters_is_an_empty_list_with_no_search(): void
     {
         $this->customer('Maria Santos');

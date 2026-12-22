@@ -292,39 +292,141 @@ dialog.pop::backdrop { background: #2b1a0d66; }
     .form.sk textarea { animation: none; }
 }
 
-/* The customer picker (slice 4e): a search box with a list under it, and the email that follows the pick */
+/*
+ * The customer picker (slice 4e): one full-width field. A search box (icon, clear button) with a ranked list under it,
+ * and once picked, a card with the name, email and store code. "+ Add a new customer" is the list's last row.
+ */
 .cust { min-width: 0; }
-.cust > label { display: block; }
+.cust > div > label { display: block; }
+
 .combo { position: relative; }
+
+.combo > .ic {
+    position: absolute;
+    left: 0.85rem;
+    top: 50%;
+    translate: 0 -50%;
+    color: var(--mute);
+    pointer-events: none;
+}
+
+.combo input:not([type='checkbox'], [type='radio']) { padding-left: 2.8rem; padding-right: 2.9rem; }
+
+.combo .clr {
+    position: absolute;
+    right: 0.35rem;
+    top: 50%;
+    translate: 0 -50%;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--mute);
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.combo .clr:hover { background: var(--soft); color: var(--ink); }
 
 .combo ul {
     position: absolute;
     z-index: 20;
-    inset: calc(100% + 0.25rem) 0 auto;
+    inset: calc(100% + 0.35rem) 0 auto;
     margin: 0;
-    padding: 0.3rem;
+    padding: 0.35rem;
     list-style: none;
-    max-height: 17rem;
+    max-height: min(22rem, 60vh);
     overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--sheet);
     border: 1px solid var(--rim);
-    border-radius: 0.8rem;
-    box-shadow: var(--sh);
+    border-radius: 0.9rem;
+    box-shadow: var(--sh), 0 18px 40px -18px light-dark(#3b281566, #000c);
 }
 
 .combo li {
     display: grid;
-    gap: 0.1rem;
-    padding: 0.55rem 0.7rem;
-    min-height: 2.75rem;
-    border-radius: 0.55rem;
+    grid-template-columns: 2.2rem minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.5rem 0.6rem;
+    min-height: 3.1rem;
+    border-radius: 0.6rem;
     cursor: pointer;
 }
 
 .combo li[aria-selected='true'] { background: var(--soft); }
-.combo li b { font-weight: 650; }
-.combo li small { margin: 0; color: var(--mute); overflow-wrap: anywhere; }
-.combo li.none { color: var(--mute); cursor: default; }
+.combo .ava { width: 2.2rem; height: 2.2rem; font-size: 0.75rem; }
+.combo .t { min-width: 0; display: grid; }
+
+.combo .t b,
+.combo .t small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.combo .t b { font-weight: 650; font-size: 0.9375rem; }
+.combo .t small { margin: 0; color: var(--mute); font-size: 0.8125rem; }
+
+.combo mark { background: none; color: inherit; font-weight: 800; text-decoration: underline 2px var(--yolk); text-underline-offset: 0.15em; }
+
+/* the store code, small and quiet, on the right of a row and in the picked card */
+.sc {
+    flex: none;
+    padding: 0.1rem 0.5rem;
+    border-radius: 0.4rem;
+    background: var(--soft);
+    color: var(--mute);
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.combo li.none { display: block; min-height: 0; padding: 0.7rem 0.7rem 0.4rem; color: var(--mute); cursor: default; }
+
+.combo li.add {
+    display: flex;
+    gap: 0.6rem;
+    margin-top: 0.3rem;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 0.6rem 0.6rem;
+    font-weight: 650;
+}
+
+.combo li.add .ic { width: 1.2rem; height: 1.2rem; margin-inline: 0.5rem; color: var(--ink); }
+
+/* picked: the customer as a card, with Change */
+.pkd {
+    display: grid;
+    grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+    gap: 0.8rem;
+    align-items: center;
+    padding: 0.6rem 0.6rem 0.6rem 0.75rem;
+    border: 2px solid var(--line);
+    border-radius: 0.8rem;
+    background: var(--soft);
+}
+
+.pkd .ava { width: 2.6rem; height: 2.6rem; }
+.pkd > div { min-width: 0; display: grid; gap: 0.1rem; }
+.pkd b { overflow-wrap: anywhere; font-weight: 700; }
+
+.pkd small {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    align-items: center;
+    margin: 0 !important;
+    overflow-wrap: anywhere;
+}
+
+.pkd .sc { background: var(--sheet); }
+.pkd .btn { min-height: 2.5rem; padding: 0.4rem 1rem; }
+
+/* a customer not in the list: name and email typed, side by side */
+.newc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
+.newc > .w { grid-column: 1 / -1; margin-top: -0.5rem; }
 
 .form .lk {
     padding: 0.2rem 0;
@@ -340,5 +442,10 @@ dialog.pop::backdrop { background: #2b1a0d66; }
 
 .form .lk:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 0.2rem; }
 
-/* the email that follows the pick: shown, not typed */
-.form input[readonly] { background: var(--soft); color: var(--mute); cursor: default; }
+@media (max-width: 600px) {
+    .newc { grid-template-columns: minmax(0, 1fr); }
+    .combo li { grid-template-columns: 2.2rem minmax(0, 1fr); min-height: 3.4rem; }
+    .combo li .sc { grid-column: 2; justify-self: start; margin-top: -0.35rem; } /* under the email: no room beside it */
+    .pkd { grid-template-columns: 2.4rem minmax(0, 1fr); }
+    .pkd .btn { grid-column: 1 / -1; width: 100%; }
+}

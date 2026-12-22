@@ -107,11 +107,13 @@ prototype, until the slice that needs them:
   grid, 2 columns on a phone): a dashed "Add photos or a PDF" area (tap or drag), a card per file with a round ✕, at least one required; a
   PDF shows a "PDF" tile. While sending, the modal says "Sending photo 2 of 3". If some photos fail: "Filed, but not all photos went" with
   "Try again" and "Carry on without". Not shown when fixing a returned request. Rules in `docs/rules.md`, Proof photos.
-  **The customer (slice 4e, user's request, 2026-12-22; the prototype types name and email):** a search box over the customer list (2 characters
-  or more of a name, email or store code, 250 ms after typing, up to 8 matches with name, email and store code; arrow keys, Enter, Esc; "No customer
-  matches that."). Picking one fills the **email**, which is read-only ("Filled from the customer you pick."); "Change customer" clears it. Sending needs a
-  pick, or "Not in the list? Add a new customer" (the Shopify list is read nightly), which makes name and email typed fields as before ("Back to the
-  customer list" returns). Fix and resend opens with the request's customer already picked.
+  **The customer (slice 4e, user's request, 2026-12-22, redesigned the same day as the "picked card"; the prototype types name and email):** one full-width
+  **Customer** field with a search icon and a clear ✕ (2 characters or more of a name, email or store code, 250 ms after typing). Up to 8 matches, best
+  first (name starts with it, then a word in the name does, then email or store code starts with it), the typed letters marked; a row is initials avatar,
+  name, email and the store code as a chip (under the email on a phone). Arrow keys, Enter, Esc; "No customer matches “…”". The list's last row is
+  **+ Add a new customer** (the Shopify list is read nightly): typed name and email fields (two columns, one on a phone), the search text prefilled into
+  the name (or the email if it has an @), and "Back to the customer list". Picking shows a card: avatar, name, email, store code and **Change** (full
+  width on a phone); there is no separate email field. Sending needs a pick or a new customer. Fix and resend opens with the request's customer picked.
 - **Requests** (the prototype's admin list): title and subtitle, search, stage chips with counts (All, To verify,
   Logistics, Returned, Ready, Used; a select instead with the top-bar layout), sortable headers (Request, Issue, Filed,
   Amount, Status), an avatar per row, "Auto validated" under what was claimed, "Today / 1 day ago" for the age, "Not set"

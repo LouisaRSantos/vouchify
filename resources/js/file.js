@@ -40,12 +40,13 @@ Alpine.data('filing', (opt = {}) => ({
     done: null, // { ticket, customer } once filed
     pop: null, // the modal: 'busy', 'ok' or 'no'
     who: null, // the customer found or made for the name and email in the form: { key, id, name }
-    picked: null, // the customer chosen from the list: { id, name, email } (id is null for the one a returned request already has)
+    cq: '', // what is typed in the customer search
+    picked: null, // the customer chosen from the list: { id, name, email, store_code } (id is null for the one a returned request already has)
     addNew: false, // typing a customer that is not in the list yet
     hits: [], // the search results (up to 8)
     cOpen: false, // the list is showing
     cI: 0, // the highlighted result
-    cNone: false, // the search came back empty
+    cDone: false, // a search has answered (the list may show "no match")
     cSeq: 0, // the newest search wins
     cTimer: 0,
     files: [], // the proof: { name, blob, url, pdf, saved } (a new request only; fixing a returned one adds photos in a later slice)
@@ -72,7 +73,7 @@ Alpine.data('filing', (opt = {}) => ({
         this.locked = false;
         this.ticket = r.ticket;
         this.f = { order: r.order ?? '', dr: r.dr, date: r.delivered, pcs: r.pcs, name: r.customer, email: r.email, issue: r.issue_id, as: r.specialist_id ?? '', notes: r.notes ?? '' };
-        this.picked = { id: null, name: r.customer, email: r.email }; // already a customer; found again by email when sent
+        this.picked = { id: null, name: r.customer, email: r.email, store_code: null }; // already a customer; found again by email when sent
     },
 
     reset() {
@@ -82,7 +83,8 @@ Alpine.data('filing', (opt = {}) => ({
         this.picked = null;
         this.addNew = false;
         this.hits = [];
-        this.cOpen = this.cNone = false;
+        this.cOpen = this.cDone = false;
+        this.cq = '';
         this.done = null;
         this.err = '';
         this.files.forEach((p) => URL.revokeObjectURL(p.url));
@@ -126,19 +128,14 @@ Alpine.data('filing', (opt = {}) => ({
 
     // ---- the customer picker ----
 
-    // the search box changed: forget the pick, and look again after a short pause
+    // the search box changed: look again after a short pause (a pick is never "typed over": it shows as a card)
     typed() {
-        if (this.addNew) return;
-        if (this.picked) {
-            this.picked = null;
-            this.f.email = '';
-        }
         clearTimeout(this.cTimer);
-        const q = this.f.name.trim();
+        const q = this.cq.trim();
         if (q.length < 2) {
             ++this.cSeq;
             this.hits = [];
-            this.cOpen = this.cNone = false;
+            this.cOpen = this.cDone = false;
             return;
         }
         this.cTimer = setTimeout(() => this.search(q), 250);
@@ -150,51 +147,78 @@ Alpine.data('filing', (opt = {}) => ({
         if (seq !== this.cSeq || !r || !r.ok) return; // an older answer, or it failed (the box just stays as typed)
         this.hits = r.data.items;
         this.cI = 0;
-        this.cNone = !this.hits.length;
-        this.cOpen = true;
+        this.cOpen = this.cDone = true;
     },
 
+    // the arrows walk the results and then "Add a new customer" (index hits.length)
     move(by) {
-        if (!this.cOpen || !this.hits.length) return;
-        this.cI = (this.cI + by + this.hits.length) % this.hits.length;
+        if (!this.cOpen) return;
+        const n = this.hits.length + 1;
+        this.cI = (this.cI + by + n) % n;
         this.$nextTick(() => this.$root.querySelector('#cust-list [aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
     },
 
-    // Enter picks the highlighted result; with the list closed it is left alone (the form's own Enter)
+    // Enter takes the highlighted row; with the list closed it is left alone (the form's own Enter)
     enter(e) {
-        if (this.cOpen && this.hits[this.cI]) {
-            e.preventDefault();
-            this.pick(this.hits[this.cI]);
-        }
+        if (!this.cOpen) return;
+        e.preventDefault();
+        this.cI < this.hits.length ? this.pick(this.hits[this.cI]) : this.startNew();
     },
 
     pick(c) {
-        this.picked = { id: c.id, name: c.name, email: c.email };
+        this.picked = { id: c.id, name: c.name, email: c.email, store_code: c.store_code };
         this.f.name = c.name;
         this.f.email = c.email;
-        this.cOpen = this.cNone = false;
+        this.cq = '';
         this.hits = [];
+        this.cOpen = this.cDone = false;
         this.err = '';
+    },
+
+    clearSearch() {
+        this.cq = '';
+        this.typed();
+        this.focusField('f-cust');
     },
 
     clearPick() {
         this.picked = null;
         this.f.name = this.f.email = '';
-        this.$refs.name.focus();
+        this.focusField('f-cust');
     },
 
+    // a customer not in the list: what was typed in the search becomes the name, if it is not an email
     startNew() {
+        const typedText = this.cq.trim();
         this.addNew = true;
         this.picked = null;
-        this.cOpen = false;
-        this.f.email = '';
-        this.$refs.name.focus();
+        this.cOpen = this.cDone = false;
+        this.hits = [];
+        this.f.name = typedText.includes('@') ? '' : typedText;
+        this.f.email = typedText.includes('@') ? typedText : '';
+        this.cq = '';
+        this.focusField('f-name');
     },
 
     backToList() {
         this.addNew = false;
         this.f.name = this.f.email = '';
-        this.$refs.name.focus();
+        this.focusField('f-cust');
+    },
+
+    // after Alpine has drawn the field (it may sit in an x-if that is only now being added)
+    focusField(id) {
+        this.$nextTick(() => requestAnimationFrame(() => document.getElementById(id)?.focus()));
+    },
+
+    initials: (name) => name.split(/[\s/]+/).filter((w) => /\w/.test(w)).filter((_, i, a) => i === 0 || i === a.length - 1).map((w) => w.match(/\w/)[0]).join('').toUpperCase(),
+
+    // the text with what was searched in <mark>; everything escaped first, so it is safe for x-html
+    hl(text) {
+        const esc = (s) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+        const q = this.cq.trim();
+        const at = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+        return at < 0 ? esc(text) : esc(text.slice(0, at)) + '<mark>' + esc(text.slice(at, at + q.length)) + '</mark>' + esc(text.slice(at + q.length));
     },
 
     get needsNotes() {

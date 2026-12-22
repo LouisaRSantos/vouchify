@@ -78,7 +78,7 @@ class CustomerController extends Controller
 
     /**
      * GET /api/requests/customers?q= (requests.form): the filing form's customer picker (slice 4e). Up to 8 customers whose
-     * name, email or store code contains `q` (2 characters or more, else an empty list and no query), by name. 2 queries (auth,
+     * name, email or store code contains `q` (2 characters or more, else an empty list and no query), best match first. 2 queries (auth,
      * the select). The leading `%` cannot use an index; the table is a couple of thousand rows (docs/optimization.md).
      */
     public function lookup(Request $request): JsonResponse
@@ -92,6 +92,11 @@ class CustomerController extends Controller
 
         $items = DB::table('customers')
             ->whereRaw("(name like ? escape '!' or email like ? escape '!' or store_code like ? escape '!')", [$like, $like, $like])
+            // best match first: the name starts with it, then a word in the name does, then the email or store code starts with it
+            ->orderByRaw(
+                "case when name like ? escape '!' then 0 when name like ? escape '!' then 1 when email like ? escape '!' or store_code like ? escape '!' then 2 else 3 end",
+                [$start = strtr($q, ['!' => '!!', '%' => '!%', '_' => '!_']).'%', '% '.$start, $start, $start],
+            )
             ->orderBy('name')
             ->orderBy('id')
             ->limit(8)
