@@ -196,7 +196,7 @@ list, the request screen with its review actions, Fix and resend, the Logistics 
 **Not built:** the home of an Account Specialist (AS) or Logistics (a placeholder today), the staff Vouchers page, RA records, notifications,
 the phone Find, and every customer screen (no customer sign-in, no customer role, no customer guard). The voucher code is shown on no screen.
 Run order is not decided. Proposed: finish 19, then 25 to 29 (staff, no decisions needed), then 20 to 24, then 30 to 35 once customer
-sign-in is decided. The user sets **Next**.
+sign-in is decided. Slice 36 (install on the phone) stands alone and can go anywhere in that order. The user sets **Next**.
 - [x] 25. Staff Home (done 2026-12-22, in two parts, 25a then 25b, the user's OK to run both in a row; done out of order, **Next** stays 19b; AS and Logistics; prototype `staff()`, `home0`, `queued`). The admin keeps the Dashboard.
   - 25a: the "Needs you" rule (`VoucherRequest::needsYou`, `needingQuery`; `docs/rules.md`, Requests), `GET /api/requests` gained `counts.me`, `own` and `?stage=me` (still 3 queries), `/api/me` gained `counts.home` (the phone's Home tab badge; +1 query, so 2 warm and 3 cold, none for the admin), the Home screen (heading, chips, the list as the shared `partials/request-list`). The stage select got the prototype's `.cap select` rule (beside the search).
   - 25b: `GET /api/staff/home` (`StaffHomeController`, 2 queries) and the Up next card. The BOS warning says "returned", as `CheckDrInErp::note` does (BOS counts returned pieces). Tests: `StaffHomeTest` (14). `docs/design.md`, The staff Home. Left out: the RA-pair hiding of the prototype, the admin's "stuck over 3 days" badge, the "Latest activity" card. Known, not from this slice: the request popup throws `you_endorsed` of null in the console (see slice 16); the Home now loads the popup too.
@@ -277,3 +277,22 @@ sign-in is decided. The user sets **Next**.
     customer files with the DR typed (slice 33) and the Orders tab stays out.
 - [ ] 35. Customer bell (the customer role's notifications; needs 27a and slice 30; prototype `notes()` customer branch): "We started VR-... for you", "needs a fix",
   "passed the first check", "Your ₱X voucher is ready (crack your egg)", "Voucher used on order ...". Same bell, phone bar and live count.
+- [ ] 36. Install on the phone (Android and iPhone; a web app on the home screen, no app store). Stands alone: works for staff now and for customers
+  once slice 30 exists. Proposed 2026-12-22, nothing built, the plan needs the user's OK.
+  - **Already there:** `public/manifest.webmanifest` (name, `standalone`, orange theme, 192 / 512 / maskable icons), `apple-touch-icon.png`, and the
+    `<link>` and `theme-color` in `partials/icons.blade.php`. **Missing:** the iPhone tags, a service worker, an install button, and a check on a real phone.
+  - Manifest: add `id`, `scope`, `lang`, `description`, `orientation: portrait`, and `shortcuts` (long press the icon on Android: Requests, File a
+    request; the links follow what the person may open). Colours and fonts stay as `docs/design.md`.
+  - iPhone: `apple-mobile-web-app-capable`, `-title`, `-status-bar-style` and the touch icon in the shared head (guest and app layouts), safe-area
+    padding so the top bar and the bottom bar clear the notch and the home bar in standalone mode.
+  - Service worker `public/sw.js` (plain file, no Node, no library; built assets stay as `npm run build`): a **fetch handler that only shows an
+    "You're offline" page** when the network fails and keeps the built `/build/` assets in a small cache. **It never caches `/api/*`, pages or
+    anything with a customer's data** (the budget and the privacy rules assume live data). Updates itself on a new deploy. Needs HTTPS in production
+    (InMotion: check the certificate); `localhost` counts as secure for testing.
+  - Install button (not in the prototype, so **needs the user's OK on the look**): in the account menu, "Install Vouchify". On Android Chrome it uses
+    the browser's own install prompt (`beforeinstallprompt`); on iPhone Safari there is no prompt, so it shows the 3 steps (Share, Add to Home Screen,
+    Add). Hidden once installed (`display-mode: standalone`) and in other browsers. Small, dismissable, never a popup on load.
+  - Not in this slice: push notifications to the phone (the bell of slice 27 stays in the app; push needs a server key and a queue and is its own
+    slice if wanted), offline filing, a store listing.
+  - Check: Lighthouse installable, then a real Android phone and a real iPhone (headless Chromium cannot test the iPhone). Budget watch: no
+    route is added except the static files; the install button adds no query.
