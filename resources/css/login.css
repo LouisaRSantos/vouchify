@@ -90,6 +90,40 @@
     box-shadow: 0 1rem 0 -0.2rem #2b1a0d1f;
 }
 
+/* show/hide password */
+#stub .pw { position: relative; display: block; }
+#stub .pw input { padding-right: 2.9rem; }
+#stub .eye {
+    position: absolute;
+    top: 50%;
+    right: 0.3rem;
+    translate: 0 -50%;
+    margin-top: 0.15rem;
+    width: 2.2rem;
+    height: 2.2rem;
+    display: grid;
+    place-items: center;
+    color: #2b1a0d99;
+    border-radius: 0.5rem;
+}
+#stub .eye:hover { color: #2b1a0d; }
+#stub .eye svg { width: 1.3rem; height: 1.3rem; }
+
+/* wrong sign-in: red border + shake */
+#stub input.bad {
+    border-color: var(--red);
+    animation: shake 0.4s;
+}
+@keyframes shake {
+    20% { translate: -6px 0; }
+    40% { translate: 6px 0; }
+    60% { translate: -4px 0; }
+    80% { translate: 4px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #stub input.bad { animation: none; }
+}
+
 #stub h2 {
     font: 800 1.6rem / 1.1 var(--disp);
     font-stretch: 115%;

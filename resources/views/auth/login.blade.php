@@ -22,10 +22,20 @@
                 <div class="or" aria-hidden="true"><span>or</span></div>
             @endif
             <label for="email">Email
-                <input id="email" name="email" type="email" autocomplete="username" required>
+                <input id="email" name="email" type="email" autocomplete="username" required
+                       :class="{ bad }" :aria-invalid="bad" @input="bad = false">
             </label>
             <label for="password">Password
-                <input id="password" name="password" type="password" autocomplete="current-password" required>
+                <span class="pw">
+                    <input id="password" name="password" :type="show ? 'text' : 'password'" autocomplete="current-password" required
+                           :class="{ bad }" :aria-invalid="bad" @input="bad = false">
+                    <button type="button" class="eye" @click="show = !show" :aria-label="show ? 'Hide password' : 'Show password'" :aria-pressed="show">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+                            <path x-show="show" d="M3 3l18 18"/>
+                        </svg>
+                    </button>
+                </span>
             </label>
             <p class="err" role="alert" :hidden="!note" x-text="note" hidden></p>
             <button class="btn" :disabled="busy" x-text="busy ? 'Signing in…' : 'Sign in'">Sign in</button>

@@ -69,6 +69,8 @@ const googleErrors = {
 Alpine.data('signIn', () => ({
     note: '',
     busy: false,
+    show: false, // password visible
+    bad: false, // wrong sign-in: red borders + shake
 
     init() {
         // errors from /auth/google come back as /login?e=<code>
@@ -83,6 +85,7 @@ Alpine.data('signIn', () => ({
         if (this.busy) return;
         this.busy = true;
         this.note = '';
+        this.bad = false; // cleared first so the shake restarts on every wrong try
         try {
             const res = await fetch(form.action, {
                 method: 'POST',
@@ -95,6 +98,7 @@ Alpine.data('signIn', () => ({
             });
             const body = await res.json().catch(() => ({}));
             if (res.ok) return await enter(body.redirect);
+            this.bad = res.status === 401 || res.status === 422;
             this.note = res.status === 419 ? 'This page expired. Reload it and try again.' : body.message || 'Something went wrong. Try again.';
         } catch {
             this.note = 'No connection. Try again.';
