@@ -712,6 +712,17 @@ dialog.menu::backdrop { background: #2b1a0d4d; }
     color: #2b1a0d;
 }
 
+/* Other screens stretch every .sg on a phone (lists.css, and requests.css under #app.side); the menu's switches stay as wide as their buttons */
+#app .pl2 .prf .sg {
+    width: auto;
+    overflow: visible;
+}
+
+#app .pl2 .prf .sg button {
+    flex: none;
+    padding-inline: 0.6rem;
+}
+
 .mi .ic { margin: 0 0.4rem; }
 
 /* phones: the menu becomes a bottom sheet */
