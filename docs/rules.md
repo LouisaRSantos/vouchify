@@ -203,6 +203,13 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Everything outside a request (users, roles, permissions, settings, logins) writes `activity_logs`
   with before and after values in `meta`.
 - Log rows are never updated or deleted.
+- **Audit logs screen (slice 23a, user's decisions 2026-12-22).** `/logs` (`logs.view`) lists `activity_logs` and `request_events` together, newest first;
+  an entry is `A-<id>` or `R-<id>` (the two tables' ids overlap). `sync_runs` is not listed (Settings, Background jobs shows it). Kind, worked out in SQL from the
+  action (`config/audit.php`): `activity_logs` `login*`, `logout`, `user.*`, `password.*` are Users, `role.*` Roles, `setting.*` and `settings.*` Settings, anything else
+  (customers, items, issue types, return reasons) System; `request_events` `code_created`, `code_failed`, `code_used`, `emailed`, `email_resent` are Voucher, the rest Request.
+  Sign-ins are listed but are not changes, so the four totals leave them out. The sentence of an action is in `config/audit.php`; an action not listed there is shown from
+  its name. The Before / After table is read from `meta.before` and `meta.after` (a value, or a list of values) and a request event's stage move. **Never put a secret,
+  token or password in `meta`**: it is shown to every admin. The list has no write route: no edit and no delete, for anyone.
 
 ## BOS, the company ERP (read-only, connection `erp`)
 - Never write to BOS. Item names come from the BVAP view `vw_items_dbase` (connection `bvap`, read-only),
@@ -332,8 +339,7 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
     "Send a password reset link" (token table or columns, public set-password page, mail job) and needs its own plan. Link lifetime
     (user's decision, 2026-12-22): 7 days by default, an admin setting `invite_valid_days` in Settings. Still to confirm: the old
     password is kept until a new one is set.
-  - *Audit logs (23):* merge `request_events` into the list with `activity_logs` (the prototype shows both, kinds Request and Voucher) or
-    show only `activity_logs`? Export size cap and format.
+  - *Audit logs (23), answered 2026-12-22:* merged list, sign-ins under Users, kinds as in Logging above, `sync_runs` left out. Still open (23b): the export size cap and format (proposed: CSV, 5,000 rows of the filtered period, the export itself logged).
   - *API logs (24):* may calls be deleted after 90 days (the prototype's footnote) when other logs never are? Which calls are logged:
     every ERP read of the check job, or one row per run? Retry means "queue the job again".
 - **Role views (slices 25 to 35, asked 2026-12-22).** Answer the one that touches the slice you start:

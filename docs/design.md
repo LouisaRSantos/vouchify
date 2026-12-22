@@ -232,6 +232,19 @@ name, when, last run with an OK / Failed chip, and **Run now** (`settings.run`; 
 `settings.edit` sees a note and disabled fields, no save bar. Left out: the Email section and the prototype's editable fields (`docs/rules.md`, Roles, Settings screen); Nothing
 here calls Shopify or BOS: Test and Run now only queue a job.
 
+## Audit logs
+`/logs` (slice 23a, the prototype-v2 `auditPage`, `auditRows`, `auditView`; `logs.view`, Admin only by default), `logs.blade.php` + `logs.js` + `logs.css`, a shell with no data:
+`GET /api/logs` fills it. Title "Audit logs", four totals (Changes today "all sources", By people "today", By the system "Shopify, email, ERP", Admin changes
+"users, roles, settings · 7 days"; 2 by 2 on a phone; they follow no filter), then a card with a search box ("Search person, action or request number"), a Who list
+(Everyone, People only, System only, then each person; the people load when it is first opened), a Period list (Today, Last 7 days, Last 30 days, All time; the
+screen opens on 30 days) and kind chips with counts (All, Request, Voucher, Users, Roles, Settings, System; coloured chips with a small icon, the counts follow
+every filter but the kind). A row is When ("Today", "Yesterday" or the date, and the time, in Manila), Who (avatar and role, or a round sync icon for the system),
+What happened (the sentence, the request number as a link that opens the request popup, and a small second line: the note, or the first change "key: 0.00 → 500.00"),
+the kind chip and an arrow; the whole row opens a drawer. 50 rows, then **Show 50 more** under "Showing 50 of 139 entries." (500 at most). Under 1100 px the Kind column
+goes; on a phone a row is two lines (the sentence and the time, then who). The drawer (a bottom sheet on a phone): who (name, role, email, or "Done by the system"), When
+(with seconds), Kind, Action, Request, Note, other details, a **What changed** table (Field, Before in red and struck through, After in bold) and "Entry A-12. Audit
+entries can’t be edited or removed, not even by admins." No Edit or Delete anywhere. Export CSV is slice 23b.
+
 ## The staff Home
 Home for staff without `dashboard.view` (Account Specialist, Logistics; the prototype's `staff()`, slice 25). `home.blade.php` with the same `reqs` component as
 the Requests list (`requests.js`, `data-home="1"`), a shell with no data: `GET /api/requests` and `GET /api/staff/home` fill it. Heading "N requests waiting for

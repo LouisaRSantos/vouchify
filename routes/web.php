@@ -8,6 +8,7 @@ use App\Http\Controllers\CustomerCodeController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ItemController;
+use App\Http\Controllers\LogController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\PulseController;
 use App\Http\Controllers\RaController;
@@ -113,6 +114,13 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
     Route::patch('/api/roles/{id}', [RoleController::class, 'update'])->whereNumber('id')->middleware('can:roles.edit');
     Route::put('/api/roles/{role}/permissions/{code}', [RoleController::class, 'setPermission'])->whereNumber('role')->middleware('can:roles.edit');
     Route::put('/api/roles/{role}/permissions', [RoleController::class, 'setPermissions'])->whereNumber('role')->middleware('can:roles.edit');
+
+    // Audit logs (slice 23a, read only, append only: there is no write route). The page is a shell; the rows come from /api/logs.
+    Route::middleware('can:logs.view')->group(function () {
+        Route::view('/logs', 'logs')->name('logs.index');
+        Route::get('/api/logs', [LogController::class, 'index']);
+        Route::get('/api/logs/people', [LogController::class, 'people']); // the Who picker
+    });
 
     // System configuration (slice 13). The page is a shell; the values come from /api/settings.
     Route::middleware('can:settings.view')->group(function () {

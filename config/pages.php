@@ -26,6 +26,6 @@ return [
         ['key' => 'users', 'label' => 'Users', 'group' => 'System', 'permission' => 'users.view', 'route' => 'users.index'],
         ['key' => 'roles', 'label' => 'Roles', 'group' => 'System', 'permission' => 'roles.view', 'route' => 'roles.index'],
         ['key' => 'settings', 'label' => 'Settings', 'group' => 'System', 'permission' => 'settings.view', 'route' => 'settings.index'],
-        ['key' => 'logs', 'label' => 'Activity', 'group' => 'System', 'permission' => 'logs.view', 'route' => 'logs.index'],
+        ['key' => 'logs', 'label' => 'Audit logs', 'group' => 'System', 'permission' => 'logs.view', 'route' => 'logs.index'],
     ],
 ];
