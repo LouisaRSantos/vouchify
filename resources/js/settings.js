@@ -2,81 +2,181 @@ import Alpine from 'alpinejs';
 import { call, say } from './http.js';
 
 /*
- * Settings (slice 13). The Blade page carries no data; this reads GET /api/settings and saves one value at a time
- * with PUT /api/settings/{key}. Loaded before shell.js (see the @push in settings.blade.php).
+ * Settings (slices 13 and 20). The Blade page carries no data; this reads GET /api/settings. Edits stay in `draft` until
+ * Save, which sends one PUT /api/settings/{key} per changed value, one after another (docs/rules.md, Settings).
+ * Loaded before shell.js (see the @push in settings.blade.php).
  */
-const groups = [
-    {
-        title: 'Auto-approval',
-        about: 'When the system approves a claim without anyone acting.',
-        fields: [
-            { key: 'auto_approve_limit', type: 'peso', label: 'Largest amount approved by itself', help: 'A claim over this amount goes to a person. Enter 0 for no limit.' },
-        ],
-    },
-    {
-        title: 'BOS check',
-        about: 'How a claim is compared with the delivery record.',
-        fields: [
-            { key: 'bos_price_check_on', type: 'switch', label: 'Flag a price that looks too high', help: 'A matching claim whose price per piece is over the limit waits for a person.' },
-            { key: 'bos_max_price_per_pc', type: 'peso', label: 'Highest price per piece', help: 'In pesos, above 0.' },
-            { key: 'bos_recheck_times', type: 'times', label: 'Check again at', help: 'Claims still waiting for delivery data are checked after each of these times (up to 6).' },
-            { key: 'bos_recheck_days', type: 'days', label: 'Keep checking for', help: 'A waiting claim older than this many days is left alone (1 to 60).' },
-        ],
-    },
-    {
-        title: 'Old sheet',
-        about: 'The Google Sheet the old form still fills.',
-        fields: [
-            { key: 'sheet_sync_on', type: 'switch', label: 'Copy new rows from the sheet', help: 'Reads the sheet every 15 minutes and updates the imported requests.' },
-        ],
-    },
+const sections = [
+    { key: 'general', label: 'General', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.500 2.500 3.500 5.500 3.500 9S14.500 18.500 12 21c-2.500-2.500-3.500-5.500-3.500-9S9.500 5.500 12 3z' },
+    { key: 'vouchers', label: 'Vouchers', icon: 'M4 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v2h16v-2a2 2 0 0 1 0-4v0a2 2 0 0 0 0-4V6H4zM10 6v12' },
+    { key: 'approvals', label: 'Approvals', icon: 'M5 12.500l4.500 4.500L19 7.500' },
+    { key: 'connections', label: 'Connections', icon: 'M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4.500V9h4.500M4 13a8 8 0 0 0 14.500 3.500L20 15M20 19.500V15h-4.500' },
+    { key: 'jobs', label: 'Background jobs', icon: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4' },
 ];
 
+// the values that can change, in the order they show under Approvals
+const fields = [
+    { key: 'auto_approve_limit', type: 'peso', label: 'Auto-approve up to', help: 'A claim over this amount goes to a person. Enter 0 for no limit.' },
+    { key: 'bos_price_check_on', type: 'switch', label: 'Flag a price that looks too high', help: 'A matching claim whose price per piece is over the limit waits for a person.' },
+    { key: 'bos_max_price_per_pc', type: 'peso', label: 'Highest price per piece', help: 'In pesos, above 0.' },
+    { key: 'bos_recheck_times', type: 'times', label: 'Check again at', help: 'Claims still waiting for delivery data are checked after each of these times (up to 6).' },
+    { key: 'bos_recheck_days', type: 'days', label: 'Keep checking for', help: 'A waiting claim older than this many days is left alone (1 to 60).' },
+];
+
+// which section a changed value belongs to (for the dot on the section list)
+const home = { sheet_sync_on: 'jobs' };
+
+// a plain copy: the page's reactive objects cannot go through structuredClone
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
 Alpine.data('settings', () => ({
-    groups,
-    values: null, // null while loading (skeleton rows)
+    sections,
+    fields,
+    sec: 'general',
+    values: null, // what the server has; null while loading (skeleton rows)
+    draft: null, // what is on screen
+    can: { edit: false },
+    jobs: [],
+    conn: null,
     errs: {},
     newTime: '',
     msg: '',
+    saveErr: '',
+    saving: false,
+    busy: {}, // 'shopify', 'erp' or 'job:<key>' -> true while a queued run is awaited
 
     async init() {
         const r = await call('GET', '/api/settings');
         if (!r) return;
         if (!r.ok) return this.say('Could not load the settings. Reload the page.');
         this.values = r.data.settings;
+        this.draft = clone(r.data.settings);
+        this.can = r.data.can;
+        this.jobs = r.data.jobs;
+        this.conn = r.data.connections;
     },
 
-    /** Save one value. `e` (an input) is put back to the saved value when it is refused. */
-    async save(f, value, e) {
-        this.errs[f.key] = '';
-        const r = await call('PUT', `/api/settings/${f.key}`, { value });
-        if (!r) return false;
-        if (r.ok) {
-            this.values[f.key] = r.data.value;
-            if (e?.target) e.target.value = r.data.value;
-            this.say(r.data.changed ? 'Saved' : 'No change');
-            return true;
+    get changed() {
+        return this.draft ? Object.keys(this.draft).filter((k) => !same(this.draft[k], this.values[k])) : [];
+    },
+
+    dirtySection(key) {
+        return this.changed.some((k) => (home[k] ?? 'approvals') === key);
+    },
+
+    async save() {
+        this.saving = true;
+        this.saveErr = '';
+        this.errs = {};
+        let failed = 0;
+        for (const key of this.changed) {
+            const r = await call('PUT', `/api/settings/${key}`, { value: this.draft[key] });
+            if (!r) return (this.saving = false);
+            if (r.data.reload) return location.reload();
+            if (r.ok) {
+                this.values[key] = r.data.value;
+                this.draft[key] = clone(r.data.value);
+            } else {
+                failed++;
+                this.errs[key] = say(r);
+            }
         }
-        if (r.data.reload) return location.reload();
-        this.errs[f.key] = say(r);
-        if (e?.target) e.target.value = this.values[f.key];
-        return false;
+        this.saving = false;
+        if (failed) {
+            this.saveErr = failed === 1 ? '1 value was refused' : `${failed} values were refused`;
+            this.sec = this.errSection();
+        } else this.say('Saved');
     },
 
-    async flip(f, e) {
+    /** The section that holds the first refused value, so the message is on screen. */
+    errSection() {
+        const k = Object.keys(this.errs)[0];
+        return home[k] ?? 'approvals';
+    },
+
+    discard() {
+        this.draft = clone(this.values);
+        this.errs = {};
+        this.saveErr = '';
+    },
+
+    flipSheet(j, e) {
         const on = e.target.checked;
-        if (f.key === 'sheet_sync_on' && on && !confirm('Turn this on? The system will read the live Google Sheet every 15 minutes.')) return (e.target.checked = false);
-        if (!(await this.save(f, on))) e.target.checked = !on;
+        if (on && !confirm('Turn this on? The system will read the live Google Sheet every 15 minutes.')) return (e.target.checked = false);
+        this.draft[j.switch] = on;
     },
 
     addTime(f) {
         const t = this.newTime;
         this.newTime = '';
-        if (t && !this.values[f.key].includes(t)) this.save(f, [...this.values[f.key], t]);
+        if (t && !this.draft[f.key].includes(t)) this.draft[f.key] = [...this.draft[f.key], t].sort();
     },
 
     dropTime(f, t) {
-        this.save(f, this.values[f.key].filter((x) => x !== t));
+        this.draft[f.key] = this.draft[f.key].filter((x) => x !== t);
+    },
+
+    /**
+     * Ask for a queued run (a connection test or a job). The page never calls Shopify or BOS: it only queues, then looks every 10 s for up to
+     * 2 minutes for a run newer than the click (`lastOf` reads the newest). Only the Connections and Jobs data is refreshed: unsaved edits stay.
+     * `done` is the word for success ("passed", "finished"); `none` says what it means when no run shows up.
+     */
+    async ask(id, url, label, lastOf, done, none) {
+        if (this.busy[id]) return;
+        const before = lastOf()?.at ?? null;
+        this.busy[id] = true;
+        const r = await call('POST', url);
+        if (!r || !r.ok) {
+            this.busy[id] = false;
+            if (r?.data.reload) return location.reload();
+            return r && this.say(say(r));
+        }
+        this.say(r.data.queued ? `${label} queued. The result shows here in about a minute.` : r.data.message);
+        for (let i = 0; i < 12; i++) {
+            await sleep(10000);
+            const n = await call('GET', '/api/settings');
+            if (!n?.ok) continue;
+            this.jobs = n.data.jobs;
+            this.conn = n.data.connections;
+            const last = lastOf();
+            if (last && last.at !== before && last.status !== 'running') {
+                this.busy[id] = false;
+                return this.say(last.status === 'done' ? `${label} ${done}` : `${label} failed`);
+            }
+        }
+        this.busy[id] = false;
+        this.say(none);
+    },
+
+    test(name) {
+        const label = name === 'erp' ? 'ERP test' : 'Shopify test';
+        return this.ask(name, `/api/settings/connections/${name}/test`, label, () => this.conn[name].last, 'passed', 'No result yet. The background worker may not be running.');
+    },
+
+    runNow(j) {
+        return this.ask('job:' + j.key, `/api/settings/jobs/${j.key}/run`, j.name, () => this.jobs.find((x) => x.key === j.key).last, 'finished',
+            'No new run was recorded. Either there was nothing to do, or the background worker is not running.');
+    },
+
+    // ---- display
+    /** The status chip of a connection from the last run of the jobs that use it. */
+    link: (last) =>
+        !last ? { cls: 's-used', text: 'No run yet' } : last.status === 'failed' ? { cls: 's-returned', text: 'Last run failed' } : { cls: 's-issued', text: 'Connected' },
+
+    runChip: (status) => ({ done: { cls: 's-issued', text: 'OK' }, failed: { cls: 's-returned', text: 'Failed' }, running: { cls: 's-review', text: 'Running' } })[status],
+
+    lastLine(last) {
+        return last ? `Last used ${this.ago(last.at)}.` : 'Nothing has used it yet on this server.';
+    },
+
+    ago(iso) {
+        const m = Math.round((Date.now() - new Date(iso)) / 60000);
+        if (m < 1) return 'just now';
+        if (m < 60) return `${m} min ago`;
+        if (m < 1440) return `${Math.round(m / 60)} h ago`;
+        return new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }).format(new Date(iso));
     },
 
     say(text) {

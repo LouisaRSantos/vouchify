@@ -26,11 +26,23 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `role.permission_changed` log row (before and after, and `rows` when one switch moved more than one; a switch already in that state changes and logs nothing). `users.view` opens `/team`; `roles.view` and `roles.edit` guard its switches card. A person cannot
   switch off a code the rules above keep. The three roles are fixed: creating roles waits for the Open item "Extra staff roles".
   "The endorser cannot approve" is a rule in code, not a switch.
-- Settings screen (slice 13, `settings.view` to open, `settings.edit` to change, Admin only by default; user's decisions 2026-12-22): six values, each saved on its
-  own: `auto_approve_limit` (pesos, 0 = no cap), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
-  `bos_recheck_days` (1 to 60), `sheet_sync_on` (turning it on asks to confirm). Each change writes `setting.changed` with before and after;
-  the same value writes nothing. Not on the screen: `returned_reminder_days` (waits for the Open item) and `shopify_customers_since`.
-  Jobs read the values on their next run.
+- Settings screen (slices 13 and 20, `settings.view` to open, `settings.edit` to change, Admin only by default; user's decisions 2026-12-22): six values:
+  `auto_approve_limit` (pesos, 0 = no cap), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
+  `bos_recheck_days` (1 to 60), `sheet_sync_on` (turning it on asks to confirm). The screen keeps edits in the page until the save bar's Save,
+  which sends one `PUT` per changed value; each change writes `setting.changed` with before and after; the same value writes nothing; a refused
+  value stays in the bar with its message and the others are saved. Not on the screen, and not real yet: system or company name, voucher expiry,
+  "combine with order discounts", the Email section (email on/off, sender, reply-to), "flag requests with no move after N days",
+  `returned_reminder_days` (the Open item) and `shopify_customers_since`. Time zone, currency, code format, "never expires" and "combines" are shown
+  read only. Jobs read the values on their next run. Connections and Background jobs (slice 20a) only show what the last `sync_runs` rows say
+  (OK, Failed, Running; the error text never leaves the server); a page never calls Shopify or BOS. Jobs that write no `sync_runs` row
+  (customer emails, Cover RA) say "Not recorded". **Test** (slice 20b-1, `settings.run`, Admin only by default): `POST /api/settings/connections/{name}/test`
+  (`shopify` or `erp`) only logs `settings.test_requested` and queues `TestConnection`, which makes one harmless read (the shop's name; `select 1` on BOS) and writes a
+  `sync_runs` row (`test_shopify`, `test_erp`). A card's chip follows the newest of its tests and the jobs that use it. A second click on the same connection within
+  60 seconds is answered `queued: false`. The error text of a failed test stays in `sync_runs`. Needs the cron's `queue:work`. **Run now** (slice 20b-2, same permission): `POST /api/settings/jobs/{key}/run` for `usage` (voucher usage sync), `customers`
+  (customer refresh), `items` (item sync) and `sheet` (old sheet copy, refused with 422 while `sheet_sync_on` is off) logs `settings.job_requested` and queues `RunJobNow`,
+  which runs that job's own `handle` once; the job writes its own `sync_runs` row (one that finds nothing to do writes none, and the page says so after 2 minutes). Never
+  offered for Check DR, Create Shopify voucher, customer emails or Cover RA: they run every minute, and creating vouchers writes to Shopify. A run by hand can overlap a
+  scheduled one; those jobs are safe to run twice. A second click on the same job within 60 seconds is answered `queued: false`.
 - Customer sign-in is undecided. Do not build it until asked.
 
 ## Requests
@@ -276,11 +288,8 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
 - **Extra staff roles.** Finance, read-only viewer, others?
 - **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.
 - **System modules (slices 18 to 24, asked 2026-12-22).** Answer the one that touches the slice you start:
-  - *Settings (20):* which of the prototype's extra fields are real: system name, company name, voucher expiry (30, 60, 90 days or never),
-    "combine with order discounts" (today codes never expire and combine), "flag requests with no move after N days" (and what it
-    flags), returned-request reminder days (same as the item above), email on/off, sender name, reply-to (the mailbox address is `MAIL_*`
-    in `.env`). Each one that is real changes a job. Save bar or the current save on blur? Do the connection tests and Run now queue a job
-    (proposed)?
+  - *Settings (20), answered 2026-12-22:* none of the extra fields are real yet (see Roles, Settings screen); the save bar replaces save on blur;
+    Test and Run now queue a job (slice 20b, built). Still open: the returned-request reminder (item above).
   - *Users (21):* keep the admin typing the initial password (decided in slice 14a), or switch to the prototype's email link
     ("Send a password reset link")? The link needs a token table, a public set-password page and a mail.
   - *Audit logs (23):* merge `request_events` into the list with `activity_logs` (the prototype shows both, kinds Request and Voucher) or

@@ -34,6 +34,7 @@ class RoleAndPermissionSeeder extends Seeder
         'reasons.edit' => ['Edit return reasons', 'Reference data'],
         'settings.view' => ['View system settings', 'System'],
         'settings.edit' => ['Change system settings', 'System'],
+        'settings.run' => ['Run jobs and test connections', 'System'],
         'users.view' => ['View users', 'System'],
         'users.add' => ['Add users', 'System'],
         'users.edit' => ['Edit users', 'System'],

@@ -196,10 +196,14 @@ drawer (name, email on add only, role, password). Search is in the browser (the 
 role moves under the email and the Role column goes. Under it, "What each role can do" (14b): permissions down in the seeder's order, roles across, one switch each, a "Role updated" toast; on a phone an Admin / Specialist / Logistics picker shows one role at a time. Your own role's "Manage users and roles" switch is disabled.
 
 ## Settings
-`/settings` (slice 13, no prototype screen; same cards as People and roles): one card per area (Auto-approval, BOS check, Old sheet),
-each row a label with one line of help on the left and its control on the right (a peso field, a switch, time chips with an add-time
-field, a days field); stacked on a phone. A field saves when it loses focus, a switch at once, with a "Saved" toast; a refused value
-shows its message under the label and the field goes back. Turning the sheet sync on asks first.
+`/settings` (slice 20, the prototype-v2 `setPage`): a section list on the left (General, Vouchers, Approvals, Connections, Background jobs; a sticky chip row
+on a phone), one card at a time, each row a label with one line of help and its control (`.srow`: a peso field, a switch, time chips with an add-time field, a days
+field; read-only facts as plain text, a lock for "Always on"). Edits stay in the page; a dot on the section and a sticky save bar ("N unsaved changes",
+Discard, Save changes; above the phone bar on a phone) show what differs. A refused value shows its message under the label and in the bar, and the page opens
+its section. Connections: Shopify (shop, API version, scopes, no secret), ERP, BOS order API ("Not set up"), each with a chip from the newest of its last job run and its last test, and a **Test** button for `settings.run` (it queues, says "Testing…", and the page looks every 10 s for up to 2 minutes, then a "test passed / failed" toast). Background jobs:
+name, when, last run with an OK / Failed chip, and **Run now** (`settings.run`; only for the four read-only jobs, and for the sheet copy only while it is on; "Running…", then the same look-every-10-s and a toast); "Copy old sheet rows" carries the On switch (`sheet_sync_on`, asks first). A person with `settings.view` but not
+`settings.edit` sees a note and disabled fields, no save bar. Left out: the Email section and the prototype's editable fields (`docs/rules.md`, Roles, Settings screen); Nothing
+here calls Shopify or BOS: Test and Run now only queue a job.
 
 ## The staff Home
 Home for staff without `dashboard.view` (Account Specialist, Logistics; the prototype's `staff()`, slice 25). `home.blade.php` with the same `reqs` component as

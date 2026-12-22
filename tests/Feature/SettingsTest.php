@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\ActivityLog;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Setting;
+use App\Models\SyncRun;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Database\Seeders\SettingSeeder;
@@ -47,15 +49,50 @@ class SettingsTest extends TestCase
         $this->as('logistics')->putJson('/api/settings/bos_recheck_days', ['value' => 3])->assertForbidden();
     }
 
-    public function test_the_list_has_the_six_values_and_costs_2_queries_cold_1_warm(): void
+    public function test_the_list_has_the_six_values_and_costs_3_queries_cold_2_warm(): void
     {
         $admin = $this->as('admin');
-        $r = $this->assertMaxQueries(2, fn () => $admin->getJson('/api/settings')->assertOk());
-        $r->assertJsonPath('settings.auto_approve_limit', '0.00')->assertJsonPath('settings.bos_recheck_times', ['08:00', '13:00']);
+        $r = $this->assertMaxQueries(3, fn () => $admin->getJson('/api/settings')->assertOk());
+        $r->assertJsonPath('settings.auto_approve_limit', '0.00')->assertJsonPath('settings.bos_recheck_times', ['08:00', '13:00'])->assertJsonPath('can.edit', true);
         $this->assertSame(6, count($r->json('settings')));
         $this->assertArrayNotHasKey('returned_reminder_days', $r->json('settings'));
 
-        $this->assertMaxQueries(1, fn () => $admin->getJson('/api/settings')->assertOk());
+        $this->assertMaxQueries(2, fn () => $admin->getJson('/api/settings')->assertOk());
+    }
+
+    public function test_jobs_show_their_last_run_and_connections_follow_the_runs(): void
+    {
+        $admin = $this->as('admin');
+        $none = $admin->getJson('/api/settings');
+        $this->assertSame(8, count($none->json('jobs')));
+        $none->assertJsonPath('connections.shopify.last', null)->assertJsonPath('connections.erp.last', null);
+        $job = fn ($r, $key) => collect($r->json('jobs'))->firstWhere('key', $key);
+        $this->assertNull($job($none, 'usage')['last']);
+        $this->assertFalse($job($none, 'email')['recorded']);
+        $this->assertSame('sheet_sync_on', $job($none, 'sheet')['switch']);
+
+        SyncRun::create(['type' => 'shopify_usage', 'status' => 'done', 'started_at' => now()->subHour(), 'finished_at' => now()->subHour()]);
+        SyncRun::create(['type' => 'shopify_usage', 'status' => 'failed', 'started_at' => now()->subMinutes(5), 'finished_at' => now(), 'error' => 'secret detail']);
+        SyncRun::create(['type' => 'erp_recheck', 'status' => 'done', 'started_at' => now()->subMinutes(30), 'finished_at' => now()]);
+        SyncRun::create(['type' => 'erp_check', 'status' => 'done', 'started_at' => now()->subMinutes(2), 'finished_at' => now()]);
+
+        $r = $admin->getJson('/api/settings');
+        $this->assertSame('failed', $job($r, 'usage')['last']['status']);
+        $r->assertJsonPath('connections.shopify.last.status', 'failed')->assertJsonPath('connections.erp.last.status', 'done');
+        $this->assertSame('done', $job($r, 'check_dr')['last']['status']);
+        $this->assertStringNotContainsString('secret detail', $r->getContent());
+        $this->assertSame(['read_customers', 'read_orders', 'write_discounts'], $r->json('connections.shopify.scopes'));
+    }
+
+    public function test_a_viewer_sees_the_screen_but_cannot_save(): void
+    {
+        Role::where('code', 'logistics')->first()->permissions()->attach(Permission::where('code', 'settings.view')->value('id'));
+        Cache::flush();
+        $viewer = $this->as('logistics');
+
+        $viewer->get('/settings')->assertOk();
+        $viewer->getJson('/api/settings')->assertOk()->assertJsonPath('can.edit', false);
+        $viewer->putJson('/api/settings/bos_recheck_days', ['value' => 3])->assertForbidden();
     }
 
     public function test_a_save_costs_3_queries_keeps_money_as_text_and_logs_before_and_after(): void

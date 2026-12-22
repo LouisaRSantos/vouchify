@@ -71,6 +71,12 @@ class Shopify
         return $r->json('data') ?? [];
     }
 
+    /** The shop's name. A read that proves the token and the shop address work (Settings, Test). */
+    public function shopName(): string
+    {
+        return (string) ($this->graphql('{ shop { name } }')['shop']['name'] ?? throw new ShopifyException('Shopify gave no shop name.'));
+    }
+
     /** The discount code's node id (gid) when the code already exists, else null. */
     public function findCode(string $code): ?string
     {

@@ -78,6 +78,8 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::get('/api/settings', [SettingsController::class, 'index']);
     });
     Route::put('/api/settings/{key}', [SettingsController::class, 'update'])->where('key', '[a-z_]+')->middleware('can:settings.edit');
+    Route::post('/api/settings/jobs/{key}/run', [SettingsController::class, 'run'])->where('key', '[a-z_]+')->middleware('can:settings.run');
+    Route::post('/api/settings/connections/{name}/test', [SettingsController::class, 'test'])->where('name', '[a-z_]+')->middleware('can:settings.run');
 
     // The Shopify customer list (slice 11b). The page is a shell; the rows come from /api/customers.
     Route::middleware('can:customers.view')->group(function () {

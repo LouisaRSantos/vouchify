@@ -60,7 +60,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/customers/{id}/codes` | 1 | the codes 1 | 2 |
 | `POST /api/customers/{id}/codes` | 1 | insert 1, log 1. A code already used: failed insert, 1 read for its owner | 3 (2 counted on a clash) |
 | `PATCH`, `DELETE /api/customers/{id}/codes/{code}` | 1 | log row first with `INSERT ... SELECT` (reads "before"; 0 rows = 404 and no write) 1, update or delete 1, one transaction | 3 |
-| `/settings` shell, `GET /api/settings` (`settings.view`) | 1 | shell 0; list from the file cache 0 warm, 1 cold | 1, 1 (2 cold) |
+| `/settings` shell, `GET /api/settings` (`settings.view`) | 1 | shell 0; settings from the file cache 0 warm, 1 cold; the latest `sync_runs` row of each job type, one grouped query (slice 20a) | 1, 2 (3 cold) |
+| `POST /api/settings/connections/{name}/test` (`settings.run`) | 1 | log 1, queue row 1 (the `TestConnection` job runs later, from `queue:work`, outside the request); a click inside the 60 s lock 0 | 3 (1 when locked) |
+| `POST /api/settings/jobs/{key}/run` (`settings.run`) | 1 | log 1, queue row 1 (`RunJobNow` runs later, from `queue:work`); a click inside the 60 s lock 0; `sheet` also reads the settings cache (0 warm, a cold one answers 409 `reload`) | 3 (1 when locked) |
 | `PUT /api/settings/{key}` | 1 | upsert 1, log 1 ("before" comes from the cache; a cold cache answers 409 `reload`, no 4th query) | 3 (1 for a refused value) |
 | `POST /api/requests/{id}/photos` (`requests.add`, one file, 2 MB) | 1 | one guarded `INSERT ... SELECT` (right stage, allowed person, under 6 files; 0 rows = 409, the file is removed). A refusal by the file checks (type, size) is 1 | 2 (1 for a refused file) |
 | `GET /api/requests/{id}/photos` (`requests.view`) | 1 | the uploaded files joined to the request's visibility 1 (a hidden request gives an empty list) | 2 |

@@ -62,7 +62,7 @@ Vouchify’s own database holds 17 tables in four groups: access, master data, r
 | Column | Type | Note |
 | --- | --- | --- |
 | id | int, PK |  |
-| code | varchar(60), unique | `page.action`, e.g. requests.view, requests.add, requests.edit, requests.endorse, requests.approve, requests.every, requests.close, vouchers.view, customers.view, customers.edit, ras.view, items.view, items.sync, issues.add, users.edit, roles.edit, settings.edit, dashboard.view, logs.view. The full list is `RoleAndPermissionSeeder::PERMISSIONS`; the rules are in `docs/rules.md`, Roles |
+| code | varchar(60), unique | `page.action`, e.g. requests.view, requests.add, requests.edit, requests.endorse, requests.approve, requests.every, requests.close, vouchers.view, customers.view, customers.edit, ras.view, items.view, items.sync, issues.add, settings.run, users.edit, roles.edit, settings.edit, dashboard.view, logs.view. The full list is `RoleAndPermissionSeeder::PERMISSIONS`; the rules are in `docs/rules.md`, Roles |
 | name | varchar(100) |  |
 | group | varchar(40) | Work, Reference data, System: groups the checkboxes on screen |
 
@@ -351,6 +351,8 @@ Each job runs on Laravel’s queue or scheduler, writes a `sync_runs` row, and a
 | SyncVoucherUsage | Every hour | Asks Shopify which active codes were used, and on which order | `vouchers.used_at`, `used_order_name` |
 | CoverRaRequests | Every minute | Closes an RA request or a claim that the other one covers (replaces ScanErpReturns: RA posts its own requests, `docs/rules.md`, RA) | `voucher_requests` (`stage`, `covered_by_id`) |
 | RefreshShopifyCustomers | Every night | Adds new Shopify customers and updates names and emails | `customers` |
+| RunJobNow | When an admin presses Run now on Settings, Background jobs (queued; `queue:work` runs it) | Runs one of SyncVoucherUsage, RefreshShopifyCustomers, SyncItems, SyncSheetRequests once | what the wrapped job writes |
+| TestConnection | When an admin presses Test on Settings, Connections (queued; `queue:work` runs it) | One harmless read of Shopify (shop name) or BOS (`select 1`) | `sync_runs` (`test_shopify`, `test_erp`) |
 | SyncItems | Every night (02:30), and when an admin presses Sync from BOS (queued; `queue:work` runs it) | Copies the BOS item master (read only) | `items` |
 
 Because the voucher code comes from the DR (`MAD004902`), a retry can never create a second code: the job finds the first one and carries on.
