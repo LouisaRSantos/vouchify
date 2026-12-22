@@ -309,6 +309,7 @@ Alpine.data('request', (opt = {}) => ({
     // The side panel: what to do when the person may act, else where the request stands.
     get panel() {
         const r = this.r;
+        if (!r) return { title: '', text: '' }; // nothing is open yet: the popup and this page's shell draw it once before a request loads
         if (this.can('fix')) return { title: 'Fix and send again', text: 'Update what was asked for. Everything else you entered is kept.' };
         if (this.can('reopen')) return { title: 'Closed', text: 'This request was rejected. Reopen it to send it back to the account specialist.' };
         if (this.can('approve') && r.source === 'ra') {
