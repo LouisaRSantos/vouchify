@@ -93,7 +93,7 @@ class GoogleSignInTest extends TestCase
         $this->staff();
         $this->google($this->account('stranger@example.com'));
 
-        $response = $this->assertMaxQueries(2, fn () => $this->get('/auth/google/callback'));
+        $response = $this->assertMaxQueries(3, fn () => $this->get('/auth/google/callback'));
 
         $response->assertRedirect('/login?e=google_denied');
         $this->assertGuest();

@@ -3,7 +3,7 @@
 Business rules, one place each. Tables, columns, the stage table, background jobs and special cases are in `docs/vouchify-phase1.md`; they are not repeated here. Shopify rules are in `docs/shopify.md`.
 
 ## Roles
-- Customer, Account Specialist (AS), Logistics, Admin. Staff sign in with email + password, or with Google (`docs/design.md`, Login). Google never creates an account: only an existing active user whose email Google has verified.
+- Customer, Account Specialist (AS), Logistics, Admin. Staff and customers sign in with email + password, or with Google (`docs/design.md`, Login). Google never creates an account: only an existing active user, or an existing active customer with a Shopify ID, whose email Google has verified.
 - Code checks permissions, never role names.
 - Permission codes (slice 18a, user's decisions 2026-12-22): every code is `page.action` with the action `view`, `add` or `edit`, never
   `delete` (records are turned off or closed), plus a few extras that exist today: `requests.endorse` (endorse or return), `requests.approve`,
@@ -15,7 +15,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `dashboard.view` makes Home the Dashboard and is Admin only today; "everyone keeps the dashboard" waits for a Dashboard for other roles.
 - Who sees which requests (user's decision, 2026-12-21): `requests.view` opens the list; with `requests.every` (Admin, Logistics) a person
   sees every request, without it (Account Specialist) only requests whose `account_specialist_id` is them, and never an
-  unassigned one, except an unassigned RA request, which every AS sees until customers are mapped to an AS (slice 10a; `VoucherRequest::mine`). Customers will see only their own (waits for customer sign-in). The list and the request screen both follow this.
+  unassigned one, except an unassigned RA request, which every AS sees until customers are mapped to an AS (slice 10a; `VoucherRequest::mine`). Customers will see only their own (slice 31). The list and the request screen both follow this.
 - Customers never see the words BOS or ERP, anywhere (screens, emails). They see the system's result in general
   terms, like "Checked by the system" or "Auto validated". Staff screens may say BOS.
 - Users (slice 14a, user's decisions 2026-12-21; screen `/users` since slice 21a): admins (`users.add`, `users.edit`) add staff with a name, email, role and an initial
@@ -65,7 +65,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   which runs that job's own `handle` once; the job writes its own `sync_runs` row (one that finds nothing to do writes none, and the page says so after 2 minutes). Never
   offered for Check DR, Create Shopify voucher, customer emails or Cover RA: they run every minute, and creating vouchers writes to Shopify. A run by hand can overlap a
   scheduled one; those jobs are safe to run twice. A second click on the same job within 60 seconds is answered `queued: false`.
-- Customer sign-in is undecided. Do not build it until asked.
+- **Customer sign-in** (slice 30a, user's decisions 2026-12-22): the same sign-in as staff, one page for all roles (`POST /login`, then Google). A customer has their own guard (`customer`) and table; staff routes accept the `web` guard only, so a customer reaches none of them, and only Home, `/api/me` and sign-out accept both. Staff are tried first when an email is both. A customer may sign in only when they are active **and have a Shopify ID** (a row made by filing or RA, not yet matched by the nightly refresh, gets the same "Email or password is wrong." as an unknown email). Google never creates a customer. The first password is set on its own page, **Set up your account** (`/welcome`, linked "New here? Set up your account" under the sign-in card; not the staff Forgot password): an emailed 6-digit code (`CustomerCodeMail`) with the same four settings as Forgot password (`reset_code_*`), the same answer for a known, unknown, inactive, no-Shopify-ID and staff email, a code that works once, and a reset that does not sign anyone in. The same page replaces a forgotten customer password. No admin invite for customers (not asked). `customers.last_login_at` is written after the response. Logged as `login`, `login.failed`, `logout` (actor `customer`) and `password.*`. The Customer role's permissions are not read by any route yet (`Gate::before` knows only staff); slice 31 starts using them.
 
 ## Requests
 - One voucher per DR number: unique index on `vouchers.dr_no`, not only a code check.
@@ -73,7 +73,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   only) blocks a second customer request on it, even after the first is closed. The message is "Already filed, see
   RTV-...". To change a closed request, an admin reopens it (a button for the review slice), never a refile.
   An RA request and a customer claim can still share a DR (`customer_dr` is empty on RA and imported requests).
-- Until customer sign-in is decided, staff file requests for a customer. The permission is `requests.add`
+- Until customer filing is built (slice 33), staff file requests for a customer. The permission is `requests.add`
   (Admin and Account Specialist by default; code checks the permission, never the role).
 - Ticket number: `RTV-` + the order reference's digits + `-` + the DR's last digits without leading zeros
   (`CRS45500` + `MADBDR0000037690` = `RTV-45500-37690`). Built when the request is filed and stored in `ticket_no`.
@@ -133,7 +133,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 ## Proof photos (slice 4d-1, user's decisions 2026-12-22)
 - A new request needs at least one photo or PDF as proof. Only the filing form checks it: each file is its own call after the request is
   saved (`POST /api/requests/{id}/photos`, one file a call), so the server cannot refuse a request that has none. The AS sees "no photos"
-  and can return it. This applies to customer filing too, once customer sign-in exists. Fix and resend does not ask for photos yet.
+  and can return it. This applies to customer filing too, once it is built (slice 33). Fix and resend does not ask for photos yet.
 - Files: JPEG, PNG, WebP or PDF, at most 6 per request, 2 MB each (the PHP upload limit; the hosting's is unknown). The browser scales a photo
   to 1600 px on its long side and saves it as a JPEG (0.8), because GD is off locally and the server does not resize. The server checks what
   is inside the file, not its name.
@@ -371,7 +371,6 @@ Business rules, one place each. Tables, columns, the stage table, background job
 
 ## Open: do not decide these silently
 When a task touches one, stop and ask. Once answered, move the rule into a section above and delete it here.
-- **Customer sign-in.** Shopify email with a one-time link, or only a link sent to them?
 - **BOS API.** Endpoint, how it signs in, a sample response for one CRS number and for an order with two DRs.
 - **AS per customer.** Is each customer assigned one fixed AS?
 - **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.
@@ -388,7 +387,7 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
     for, its proposal is in `docs/progress.md`, slice 24c.
 - **Role views (slices 25 to 35, asked 2026-12-22).** Answer the one that touches the slice you start:
   - *RA records (28):* list only RA requests Vouchify made, or also RA returns that made no request (needs RA to send them)?
-  - *Customer sign-in (30):* same item as above. Also: the Customer role exists (slice 22a) and its three boxes are editable on the Roles screen.
+  - *Customer sign-in (30):* answered 2026-12-22, see Roles. The Customer role exists (slice 22a) and its three boxes are editable on the Roles screen.
   - *Customer filing (33):* does the customer pick their account specialist or sales contact (the prototype does), or is it set from the
     customer (the Open item "AS per customer")? Which issue types do customers see (the "customer sees" flag)?
   - *Orders (34):* where Shopify orders and DRs come from (the BOS API item above), and how far back they go.

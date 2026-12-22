@@ -46,7 +46,7 @@ Details: `docs/optimization.md`.
 - Never let tests reach Shopify: use `Http::fake`.
 - Never read or edit `.env`. Ask the user. If the user allows you, then you should read/edit. Config comes through `config/*.php`.
 - Never git push, and never run `db:wipe`.
-- Never build customer sign-in until asked. Never decide an item in `docs/rules.md` "Open" silently.
+- Never decide an item in `docs/rules.md` "Open" silently.
 - Never change the look or UX of `docs/design/prototype.html` or `prototype-v2.html` without the user's OK.
 - Never put data in a Blade shell. Never log or print secrets.
 - Never copy a rule into a second doc. Each rule lives in one place.

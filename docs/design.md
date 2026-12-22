@@ -313,6 +313,11 @@ and under it two small links: "Send a new code" (greyed with "in Ns" until the w
 same message on the error line with red fields. A good reset goes back to sign-in (no auto sign-in) with a green note on the error line: "Password changed. Sign in with your new password."
 (`/login?e=password_changed`, removed from the address after it is shown). The page holds no data and no account detail.
 
+## Set up your account (slice 30a)
+`/welcome`, for customers; the same page and steps as Forgot password (the Forgot password section above), same look, with these words: title "Set up your account", step 1 "Enter the email on your Shopify account and we will send you a 6-digit code to set your password.", step 2 "If that email is registered, we sent a code. It expires in N minutes." Its own endpoints (`/api/welcome`, `/api/welcome/reset`). It is reached by the small underlined link "New here? Set up your account", on the left of the "Forgot password?" link under the password (one row, space between; both links stay on one line at 390 px). The same page serves a customer who forgot their password.
+
+The customer Home (`/home` for a customer) is a placeholder inside the staff shell: "Hi, NAME" and one line, no nav, and on a phone only the "Me" tab, until slices 30b and 32.
+
 ## Login
 Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open
 once, then stays open and turning. A click closes it into a whole egg; another click opens it again. (The
@@ -349,7 +354,7 @@ The reveal uses the same pattern, loaded only on the screen that needs it.
 ## Not built
 - The demo account picker on the login screen.
 - The "Products and prices" reference page. Price per piece comes from the ERP lines (`docs/rules.md`).
-- Customer screens (Home, Orders, Vouchers, the reveal) until customer sign-in is decided.
+- Customer screens (Home, Orders, Vouchers, the reveal): only the bare Home exists (slice 30a); the rest is slices 30b to 34.
 - The phone's 3-step filing wizard (progress eggs, Back/Next dock, the egg tray on step 2), and arrows between photos in the viewer.
 
 ## Scrollbars

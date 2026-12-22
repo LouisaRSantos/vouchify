@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
 use App\Models\VoucherRequest;
 use App\Support\Notifications;
 use Illuminate\Http\JsonResponse;
@@ -19,6 +20,11 @@ class MeController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $user = $request->user();
+
+        // a customer (slice 30a): no staff pages, no Find, no bell yet; 1 query (auth)
+        if ($user instanceof Customer) {
+            return response()->json(['name' => $user->name, 'email' => $user->email, 'role' => 'Customer', 'pages' => [], 'find' => false, 'bell' => false, 'counts' => (object) []]);
+        }
 
         $pages = [];
         foreach (config('pages.pages') as $page) {

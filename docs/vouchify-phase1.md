@@ -327,7 +327,7 @@ After the import, one background job asks Shopify for each imported code’s usa
 3. **Account specialist:** is each customer assigned to one fixed AS? If yes, `customers.account_specialist_id` fills it automatically.
 4. **RA:** are the ERP’s `dr_ret_*` columns the RA (returns encoded at the warehouse)? If yes, “auto-create from RA” means: a DR with `dr_ret_pcs > 0` and no request yet.
 5. **All the values in use:** the distinct values of `type_of_concern`, `checker_status`, `approval_status` and `unit` across the 6,600 rows, so the import maps every one.
-6. **Customer sign-in:** do customers sign in to Vouchify with their Shopify email (a one-time link by email), or only open a link sent to them?
+6. **Customer sign-in:** answered 2026-12-22 (`docs/rules.md`, Roles): the same email + password or Google as staff, for customers with a Shopify ID.
 7. **Roles:** any staff role besides admin, account specialist and logistics, such as finance or a read-only viewer?
 
 Settled: amounts are computed per piece; one DR belongs to one customer; one Shopify order can have several DRs, found through the BOS API by CRS number for now; customer BOS codes start empty and are mapped later, first from the old sheet.

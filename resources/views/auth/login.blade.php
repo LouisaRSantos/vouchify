@@ -37,7 +37,10 @@
                     </button>
                 </span>
             </label>
-            <a class="lnk" href="{{ url('/forgot') }}">Forgot password?</a>
+            <div class="links">
+                <a class="lnk" href="{{ url('/welcome') }}">New here? Set up your account</a>
+                <a class="lnk" href="{{ url('/forgot') }}">Forgot password?</a>
+            </div>
             <p :class="ok ? 'err ok' : 'err'" role="alert" :hidden="!note" x-text="note" hidden></p>
             <button class="btn" :disabled="busy" x-text="busy ? 'Signing in…' : 'Sign in'">Sign in</button>
             <div class="tear"></div>

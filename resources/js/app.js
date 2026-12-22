@@ -164,7 +164,7 @@ Alpine.data('setPassword', () => ({
  * step 2 sends email + code + new password to POST /api/forgot/reset, then the person goes back to sign in (not signed in
  * here). "Send a new code" waits `wait` seconds, as the server says.
  */
-Alpine.data('forgot', () => ({
+Alpine.data('forgot', (base = '/api/forgot') => ({
     step: 'email', // email | code
     email: '',
     note: '',
@@ -192,7 +192,7 @@ Alpine.data('forgot', () => ({
         this.note = '';
         this.bad = false;
         try {
-            const { res, body, msg } = await this.post('/api/forgot', { email: this.email });
+            const { res, body, msg } = await this.post(base, { email: this.email });
             if (res.ok) {
                 this.step = 'code';
                 this.minutes = body.minutes;
@@ -220,7 +220,7 @@ Alpine.data('forgot', () => ({
         this.note = '';
         this.bad = false;
         try {
-            const { res, body, msg } = await this.post('/api/forgot/reset', {
+            const { res, body, msg } = await this.post(base + '/reset', {
                 email: this.email, code: form.code.value.trim(), password: form.password.value, password_confirmation: form.confirm.value,
             });
             if (res.ok) return location.assign(body.redirect);

@@ -5,9 +5,11 @@ use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\InviteController;
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\Auth\WelcomeController;
 use App\Http\Controllers\CustomerCodeController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MeController;
@@ -31,7 +33,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/home');
 
-Route::middleware('guest')->group(function () {
+Route::middleware('guest:web,customer')->group(function () {
     Route::view('/login', 'auth.login')->name('login');
     Route::post('/login', [SessionController::class, 'store']);
     Route::get('/auth/google', [GoogleController::class, 'redirect']);
@@ -39,10 +41,15 @@ Route::middleware('guest')->group(function () {
 });
 
 // Forgot password (slice 21c): an emailed code. Public, for people who are not signed in.
-Route::middleware(['guest', 'no-store'])->group(function () {
+Route::middleware(['guest:web,customer', 'no-store'])->group(function () {
     Route::view('/forgot', 'auth.forgot')->name('forgot');
     Route::post('/api/forgot', [ForgotPasswordController::class, 'send'])->middleware('throttle:5,1');
     Route::post('/api/forgot/reset', [ForgotPasswordController::class, 'reset'])->middleware('throttle:10,1');
+
+    // Set up your account (slice 30a): the same page and code flow for customers, with its own endpoints, mail and table.
+    Route::view('/welcome', 'auth.forgot', ['welcome' => true])->name('welcome');
+    Route::post('/api/welcome', [WelcomeController::class, 'send'])->middleware('throttle:5,1');
+    Route::post('/api/welcome/reset', [WelcomeController::class, 'reset'])->middleware('throttle:10,1');
 });
 
 // The emailed set-password link (slice 21b). Public: the person has no password yet, or is replacing it. The token is 64 hex characters.
@@ -54,11 +61,16 @@ Route::middleware('no-store')->where(['token' => '[a-f0-9]{64}'])->group(functio
     });
 });
 
+// Staff and customers both: Home, who am I, and sign-out. Everything else below accepts the staff guard only, so a customer
+// reaches none of it (slice 30a). `auth:web,customer` makes whichever guard matched the default one for the request.
+Route::middleware(['auth:web,customer', 'active', 'no-store'])->group(function () {
+    Route::get('/home', HomeController::class)->name('home');
+    Route::get('/api/me', MeController::class);
+    Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
+});
+
 // no-store: the Back button after logging out must not show a cached signed-in page
 Route::middleware(['auth', 'active', 'no-store'])->group(function () {
-    // placeholder until the staff layout (slice 2c)
-    Route::view('/home', 'home')->name('home');
-    Route::get('/api/me', MeController::class);
 
     // The admin Dashboard: three small endpoints, loaded together (docs/optimization.md). dashboard.view is what makes Home the Dashboard.
     Route::middleware('can:dashboard.view')->prefix('api/dashboard')->group(function () {
@@ -192,6 +204,4 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::get('/api/staff/home', StaffHomeController::class); // the staff Home's "Up next" card (slice 25b)
         Route::post('/api/requests/{id}/resend', [RequestResendController::class, 'store'])->whereNumber('id')->middleware('can:vouchers.resend'); // slice 18b
     });
-
-    Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
 });

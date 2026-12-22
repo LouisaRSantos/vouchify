@@ -1,10 +1,11 @@
 @extends('layouts.guest')
 
-@section('title', 'Forgot password · Vouchify')
+@php $welcome = $welcome ?? false; @endphp
+@section('title', ($welcome ? 'Set up your account' : 'Forgot password').' · Vouchify')
 
 @section('content')
     {{-- No data here: forgot (app.js) asks POST /api/forgot, then POST /api/forgot/reset. Same look as the sign-in page. --}}
-    <section id="login" aria-label="Forgot password"
+    <section id="login" aria-label="{{ $welcome ? 'Set up your account' : 'Forgot password' }}"
              x-data="eggLoader('{{ asset('vendor/three-r128/three.min.js') }}')" :class="{ ready, flat }">
         <canvas id="gl" x-ref="gl" aria-hidden="true"></canvas>
         <svg id="eggflat" viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>
@@ -12,11 +13,11 @@
             <b><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>Vouchify</b>
             <span>Broken or missing eggs in your delivery? Turn them into a voucher.</span>
         </div>
-        <form id="stub" novalidate x-data="forgot" @submit.prevent="step === 'email' ? send() : reset($el)">
-            <h2>Forgot password</h2>
+        <form id="stub" novalidate x-data="{{ $welcome ? "forgot('/api/welcome')" : 'forgot' }}" @submit.prevent="step === 'email' ? send() : reset($el)">
+            <h2>{{ $welcome ? 'Set up your account' : 'Forgot password' }}</h2>
             <template x-if="step === 'email'">
                 <div class="fgrid">
-                    <p class="hint">Enter your email and we will send you a 6-digit code.</p>
+                    <p class="hint">{{ $welcome ? 'Enter the email on your Shopify account and we will send you a 6-digit code to set your password.' : 'Enter your email and we will send you a 6-digit code.' }}</p>
                     <label for="email">Email
                         <input id="email" name="email" type="email" autocomplete="username" required x-model="email"
                                :class="{ bad }" :aria-invalid="bad" @input="bad = false">
@@ -27,7 +28,7 @@
             </template>
             <template x-if="step === 'code'">
                 <div class="fgrid">
-                    <p class="hint">If that email has an account, we sent a code. It expires in <span x-text="minutes"></span> minutes.</p>
+                    <p class="hint">{{ $welcome ? 'If that email is registered, we sent a code.' : 'If that email has an account, we sent a code.' }} It expires in <span x-text="minutes"></span> minutes.</p>
                     <label for="code">Code
                         <input id="code" name="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" required
                                :class="{ bad }" :aria-invalid="bad" @input="bad = false">

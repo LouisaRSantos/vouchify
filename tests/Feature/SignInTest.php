@@ -47,7 +47,7 @@ class SignInTest extends TestCase
     {
         $this->staff();
 
-        $response = $this->assertMaxQueries(2, fn () => $this->signIn(password: 'nope'));
+        $response = $this->assertMaxQueries(3, fn () => $this->signIn(password: 'nope'));
 
         $response->assertStatus(422)->assertExactJson(['message' => 'Email or password is wrong.']);
         $this->assertGuest();

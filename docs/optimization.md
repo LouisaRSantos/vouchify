@@ -27,8 +27,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | --- | --- | --- | --- |
 | Page shell (Blade) | 1 | 0 | 1 |
 | JSON endpoint | 1 | up to 2 | 3 |
-| Sign-in submit | 0 | find user, `last_login_at`, log | 3 |
+| Sign-in submit | 0 | staff: find user, `last_login_at`, log. Customer: find user (miss), find customer, log (`last_login_at` after the response). A wrong password: 3 (user, customer, log) | 3 |
 | Sign-out | 1 | log | 2 |
+| `/home` shell, `GET /api/me` (a customer, slice 30a) | 1 | 0 | 1 |
 | `GET /api/me` (the shell's nav and account) | 1 | 0 warm, +1 when the role cache is cold; +1 for the Home badge `counts.home` of someone who can act and has no Dashboard (slice 25) | 1 (2 cold; 2 warm and 3 cold with the badge) |
 | Google redirect | 0 | none | 0 |
 | Google callback | 0 | find user, `last_login_at`, log | 3 |
@@ -58,6 +59,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `POST /api/roles`, `PATCH /api/roles/{id}` | 1 | add: insert 1, log 1. Change: log row first with INSERT ... SELECT (reads "before"; the turn-off rule is in that select) 1, update 1, in one transaction; a refused change: the select finds nothing, then one read names the reason | 3 |
 | `GET /api/roles`, `PUT /api/roles/{role}/permissions/{code}` | 1 | list: roles with their grants and people count (subselect) 1; the permission names come from the seeder constant and `config/roles.php`. Box: one write (INSERT ... SELECT or DELETE; the Customer rule is inside the INSERT) 1, log 1 (none when nothing changed) | 2, 3 |
 | `POST /api/forgot` (public, 5 a minute per IP; the mail goes after the response) | 0 | send: guarded update 1, log 1 (an unknown email stops after the update); +1 on a cold settings cache | 3 |
+| `POST /api/welcome`, `POST /api/welcome/reset` (customers' Set up your account, slice 30a; same limits and counts as the two forgot rows above, on `customers`) | 0 | send 2, reset 2; +1 on a cold settings cache | 3 |
 | `POST /api/forgot/reset` (public, 10 a minute per IP; 600 ms like sign-in, the new password is hashed even for a wrong code) | 0 | guarded update 1, then log 1 (right code) or a try added 1 (wrong code); +1 on a cold settings cache | 3 |
 | `/invite/{token}` shell, `GET /api/invite/{token}`, `POST /api/invite/{token}` (public, 10 a minute per IP) | 0 | shell 0; check: find by token hash 1; set: find 1, one guarded update 1, log 1 (a refused or invalid one stops earlier) | 0, 1, 3 (2 once signed in: auth) |
 | `POST /api/users` and `PATCH /api/users/{id}` with `invite: true` | 1 | as above, no password to hash. The mail is sent by the job `SendInvites`, never in the request (job: 1 to find the work, then 1 update and 1 log per mail; setting read from the file cache) | 3 |
