@@ -25,6 +25,10 @@ class CacheWarmer
             Role::adminId();
             $filled[] = 'admin role id';
         }
+        if (! Cache::has('role:customer_id')) {
+            Role::customerId();
+            $filled[] = 'customer role id';
+        }
         foreach (['issue types' => IssueType::class, 'return reasons' => ReturnReason::class] as $name => $model) {
             if ($model::cachedOrNull() === null) {
                 $model::cached();

@@ -13,6 +13,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MeController;
+use App\Http\Controllers\MyRequestController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PulseController;
 use App\Http\Controllers\RaController;
@@ -67,6 +68,12 @@ Route::middleware(['auth:web,customer', 'active', 'no-store'])->group(function (
     Route::get('/home', HomeController::class)->name('home');
     Route::get('/api/me', MeController::class);
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
+});
+
+// The customer's own pages (slice 31a): the customer guard only, so staff reach none of them. Each route checks the Customer role's permission.
+Route::middleware(['auth:customer', 'active', 'no-store', 'can:requests.view'])->group(function () {
+    Route::view('/my-requests', 'my-requests')->name('my.requests');
+    Route::get('/api/my/requests', [MyRequestController::class, 'index']);
 });
 
 // no-store: the Back button after logging out must not show a cached signed-in page

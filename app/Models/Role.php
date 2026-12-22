@@ -60,6 +60,12 @@ class Role extends Model
         return Cache::rememberForever('role:admin_id', fn () => DB::table('roles')->where('code', 'admin')->value('id'));
     }
 
+    /** The Customer role's id (customers have no role_id, slice 31a): 0 queries when warm, 1 once when cold. Null if the role is missing. */
+    public static function customerId(): ?int
+    {
+        return Cache::rememberForever('role:customer_id', fn () => DB::table('roles')->where('code', 'customer')->value('id'));
+    }
+
     /** Forget one role's cached permissions, or every role's when no id is given. */
     public static function forgetCache(?int $roleId = null): void
     {

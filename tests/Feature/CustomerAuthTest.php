@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\CacheWarmer;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -243,10 +244,12 @@ class CustomerAuthTest extends TestCase
     public function test_a_signed_in_customer_gets_the_customer_home_and_me(): void
     {
         $c = $this->customer();
+        CacheWarmer::run(); // the Customer role's pages come from the cache, which a page never fills
 
         $this->assertMaxQueries(1, fn () => $this->signedIn($c)->get('/home'))->assertOk()->assertSee('Hi,', false);
         $this->assertMaxQueries(1, fn () => $this->signedIn($c)->getJson('/api/me'))->assertOk()
-            ->assertJson(['name' => 'MARIA SANTOS', 'role' => 'Customer', 'pages' => [], 'find' => false, 'bell' => false])
+            ->assertJson(['name' => 'MARIA SANTOS', 'role' => 'Customer', 'find' => false, 'bell' => false])
+            ->assertJsonPath('pages.0.key', 'home')->assertJsonPath('pages.1.key', 'requests')
             ->assertJsonMissingPath('password');
     }
 

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Middleware\QueryBudget;
+use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ class AppServiceProvider extends ServiceProvider
 
         // @can('vouchers.view'), $user->can(...) and the can: middleware all check permission codes against
         // the role's cached list. Returning null (not false) lets any other gate rule still decide.
-        Gate::before(fn ($user, string $ability) => $user instanceof User && $user->hasPermission($ability) ?: null);
+        Gate::before(fn ($user, string $ability) => ($user instanceof User || $user instanceof Customer) && $user->hasPermission($ability) ?: null);
 
         // The filing form (new, or Fix and resend) opens for either: add files a new request, edit fixes a returned one.
         Gate::define('requests.form', fn ($user) => $user instanceof User && ($user->hasPermission('requests.add') || $user->hasPermission('requests.edit')));

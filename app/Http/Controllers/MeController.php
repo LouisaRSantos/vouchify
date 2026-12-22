@@ -21,13 +21,9 @@ class MeController extends Controller
     {
         $user = $request->user();
 
-        // a customer (slice 30a): no staff pages, no Find, no bell yet; 1 query (auth)
-        if ($user instanceof Customer) {
-            return response()->json(['name' => $user->name, 'email' => $user->email, 'role' => 'Customer', 'pages' => [], 'find' => false, 'bell' => false, 'counts' => (object) []]);
-        }
-
+        // a customer (slices 30a, 31a): their own pages, no Find, no bell yet; 1 query (auth)
         $pages = [];
-        foreach (config('pages.pages') as $page) {
+        foreach (config($user instanceof Customer ? 'pages.customer' : 'pages.pages') as $page) {
             if (! Route::has($page['route'])) {
                 continue; // not built yet
             }
@@ -38,6 +34,10 @@ class MeController extends Controller
             $label = isset($page['alt']) && $user->hasPermission($page['alt'][0]) ? $page['alt'][1] : $page['label'];
             $icon = $page['key'] === 'home' && isset($page['alt']) && $user->hasPermission($page['alt'][0]) ? 'dash' : $page['key'];
             $pages[] = ['key' => $page['key'], 'label' => $label, 'group' => $page['group'], 'icon' => $icon, 'url' => route($page['route'], [], false)];
+        }
+
+        if ($user instanceof Customer) {
+            return response()->json(['name' => $user->name, 'email' => $user->email, 'role' => 'Customer', 'pages' => $pages, 'find' => false, 'bell' => false, 'counts' => (object) []]);
         }
 
         $counts = [];

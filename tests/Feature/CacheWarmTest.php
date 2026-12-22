@@ -79,8 +79,8 @@ class CacheWarmTest extends TestCase
 
     public function test_the_warm_up_reads_only_what_is_missing(): void
     {
-        $filled = $this->assertMaxQueries(6, fn () => CacheWarmer::run()); // all cold: role ids, roles, admin id, issue types, reasons, settings
-        $this->assertSame(['4 roles', 'admin role id', 'issue types', 'return reasons', 'settings'], $filled);
+        $filled = $this->assertMaxQueries(7, fn () => CacheWarmer::run()); // all cold: role ids, roles, admin id, customer id, issue types, reasons, settings
+        $this->assertSame(['4 roles', 'admin role id', 'customer role id', 'issue types', 'return reasons', 'settings'], $filled);
 
         $this->assertSame([], $this->assertMaxQueries(0, fn () => CacheWarmer::run()));
 

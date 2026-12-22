@@ -316,7 +316,10 @@ same message on the error line with red fields. A good reset goes back to sign-i
 ## Set up your account (slice 30a)
 `/welcome`, for customers; the same page and steps as Forgot password (the Forgot password section above), same look, with these words: title "Set up your account", step 1 "Enter the email on your Shopify account and we will send you a 6-digit code to set your password.", step 2 "If that email is registered, we sent a code. It expires in N minutes." Its own endpoints (`/api/welcome`, `/api/welcome/reset`). It is reached by the small underlined link "New here? Set up your account", on the left of the "Forgot password?" link under the password (one row, space between; both links stay on one line at 390 px). The same page serves a customer who forgot their password.
 
-The customer Home (`/home` for a customer) is a placeholder inside the staff shell: "Hi, NAME" and one line, no nav, and on a phone only the "Me" tab, until slices 30b and 32.
+The customer Home (`/home` for a customer) is a placeholder inside the staff shell: "Hi, NAME" and one line, until slice 32. Its nav (slice 31a, `pages.customer` in `config/pages.php`) is Home and Requests for now (top bar on a desktop, the phone bar with Me); Vouchers, Orders and the File egg join with slices 32 to 34.
+
+## The customer's Requests (slice 31a)
+`my-requests.blade.php` + `my-requests.js` + `my-requests.css`, a shell with no data (`GET /api/my/requests`). The Requests list's card, search and pager (`lists.css`, `requests.css`) around the prototype's `track()` rows (`.rqs`): "N pcs, issue" (bold), "RTV-…, filed 3 days ago", four progress dots (lit, one "now", none for a closed request; a returned request's "now" dot and status line are red) and the status line; a returned or closed request shows its remarks in a soft red box under the row. Rows older than the current work (used, closed) are dimmed. Phone: one column, the dots under the title. Rows do not open anything until slice 31b. Empty: "No requests yet. When you file one, you can follow it here." and "No requests match. Clear the search."
 
 ## Login
 Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open

@@ -29,7 +29,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | JSON endpoint | 1 | up to 2 | 3 |
 | Sign-in submit | 0 | staff: find user, `last_login_at`, log. Customer: find user (miss), find customer, log (`last_login_at` after the response). A wrong password: 3 (user, customer, log) | 3 |
 | Sign-out | 1 | log | 2 |
-| `/home` shell, `GET /api/me` (a customer, slice 30a) | 1 | 0 | 1 |
+| `/home` shell, `GET /api/me` (a customer, slices 30a and 31a; the Customer role's pages come from the cache) | 1 | 0 | 1 |
+| `/my-requests` shell (`auth:customer`) | 1 | 0 | 1 |
+| `GET /api/my/requests` (a customer's own requests, slice 31a) | 1 | how many match 1, one page of 10 joined to the specialist and the voucher 1 (issue names from the cache) | 3 |
 | `GET /api/me` (the shell's nav and account) | 1 | 0 warm, +1 when the role cache is cold; +1 for the Home badge `counts.home` of someone who can act and has no Dashboard (slice 25) | 1 (2 cold; 2 warm and 3 cold with the badge) |
 | Google redirect | 0 | none | 0 |
 | Google callback | 0 | find user, `last_login_at`, log | 3 |
@@ -102,8 +104,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
   it warm. A migration or the seeder calls `Role::forgetCache()` (every role; the warm-up below refills them).
 - **A page never fills a cache** (the cold-cache fix, 2026-12-22). A cold cache costs a request 1 more query per cache, which
   takes the 3-query routes to 4 or 5 (and throws locally). `App\Support\CacheWarmer` fills whatever is missing: role
-  permissions (ids from `role:ids`, then one query for every missing role), the Admin role's id, issue types, return
-  reasons, settings. 0 queries when all is warm, 6 when all is cold. It runs from the scheduler every minute (the cron's
+  permissions (ids from `role:ids`, then one query for every missing role), the Admin role's id, the Customer role's id (slice 31a), issue types, return
+  reasons, settings. 0 queries when all is warm, 7 when all is cold. It runs from the scheduler every minute (the cron's
   `schedule:run`) and as `php artisan vouchify:warm-cache`: **run it after every deploy and after `cache:clear`**.
   `CacheWarmTest` clears the cache, warms it, and checks the routes stay within 3. A new forever cache that a request
   reads goes into `CacheWarmer` too.

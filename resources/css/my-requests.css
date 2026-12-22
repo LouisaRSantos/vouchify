@@ -1,0 +1,56 @@
+/*
+ * The customer's Requests (slice 31a): the prototype's `.rqs` rows (track()), final cascade. The card, search, footer and pager are the
+ * Requests list's (lists.css, requests.css).
+ */
+.rqs { list-style: none; margin: 0; padding: 0 0 0.5rem; }
+
+.rqs li {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 17rem);
+    gap: 0.5rem 1.5rem;
+    align-items: center;
+    margin-inline: 1.4rem;
+    padding-block: 1rem;
+}
+
+.rqs li + li { border-top: 1px solid var(--line); }
+
+.rqw b { font-weight: 700; }
+.rqw small { display: block; color: var(--mute); font-size: 0.875rem; }
+
+.rqp > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; margin-bottom: 0.4rem; }
+.rqp i { height: 0.4rem; border-radius: 0.2rem; background: light-dark(#eee5da, #46362a); }
+.rqp .on { background: #ff9a00; }
+.rqp .now { background: linear-gradient(90deg, #ff9a00 50%, light-dark(#ffdca8, #6b4713) 50%); }
+.rqp span { font-size: 0.875rem; font-weight: 600; }
+
+.rqs .bad .rqp .now { background: light-dark(#d2463c, #ff8a7a); }
+.rqs .bad .rqp span { color: var(--red); }
+.rqs .old { opacity: 0.8; }
+
+/* what the staff wrote when they returned it (the Fix and resend button comes with slice 33) */
+.rqf {
+    grid-column: 1 / -1;
+    background: light-dark(#fdeeea, #43231d);
+    border-radius: 0.8rem;
+    padding: 0.7rem 1rem;
+    margin-top: 0.3rem;
+}
+
+.rqf p { margin: 0; overflow-wrap: anywhere; }
+
+.rqs .none { display: block; padding-block: 1.2rem; color: var(--mute); }
+
+.rqs .sk { pointer-events: none; }
+.rqs .sk i { display: block; width: 60%; height: 1rem; border-radius: 0.4rem; background: var(--soft); animation: pulse 1.2s ease-in-out infinite alternate; }
+.rqs .sk .rqp i { width: 40%; }
+.rqs .sk i.s { width: 35%; height: 0.8rem; margin-top: 0.4rem; }
+
+@container (max-width: 560px) {
+    .rqs li { grid-template-columns: minmax(0, 1fr); margin-inline: 1.1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rqs .sk i { animation: none; }
+}
