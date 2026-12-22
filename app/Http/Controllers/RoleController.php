@@ -60,7 +60,7 @@ class RoleController extends Controller
      * View revokes the whole page, requests.view is never lost, the Admin role keeps users, roles and settings, and the
      * Customer role cannot be given a code outside PermissionRules::CUSTOMER (the write skips it, so `changed` is false).
      * `also` lists the other codes the same call moved (the page flips them too). Asking for the state it is already in
-     * changes nothing and writes no log. The role's cached permissions are cleared.
+     * changes nothing and writes no log. The role's cached permissions are read again after the response (Role::refreshCache).
      */
     public function setPermission(Request $request, int $role, string $code): JsonResponse
     {
@@ -109,7 +109,7 @@ class RoleController extends Controller
         }
 
         if ($changed) {
-            Role::forgetCache($role);
+            Role::refreshCache($role);
             ActivityLog::record('role.permission_changed', 'user', $request->user()->id, (new Role)->forceFill(['id' => $role]),
                 ['permission' => $code, 'before' => ! $allowed, 'after' => $allowed] + ($changed > 1 ? ['rows' => $changed] : []), $request->ip());
         }
@@ -174,7 +174,7 @@ class RoleController extends Controller
         }
 
         if ($changed) {
-            Role::forgetCache($role);
+            Role::refreshCache($role);
             ActivityLog::record('role.permission_changed', 'user', $request->user()->id, (new Role)->forceFill(['id' => $role]),
                 ['permission' => $codes, 'before' => ! $allowed, 'after' => $allowed, 'rows' => $changed], $request->ip());
         }
@@ -199,6 +199,7 @@ class RoleController extends Controller
             return $this->refuse(self::TAKEN, 'name');
         }
 
+        Role::forgetIds(); // the warm-up reads the role ids again
         ActivityLog::record('role.created', 'user', $request->user()->id, $role, ['after' => ['name' => $name, 'description' => $description, 'code' => $role->code]], $request->ip());
 
         return response()->json(['item' => [
@@ -257,7 +258,7 @@ class RoleController extends Controller
             return $this->whyNot($id);
         }
 
-        Role::forgetCache($id); // the cached copy holds the name
+        Role::refreshCache($id); // the cached copy holds the name
 
         return response()->json(['ok' => true]);
     }

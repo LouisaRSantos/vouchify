@@ -33,6 +33,7 @@ Details: `docs/optimization.md`.
 - `vendor/bin/pint --dirty` format changed files
 - `php artisan migrate` run migrations
 - `php artisan queue:work --stop-when-empty` and `php artisan schedule:run` mirror the production cron
+- `php artisan vouchify:warm-cache` after every deploy and every `cache:clear` (a page never fills a cache, `docs/optimization.md`)
 - `npm run build` build assets
 
 ## Never

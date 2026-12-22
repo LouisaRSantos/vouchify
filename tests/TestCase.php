@@ -5,8 +5,11 @@ namespace Tests;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -30,11 +33,14 @@ abstract class TestCase extends BaseTestCase
 
     /**
      * Run $callback and fail if it runs more than $max queries on any connection.
-     * Returns what the callback returns.
+     * Returns what the callback returns. Like the budget (QueryBudget), a request's count stops when its response is ready:
+     * work deferred until after the response (`defer`, e.g. Role::refreshCache) is not counted. A next request in the
+     * same callback counts again from its routing.
      */
     protected function assertMaxQueries(int $max, Closure $callback): mixed
     {
         $sql = [];
+        $inside = true;
         $counting = true;
 
         DB::listen(function (QueryExecuted $query) use (&$sql, &$counting): void {
@@ -42,10 +48,17 @@ abstract class TestCase extends BaseTestCase
                 $sql[] = $query->sql;
             }
         });
+        Event::listen(RequestHandled::class, function () use (&$counting): void {
+            $counting = false;
+        });
+        Event::listen(Routing::class, function () use (&$counting, &$inside): void {
+            $counting = $inside;
+        });
 
         try {
             $result = $callback();
         } finally {
+            $inside = false;
             $counting = false;
         }
 

@@ -66,6 +66,54 @@ class Role extends Model
         foreach ($roleId ? [$roleId] : DB::table('roles')->pluck('id') as $id) {
             Cache::forget(self::cacheKey($id));
         }
+        if (! $roleId) {
+            self::forgetIds(); // a migration or the seeder may have added a role
+        }
+    }
+
+    /**
+     * After a write: forget the role's copy now, and read it again after the response is sent (defer), so the next request finds
+     * it warm. The read after the response is outside the query budget (docs/optimization.md, Caches).
+     */
+    public static function refreshCache(int $roleId): void
+    {
+        self::forgetCache($roleId);
+        defer(fn () => self::cached($roleId));
+    }
+
+    /**
+     * Fill every role's copy that is missing (CacheWarmer): the role ids come from the cache (1 query the first time), then one query
+     * for all the missing roles. 0 queries when everything is warm. Returns how many roles it filled.
+     */
+    public static function warmCache(): int
+    {
+        $ids = Cache::get('role:ids') ?? DB::table('roles')->orderBy('id')->pluck('id')->all();
+        Cache::forever('role:ids', $ids);
+        $missing = array_values(array_filter($ids, fn ($id) => ! Cache::has(self::cacheKey($id))));
+        if (! $missing) {
+            return 0;
+        }
+
+        $rows = DB::table('roles')
+            ->leftJoin('role_permissions', 'role_permissions.role_id', '=', 'roles.id')
+            ->leftJoin('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+            ->whereIn('roles.id', $missing)
+            ->get(['roles.id', 'roles.name', 'permissions.code'])
+            ->groupBy('id');
+        foreach ($rows as $id => $list) { // the same shape as cached()
+            Cache::forever(self::cacheKey((int) $id), [
+                'name' => (string) $list->first()->name,
+                'permissions' => $list->pluck('code')->filter()->values()->all(),
+            ]);
+        }
+
+        return $rows->count();
+    }
+
+    /** A role was added: the next warm-up reads the role ids again. */
+    public static function forgetIds(): void
+    {
+        Cache::forget('role:ids');
     }
 
     private static function cacheKey(int $roleId): string

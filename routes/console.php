@@ -9,6 +9,7 @@ use App\Jobs\SendRequestEmails;
 use App\Jobs\SyncItems;
 use App\Jobs\SyncSheetRequests;
 use App\Jobs\SyncVoucherUsage;
+use App\Support\CacheWarmer;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -16,6 +17,12 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// A page never fills a cache (docs/optimization.md, Caches). Run after a deploy and after cache:clear; the scheduler also runs it every minute.
+Artisan::command('vouchify:warm-cache', function () {
+    $filled = CacheWarmer::run();
+    $this->info($filled ? 'Filled: '.implode(', ', $filled).'.' : 'Every cache was already warm.');
+})->purpose('Fill the caches that page requests read');
 
 // BOS check (docs/rules.md, BOS): runs inline from the cron's schedule:run, no queue worker needed.
 Schedule::job(new CheckDrInErp)->name('check-dr-in-erp')->everyMinute()->withoutOverlapping(10);
@@ -43,3 +50,6 @@ Schedule::job(new SyncSheetRequests)->name('sync-sheet-requests')->everyFifteenM
 
 // One delivery, one voucher (docs/rules.md, Covered): closes an RA request or a claim that the other one covers.
 Schedule::job(new CoverRaRequests)->name('cover-ra-requests')->everyMinute()->withoutOverlapping(10);
+
+// Caches (docs/optimization.md): fills any cache a deploy, a cache clear or a migration emptied. 0 queries when all is warm.
+Schedule::call(fn () => CacheWarmer::run())->name('warm-cache')->everyMinute();

@@ -95,8 +95,16 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - Auth is 1 query: the user row, by session id.
 - Permission checks cost 0: `Role::cached($roleId)` holds a role's name and permission codes in the file cache
   (key `role:{id}`, `role_id` is already on the user row). `$user->hasPermission()`, `@can` and the `can:`
-  middleware all use it. A cold cache costs 1 query once. Call `Role::forgetCache($id)` whenever a role's
-  permissions or name change (the seeder already clears every role).
+  middleware all use it. A route that changes a role's permissions or name calls `Role::refreshCache($id)`: it
+  forgets the copy and reads it again with `defer`, after the response (outside the budget), so the next request finds
+  it warm. A migration or the seeder calls `Role::forgetCache()` (every role; the warm-up below refills them).
+- **A page never fills a cache** (the cold-cache fix, 2026-12-22). A cold cache costs a request 1 more query per cache, which
+  takes the 3-query routes to 4 or 5 (and throws locally). `App\Support\CacheWarmer` fills whatever is missing: role
+  permissions (ids from `role:ids`, then one query for every missing role), the Admin role's id, issue types, return
+  reasons, settings. 0 queries when all is warm, 6 when all is cold. It runs from the scheduler every minute (the cron's
+  `schedule:run`) and as `php artisan vouchify:warm-cache`: **run it after every deploy and after `cache:clear`**.
+  `CacheWarmTest` clears the cache, warms it, and checks the routes stay within 3. A new forever cache that a request
+  reads goes into `CacheWarmer` too.
 - Reference data (issue types, return reasons, settings) is read from the file cache, never per request.
   Issue types and return reasons use the `CachedList` trait (`cached()`, key `list:{table}`, no expiry). A write
   reads the cached list for its checks and the log's "before", then writes the new list back into the cache with no
