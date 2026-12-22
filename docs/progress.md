@@ -164,6 +164,8 @@ Audit logs. Each slice follows `docs/workflow.md` (plan with a query table, then
   - One read-only, append-only list of every change: when ("Today", "Yesterday"), who (avatar and role, or the system), what happened, the
     request number (opens it), a kind chip (Request, Voucher, Users, Roles, Settings, System). Four totals (changes today, by people, by
     the system, admin changes in 7 days), search (person, action, VR number), Who (everyone, people only, system only, one person),
+  - The prototype lists Customer as a role in this matrix, but customers are not users here (own guard, slice 30). Show Customer as a fixed,
+    read-only row, or leave it out: ask before planning.
     period (today, 7, 30 days, all time), kind chips with counts, "Show 50 more". A drawer shows the entry, a Before / After table built
     from `meta`, and "Entry #n. Audit entries can't be edited or removed, not even by admins." No edit or delete route exists.
   - Export CSV (`logs.export`): the filtered period, never more than a set number of rows. It is itself logged.
@@ -182,3 +184,78 @@ Audit logs. Each slice follows `docs/workflow.md` (plan with a query table, then
   - A prune job deletes calls older than 90 days (needs the user's OK: other logs are never deleted, see Open).
   - Routes: `GET /api-logs`, `GET /api/api-logs`, `GET /api/api-logs/{id}`, `POST /api/api-logs/{id}/retry`. The page itself never calls Shopify or BOS.
   - Budget watch: log writes happen in jobs, never in a page request; list plus counts in 2 data queries.
+
+## Role views: what each person sees (proposed 2026-12-22, nothing built, plans need the user's OK)
+The end goal is the output for each role. Checked against `docs/design/prototype-v2.html` on 2026-12-22. Built so far for staff: the Requests
+list, the request screen with its review actions, Fix and resend, the Logistics tab, Customers, reference data, and the admin Dashboard.
+**Not built:** the home of an Account Specialist (AS) or Logistics (a placeholder today), the staff Vouchers page, RA records, notifications,
+the phone Find, and every customer screen (no customer sign-in, no customer role, no customer guard). The voucher code is shown on no screen.
+Run order is not decided. Proposed: finish 19, then 25 to 29 (staff, no decisions needed), then 20 to 24, then 30 to 35 once customer
+sign-in is decided. The user sets **Next**.
+- [ ] 25. Staff Home (AS and Logistics; prototype `staff()`, `home0`, `queued`). The admin keeps the Dashboard.
+  - Heading "N requests waiting for you" / "You're all caught up" (people who can endorse or approve), else "N requests in progress"; stage chips
+    with counts, **Needs you** first, the chip for the role's own stage left out (it is the same list); the Requests list below; an **Up next** card:
+    the oldest waiting request with its first proof photo, customer, pieces and issue, DR, how long ago it was filed, a one-line BOS mismatch
+    warning, and a **Verify VR-...** / **Check DR for VR-...** button that opens the request popup. "Nothing needs you right now" when empty.
+  - "Needs you" is one rule, shared with the Dashboard's "needs you" (filed ones for a verifier, endorsed ones for an approver who did not endorse
+    them) and added to the Requests list (`?stage=me`). Staff who can act land on it. Phone: the Requests tab shows the waiting count.
+  - Routes: no new page. `GET /api/staff/home` (counts per chip, up next) or the Requests endpoint with `stage=me` plus counts. Budget watch: 3
+    queries (auth, counts by stage in one grouped query, the oldest request with its photo).
+- [ ] 26. Vouchers page for staff (`/vouchers`, `vouchers.view`; prototype `vouchDesk`, `vouchFill`, `pickBody`, the voucher drawer). The nav entry exists in
+  `config/pages.php`; the route does not.
+  - Three status cards (All issued, Ready to use, Used) with amount and count; search (code, name, order, email); a Customer picker (many) with the
+    usable amount each; an Issued picker (any time, 7, 30, 90 days); filter chips with "Clear all"; **List** (Voucher, Customer, Order, Issued, Status,
+    Amount; sortable; 10 a page) and **By customer** (groups with a used/usable bar and their tickets).
+  - A voucher opens a drawer: the coral ticket with the **code** (first screen to show it), customer, issued, approved by, request link, used on
+    (order and date), **Copy code**, and **Resend email** (`vouchers.resend`, the route of slice 18b). No "Simulate a checkout": Shopify reports use.
+  - Who sees which vouchers follows who sees the request (an AS only their own, `VoucherRequest::mine`); see Open.
+  - Routes: `GET /vouchers`, `GET /api/vouchers`, `GET /api/vouchers/customers` (the picker). Budget watch: 3 queries (auth, status totals in one
+    grouped query, the page); the picker is its own request.
+- [ ] 27. Notifications (bell and Alerts tab; prototype `notes()`, `bell()`, `markRead()`). Staff first; customers reuse it in slice 35.
+  - Derived from `request_events`, never stored as their own rows, and worded per role. AS: new request from a customer, a customer fixed one,
+    Logistics returned one, one was approved or auto validated. Logistics: ready for a DR check, one was approved, one went back. Never about your
+    own actions. Each says what happened, the request, and opens it.
+  - One new thing is stored: when each person last read (and which they dismissed), one column or small table. The desktop bell beside the page pill
+    (design.md waits for it) and the phone **Alerts** tab with the unread count; "Mark all read".
+  - Live: the 30 second pulse (slice 7b) carries the unread count, so no new poll. Routes: `GET /api/notifications`, `POST /api/notifications/read`.
+    Budget watch: 3 queries (auth, the events the person may see, the read marker). Dashboard bell: the admin gets the bell too.
+- [ ] 28. RA records (`/ras`, `ras.view`; prototype `raPage`, `raFill`). The nav entry exists; the route does not.
+  - A list of the returns the RA app sent (search by name, RA or DR; sort; 10 a page): the RA, reason and pieces, received, BOS amount, and whether a
+    request was **Created** or the DR was **Already filed** (with the VR number, which opens it). Read only for now (`ras.edit` has nothing to do yet).
+    No "Simulate an RA": RA posts to `POST /api/ra/requests` (slice 10a).
+  - Data: the requests with `source = ra` (`ra_no`); a "record" is a request, so no new table. Needs the user's say if RA records that created no
+    request must also be listed (see Open). Routes: `GET /ras`, `GET /api/ras`. Budget watch: 3 queries.
+- [ ] 29. Find (the phone egg for staff; prototype `find`, the top pill search). Find a request by DR, VR number or customer name from the egg, and from
+  the desktop page search. Results open the request. `find` is already in `/api/me`; nothing opens yet. Route: `GET /api/requests/find?q=`
+  (2 queries, 8 results, scoped like the list). Left out of earlier slices on purpose.
+- [ ] 30. Customer sign-in and the customer shell. **Blocked by the Open item "Customer sign-in".** Built only after the user decides.
+  - A `customer` guard and provider on `customers` (not `users`), a sign-in that matches the user's decision, a customer role with a fixed small
+    permission set (view and file own requests, view own vouchers), `/api/me` for customers, the customer nav (Home, Orders, Requests, Vouchers)
+    and phone bar with the **File** egg, the account menu. Customers never see BOS or ERP (`docs/rules.md`, Roles). Scoping: a customer sees only
+    their own requests and vouchers, in the requests list, the request screen, and every endpoint (the staff scope is by AS, a customer's is by `customer_id`).
+  - Staff and customers must not reach each other's routes. Tests for both. Budget watch: sign-in is the existing 3-query, 600 ms exception.
+- [ ] 31. Customer Requests and the request screen (prototype `track()`, the customer branches of `request()`).
+  - Requests list as rows: "N pcs, issue", VR number, filed how long ago, four mini progress dots, a status line ("Needs a fix from you", "Logistics is
+    setting the amount", "₱X voucher ready", "Used on order ..."), newest first, search, and for a returned one the remarks with **Fix and resend**.
+  - The request screen with the customer wording ("Delivery found", "Approved", not the BOS card, no staff panel), details, proof, history without staff
+    notes, Previous / Next, and a note when we started it for them (RA). Reuses `request-body`; the server leaves out what a customer must not see.
+- [ ] 32. Customer Home and Vouchers (the egg wallet; prototype `wallet()`, `copyTk`, `usedList`, `reveal`, `crack`).
+  - Home: "N vouchers waiting in your egg" with the usable total, or "Your egg isn't ready yet" with Track, "Your egg is empty", "No vouchers yet";
+    **Requests in progress** (returned first) and **Vouchers used**. Vouchers page: "₱X still usable out of ₱Y issued" with a bar, **Ready to use**
+    tickets with **Copy code** and the order, **Used** list, search once there are more than 8.
+  - The "crack the egg" reveal is a non-negotiable (`docs/design.md`): lazy-loaded, same pattern as the 3D login egg, reduced motion gets a still.
+  - Routes: `GET /api/me/home`, `GET /api/me/vouchers` (3 queries each, scoped to the customer).
+- [ ] 33. Customer filing (the File page for a customer; prototype `file()`, the 3-step phone wizard, `fix`). Closes the "4d" leftover.
+  - Name and email come from the sign-in (not typed); DR number, delivery date, issue (only the issue types marked for customers), pieces,
+    account specialist or sales contact, proof photos or PDF, notes. Desktop: one form with the egg tray beside it. Phone: three steps with progress
+    eggs and a Back / Next dock, the bar hidden. Fix and resend for a returned request, with "What to fix" on top.
+  - Reuses `POST /api/requests`, `/photos`, `/fix` with a customer scope and the "customer sees" column of issue types (waits for this slice, see
+    `docs/design.md`, Reference data). A DR can still be filed once, ever. Needs the user's answer on what a customer may pick for the AS (see Open).
+- [ ] 34. Customer Orders and "Report a problem" (prototype `ordPage`, `ordRow`, `orderCard`). **Blocked** by the Open items "BOS API" and the orders data.
+  - A list of the customer's orders (All, On the way, Delivered) with a four-step progress and total, and an order card (timeline, items, subtotal,
+    voucher used, total, DR number). **Report a problem** on a delivered order opens the filing form with the DR and delivery date filled in.
+  - Shopify gives only recent orders to this app (no `read_all_orders`, `docs/shopify.md`) and DR numbers come from BOS. Needs: where orders are read
+    from (a nightly job, never a page), what to keep (`orders`, `order_drs` in `docs/vouchify-phase1.md`), and the BOS endpoint. Until then the
+    customer files with the DR typed (slice 33) and the Orders tab stays out.
+- [ ] 35. Customer notifications (slice 27 for customers; prototype `notes()` customer branch): "We started VR-... for you", "needs a fix",
+  "passed the first check", "Your ₱X voucher is ready (crack your egg)", "Voucher used on order ...". Same bell, phone bar and live count.

@@ -263,3 +263,10 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
     show only `activity_logs`? Export size cap and format.
   - *API logs (24):* may calls be deleted after 90 days (the prototype's footnote) when other logs never are? Which calls are logged:
     every ERP read of the check job, or one row per run? Retry means "queue the job again".
+- **Role views (slices 25 to 35, asked 2026-12-22).** Answer the one that touches the slice you start:
+  - *Vouchers (26):* does an AS see only the vouchers of their own requests (like the request list), or all? Logistics and Admin see all.
+  - *RA records (28):* list only RA requests Vouchify made, or also RA returns that made no request (needs RA to send them)?
+  - *Customer sign-in (30):* same item as above. Also: the customer role is fixed and not editable on the Roles screen (see slice 22).
+  - *Customer filing (33):* does the customer pick their account specialist or sales contact (the prototype does), or is it set from the
+    customer (the Open item "AS per customer")? Which issue types do customers see (the "customer sees" flag)?
+  - *Orders (34):* where Shopify orders and DRs come from (the BOS API item above), and how far back they go.
