@@ -14,6 +14,7 @@ use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\MyRequestController;
+use App\Http\Controllers\MyRequestDetailController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PulseController;
 use App\Http\Controllers\RaController;
@@ -74,6 +75,14 @@ Route::middleware(['auth:web,customer', 'active', 'no-store'])->group(function (
 Route::middleware(['auth:customer', 'active', 'no-store', 'can:requests.view'])->group(function () {
     Route::view('/my-requests', 'my-requests')->name('my.requests');
     Route::get('/api/my/requests', [MyRequestController::class, 'index']);
+    // one of their own requests (slice 31b): the page is a shell; the request, its history and its proof come from these
+    Route::view('/my-requests/{id}', 'my-request')->whereNumber('id')->name('my.request');
+    Route::controller(MyRequestDetailController::class)->whereNumber('id')->group(function () {
+        Route::get('/api/my/requests/{id}', 'show');
+        Route::get('/api/my/requests/{id}/history', 'history');
+        Route::get('/api/my/requests/{id}/photos', 'photos');
+        Route::get('/api/my/photos/{id}', 'photo');
+    });
 });
 
 // no-store: the Back button after logging out must not show a cached signed-in page

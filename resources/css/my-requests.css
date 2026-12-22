@@ -16,7 +16,12 @@
 
 .rqs li + li { border-top: 1px solid var(--line); }
 
-.rqw b { font-weight: 700; }
+.rqw a { font-weight: 700; color: inherit; text-decoration: none; }
+/* the whole row is the link (the prototype's stretched button), under the remarks box */
+.rqw a::after { content: ''; position: absolute; inset: 0 -0.7rem; border-radius: 0.7rem; }
+.rqs li:hover .rqw a { text-decoration: underline; text-underline-offset: 0.2em; }
+.rqw a:focus-visible { outline: 0; }
+.rqw a:focus-visible::after { outline: 3px solid var(--ink); outline-offset: -3px; }
 .rqw small { display: block; color: var(--mute); font-size: 0.875rem; }
 
 .rqp > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; margin-bottom: 0.4rem; }
@@ -36,6 +41,7 @@
     border-radius: 0.8rem;
     padding: 0.7rem 1rem;
     margin-top: 0.3rem;
+    position: relative; /* above the row's link */
 }
 
 .rqf p { margin: 0; overflow-wrap: anywhere; }

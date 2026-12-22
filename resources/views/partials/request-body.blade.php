@@ -3,7 +3,7 @@
         <div class="band">
             @if ($page ?? false)
             <div class="crumb">
-                <a class="bk" href="{{ route('requests.index') }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6l-6 6 6 6"/></svg>Back to Requests</a>
+                <a class="bk" href="{{ route(($mine ?? false) ? 'my.requests' : 'requests.index') }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6l-6 6 6 6"/></svg>Back to Requests</a>
                 @include('partials.request-stepper')
             </div>
             @endif
@@ -48,6 +48,11 @@
                             <p x-text="r?.remarks"></p>
                         </div>
 
+                        <div class="say2 ok" x-show="raNote" x-cloak>
+                            <b x-text="raNote?.title"></b>
+                            <p x-text="raNote?.text"></p>
+                        </div>
+
                         <div class="say2" x-show="r?.covered_by" x-cloak>
                             <b>Covered</b>
                             <p>One delivery gets one voucher. This request is covered by <a href="#" @click.prevent="go(r.covered_by.id)" x-text="r?.covered_by?.ticket"></a>.</p>
@@ -69,7 +74,7 @@
                                         </a>
                                     </template>
                                 </div>
-                                <p class="mute" x-show="photos && !photos.length" x-cloak x-text="r?.source === 'ra' ? 'No photos. This came from the RA, not from the customer.' : r?.source === 'import' ? 'No photos. This was imported from the old sheet.' : 'No photos yet.'"></p>
+                                <p class="mute" x-show="photos && !photos.length" x-cloak x-text="mine ? 'No photos yet.' : r?.source === 'ra' ? 'No photos. This came from the RA, not from the customer.' : r?.source === 'import' ? 'No photos. This was imported from the old sheet.' : 'No photos yet.'"></p>
                             </div>
                             <div class="stack">
                                 <template x-if="bos">

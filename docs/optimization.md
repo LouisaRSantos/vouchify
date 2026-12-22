@@ -31,6 +31,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | Sign-out | 1 | log | 2 |
 | `/home` shell, `GET /api/me` (a customer, slices 30a and 31a; the Customer role's pages come from the cache) | 1 | 0 | 1 |
 | `/my-requests` shell (`auth:customer`) | 1 | 0 | 1 |
+| `/my-requests/{id}` shell | 1 | 0 | 1 |
+| `GET /api/my/requests/{id}` (slice 31b) | 1 | the request joined to the specialist and the voucher, with Previous / Next / position as scalar subselects, 1 (404 for an id that is not theirs: still 2) | 2 |
+| `GET /api/my/requests/{id}/history`, `/photos`, `GET /api/my/photos/{id}` (slice 31b) | 1 | the events, the files or the file, joined to the ownership check, 1 (a hidden id: an empty list, or a 404 for the file) | 2 |
 | `GET /api/my/requests` (a customer's own requests, slice 31a) | 1 | how many match 1, one page of 10 joined to the specialist and the voucher 1 (issue names from the cache) | 3 |
 | `GET /api/me` (the shell's nav and account) | 1 | 0 warm, +1 when the role cache is cold; +1 for the Home badge `counts.home` of someone who can act and has no Dashboard (slice 25) | 1 (2 cold; 2 warm and 3 cold with the badge) |
 | Google redirect | 0 | none | 0 |

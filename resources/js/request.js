@@ -44,6 +44,7 @@ const day = (d) => (d ? dayFmt.format(new Date(d)) : '');
 // the list asks for a request with the "rq-open" event, and Previous / Next swap the content in place).
 Alpine.data('request', (opt = {}) => ({
     pop: !!opt.pop,
+    mine: !!opt.mine, // a customer's own request (slice 31b): their endpoints and their words, no BOS, no review panel
     r: null, // the request, once loaded
     events: null,
     photos: null, // the proof files: null while loading, then [{ id, name, pdf, url }]
@@ -51,7 +52,7 @@ Alpine.data('request', (opt = {}) => ({
     nav: null, // { newer, older, pos, total }
     gone: false,
     err: '',
-    id: Number(location.pathname.match(/\/requests\/(\d+)/)?.[1]),
+    id: Number(location.pathname.match(/requests\/(\d+)/)?.[1]),
     seq: 0, // the newest ask wins: a slow answer for the request just stepped away from is dropped
     from: 0, // the egg the bar starts from: 0 on opening, the old stage after an action
     amount: '', // the review panel
@@ -65,13 +66,18 @@ Alpine.data('request', (opt = {}) => ({
 
     init() {
         if (!this.pop) this.load();
-        startPulse();
+        if (!this.mine) startPulse(); // /api/pulse is staff only: on a customer it would be a 401 and the login page
         this.onPulse = (e) => e.detail?.pulse && this.refresh();
         addEventListener('rq-changed', this.onPulse);
     },
 
     destroy() {
         removeEventListener('rq-changed', this.onPulse);
+    },
+
+    // the endpoints this screen reads: staff see everything they may, a customer only their own (the server words it for them)
+    get api() {
+        return this.mine ? '/api/my/requests' : '/api/requests';
     },
 
     show(id) {
@@ -90,8 +96,8 @@ Alpine.data('request', (opt = {}) => ({
         this.sent = false;
         this.remarks = this.reason = this.closeWhy = '';
         // the proof is asked for at the same time but never holds the screen up: it fills in when it arrives
-        const files = call('GET', `/api/requests/${this.id}/photos`);
-        const [a, b] = await Promise.all([call('GET', `/api/requests/${this.id}`), call('GET', `/api/requests/${this.id}/history`)]);
+        const files = call('GET', `${this.api}/${this.id}/photos`);
+        const [a, b] = await Promise.all([call('GET', `${this.api}/${this.id}`), call('GET', `${this.api}/${this.id}/history`)]);
         if (!a || !b || seq !== this.seq) return; // signed out (sent to the login page), or a newer ask is running
         if (a.status === 404) return (this.gone = true);
         if (!a.ok) return (this.err = 'Could not load this request. Reload the page.');
@@ -99,7 +105,7 @@ Alpine.data('request', (opt = {}) => ({
         this.amount = Number(this.r.check?.amount) > 0 ? this.r.check.amount : '';
         if (this.can('return') || this.can('send_back')) this.loadReasons();
         if (!this.pop) document.title = `${this.r.ticket} · Vouchify`;
-        this.nav = b.ok ? b.data.nav : null;
+        this.nav = this.mine ? a.data.nav : b.ok ? b.data.nav : null; // a customer's position comes with the request (2 queries each)
         this.events = b.ok ? this.mapEvents(b.data.events) : [];
         files.then((c) => seq === this.seq && (this.photos = c?.ok ? c.data.photos : []));
     },
@@ -114,7 +120,7 @@ Alpine.data('request', (opt = {}) => ({
 
     mapEvents: (events) => events.map((e) => ({
         who: e.who,
-        what: WHAT[e.action] ?? e.action.replaceAll('_', ' '),
+        what: e.what ?? WHAT[e.action] ?? e.action.replaceAll('_', ' '), // a customer's events arrive already worded
         k: KIND[e.action] ?? '',
         note: e.note,
         at: e.at,
@@ -125,7 +131,7 @@ Alpine.data('request', (opt = {}) => ({
     async refresh() {
         if (this.busy || !this.r || (this.pop && !this.$el.open)) return;
         const seq = this.seq;
-        const [a, b] = await Promise.all([call('GET', `/api/requests/${this.id}`), call('GET', `/api/requests/${this.id}/history`)]);
+        const [a, b] = await Promise.all([call('GET', `${this.api}/${this.id}`), call('GET', `${this.api}/${this.id}/history`)]);
         if (!a || !b || seq !== this.seq || this.busy) return;
         if (a.status === 404) return (this.gone = true); // no longer visible to this person
         if (!a.ok) return;
@@ -133,7 +139,7 @@ Alpine.data('request', (opt = {}) => ({
         this.from = this.at; // the bar continues from where it was
         this.r = a.data.request;
         if (b.ok) {
-            this.nav = b.data.nav;
+            this.nav = this.mine ? a.data.nav : b.data.nav;
             this.events = this.mapEvents(b.data.events);
         }
         if (was !== this.r.stage) this.msg = `This request just moved to “${this.r.status}”.`;
@@ -212,7 +218,7 @@ Alpine.data('request', (opt = {}) => ({
             this.id = id;
             this.load();
         } else {
-            dispatchEvent(new CustomEvent('go', { detail: `/requests/${id}` }));
+            dispatchEvent(new CustomEvent('go', { detail: `${this.mine ? '/my-requests' : '/requests'}/${id}` }));
         }
     },
 
@@ -223,7 +229,7 @@ Alpine.data('request', (opt = {}) => ({
 
     get headline() {
         const word = { breakages: 'broken', returned_breakages: 'broken', underserved: 'short' }[this.r.issue_code] ?? 'with another issue';
-        return `${this.r.customer}, ${this.r.pcs} ${this.r.pcs === 1 ? 'pc' : 'pcs'} ${word}`;
+        return `${this.mine ? '' : this.r.customer + ', '}${this.r.pcs} ${this.r.pcs === 1 ? 'pc' : 'pcs'} ${word}`;
     },
 
     get at() {
@@ -243,7 +249,11 @@ Alpine.data('request', (opt = {}) => ({
     get steps() {
         const s = this.r.stage;
         const at = this.at;
-        const labels = ['Filed', s === 'returned' ? 'Returned to customer' : 'Account specialist', 'Logistics', 'Voucher sent'];
+        const r = this.r;
+        // a customer's labels follow the prototype: the system approved it alone, or the RA started it (no Logistics step when the account specialist approved alone)
+        const labels = this.mine
+            ? [r.source === 'ra' ? 'Created from RA' : 'Filed', s === 'returned' ? 'Returned to customer' : r.auto ? 'Delivery found' : 'Account specialist', r.auto ? 'Approved' : r.skipped ? 'Amount set' : 'Logistics', s === 'used' ? 'Voucher used' : 'Voucher sent']
+            : ['Filed', s === 'returned' ? 'Returned to customer' : 'Account specialist', 'Logistics', 'Voucher sent'];
         const icons = ['ok', s === 'returned' ? 'returned' : 'review', 'logistics', 'issued'];
 
         return labels.map((label, i) => ({
@@ -299,6 +309,7 @@ Alpine.data('request', (opt = {}) => ({
     // The note above the details: what staff wrote when they returned it, or when Logistics sent it back
     get banner() {
         if (!this.r?.remarks) return null;
+        if (this.mine) return { title: this.r.stage === 'returned' ? 'Needs a fix from you' : 'Closed' };
         if (this.r.stage === 'returned') return { title: 'Returned to customer' };
         if (this.r.stage === 'filed') return { title: 'Sent back by Logistics' };
         if (this.r.stage === 'rejected') return { title: 'Rejected' };
@@ -306,10 +317,33 @@ Alpine.data('request', (opt = {}) => ({
         return null;
     },
 
+    // A customer's request that the RA started (slice 31b, the prototype's note): nothing for them to do
+    get raNote() {
+        const r = this.r;
+        if (!this.mine || r?.source !== 'ra' || r.stage !== 'filed') return null;
+
+        return { title: 'We started this one for you', text: `Your delivery record shows ${r.pcs} ${r.pcs === 1 ? 'pc' : 'pcs'} affected. ${r.specialist ?? 'Your account specialist'} is checking it, so there’s nothing you need to do.` };
+    },
+
     // The side panel: what to do when the person may act, else where the request stands.
     get panel() {
         const r = this.r;
-        if (!r) return { title: '', text: '' }; // nothing is open yet: the popup and this page's shell draw it once before a request loads
+        if (!r) return { title: '', text: '' };
+        if (this.mine) {
+            const who = r.specialist ?? 'Your account specialist';
+            const text = {
+                filed: `${who} checks the details and proof next.`,
+                returned: 'Read the note above. Once it is fixed and sent again, we check it again.',
+                endorsed: 'Logistics checks the delivery and sets the voucher amount next.',
+                approved: `Approved${r.amount_approved ? ' for ' + peso(r.amount_approved) : ''}. We are making your voucher now.`,
+                issued: `Your ${r.amount_approved ? peso(r.amount_approved) + ' ' : ''}voucher is ready. We emailed you the code.`,
+                used: r.used_order ? `You used this voucher on order ${r.used_order}.` : 'You used this voucher.',
+                rejected: 'We closed this request.',
+                covered: 'We closed this request because another one covers the same delivery.',
+            }[r.stage];
+
+            return { title: r.stage === 'returned' ? 'Needs a fix from you' : r.status, text };
+        } // nothing is open yet: the popup and this page's shell draw it once before a request loads
         if (this.can('fix')) return { title: 'Fix and send again', text: 'Update what was asked for. Everything else you entered is kept.' };
         if (this.can('reopen')) return { title: 'Closed', text: 'This request was rejected. Reopen it to send it back to the account specialist.' };
         if (this.can('approve') && r.source === 'ra') {

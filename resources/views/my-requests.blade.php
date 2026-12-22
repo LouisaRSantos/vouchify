@@ -9,7 +9,7 @@
 @endpush
 
 @section('content')
-    {{-- The customer's Requests (slice 31a). No data here: my-requests.js reads GET /api/my/requests. Rows follow the prototype's track(). --}}
+    {{-- The customer's Requests (slice 31a). No data here: my-requests.js reads GET /api/my/requests. Rows follow the prototype's track(); a row opens /my-requests/{id} (slice 31b). --}}
     <div class="band">
         <div class="mod" x-data="myRequests">
             <div class="mh">
@@ -32,7 +32,7 @@
                     <template x-for="i in (items ? 0 : 4)" :key="i"><li class="sk" aria-hidden="true"><div class="rqw"><i></i><i class="s"></i></div><div class="rqp"><i class="s"></i></div></li></template>
                     <template x-for="r in items ?? []" :key="r.id">
                         <li :class="r.stage === 'returned' ? 'bad' : ['used', 'rejected', 'covered'].includes(r.stage) ? 'old' : ''">
-                            <div class="rqw"><b x-text="r.pcs + (r.pcs === 1 ? ' pc, ' : ' pcs, ') + r.issue.toLowerCase()"></b><small x-text="r.ticket + ', filed ' + age(r.filed_at).toLowerCase()"></small></div>
+                            <div class="rqw"><a :href="'/my-requests/' + r.id" x-text="r.pcs + (r.pcs === 1 ? ' pc, ' : ' pcs, ') + r.issue.toLowerCase()"></a><small x-text="r.ticket + ', filed ' + age(r.filed_at).toLowerCase()"></small></div>
                             <div class="rqp">
                                 <div aria-hidden="true"><template x-for="n in [0, 1, 2, 3]" :key="n"><i :class="n < r.at ? 'on' : n === r.at ? 'now' : ''"></i></template></div>
                                 <span x-text="r.line"></span>
