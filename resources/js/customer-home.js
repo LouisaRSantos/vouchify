@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { call } from './http.js';
+import './reveal.js';
 
 /*
  * The customer Home, the egg wallet (slice 32b). The Blade page carries no data; this reads GET /api/my/home (the voucher totals, the open
@@ -20,6 +21,8 @@ Alpine.data('customerHome', () => ({
             return;
         }
         this.data = r.data;
+        // the 3D egg for the reveal, when the browser is idle (building it takes a moment): nothing to crack, nothing to load
+        if (this.ready) (window.requestIdleCallback ?? ((f) => setTimeout(f, 800)))(() => this.$store.reveal.warm(), { timeout: 2500 });
     },
 
     // the counts, 0 while loading or when the Customer role may not see vouchers

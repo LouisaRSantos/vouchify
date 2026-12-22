@@ -4,8 +4,8 @@
 @section('page', 'home')
 
 @push('assets')
-    {{-- before shell.js: the "customerHome" component must exist when Alpine starts. Rows come from my-requests.css, the Used list from my-vouchers.css. --}}
-    @vite(['resources/js/customer-home.js', 'resources/css/my-requests.css', 'resources/css/my-vouchers.css', 'resources/css/customer-home.css'])
+    {{-- before shell.js: the "customerHome" component must exist when Alpine starts. Rows come from my-requests.css, the Used list from my-vouchers.css, the coral ticket of the reveal from vouchers.css. --}}
+    @vite(['resources/js/customer-home.js', 'resources/css/my-requests.css', 'resources/css/my-vouchers.css', 'resources/css/vouchers.css', 'resources/css/customer-home.css', 'resources/css/reveal.css'])
 @endpush
 
 @section('content')
@@ -26,12 +26,18 @@
                     </div>
                 </div>
 
-                {{-- until the reveal (slice 32c) the egg opens the Vouchers page, where the codes are --}}
-                <a class="crack" href="/my-vouchers" x-show="ready" x-cloak>
-                    <span><svg aria-hidden="true" viewBox="0 0 60 72"><use href="#e-review"/></svg><i class="cnt" aria-hidden="true" x-text="ready"></i></span>
+                {{-- The egg is a picture of the 3D egg (public/img, drawn once from the scene); the 3D egg itself is only for the reveal. --}}
+                <button class="crack" type="button" x-show="ready" x-cloak @click="$store.reveal.open(ready)">
+                    <span>
+                        <img src="{{ asset('img/egg-cracked.webp') }}" width="520" height="620" alt="" loading="lazy">
+                        <i class="cnt" aria-hidden="true" x-text="ready"></i>
+                    </span>
                     Tap to crack it
-                </a>
-                <div class="nest" x-show="data && !ready" x-cloak><svg aria-hidden="true" viewBox="0 0 60 72"><use :href="wait ? '#e-ok' : '#e-used'"/></svg></div>
+                </button>
+                <div class="nest" x-show="data && !ready" x-cloak>
+                    <img src="{{ asset('img/egg-whole.webp') }}" width="520" height="620" alt="" loading="lazy" x-show="wait">
+                    <img src="{{ asset('img/egg-empty.webp') }}" width="520" height="620" alt="" loading="lazy" x-show="!wait">
+                </div>
             </div>
         </div>
 
@@ -74,4 +80,5 @@
 
         <p class="err pad" role="alert" x-show="err" x-text="err"></p>
     </div>
+    @include('partials.reveal')
 @endsection

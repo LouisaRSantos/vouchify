@@ -1,6 +1,6 @@
 /*
  * The customer Home, the egg wallet (slice 32b): the prototype's final cascade for wallet(): the orange hero (.hero), the waiting egg
- * (.crack, .cnt, wob), the nest egg (.nest), the cards under it (.hm, .hmh, .hme, .hmt, .usd). The rows (.rqs) are my-requests.css's, the
+ * (.crack, .cnt, wob; its egg is a picture of the 3D egg, see public/img), the nest egg (.nest), the cards under it (.hm, .hmh, .hme, .hmt, .usd). The rows (.rqs) are my-requests.css's, the
  * Used list and its header (.usd, .hmh) my-vouchers.css's. .cw is the container the prototype's `main` is.
  */
 .cw { container-type: inline-size; }
@@ -54,11 +54,10 @@
     text-align: center;
     color: inherit;
     text-decoration: none;
+    cursor: pointer;
 }
 
-.crack svg { overflow: visible; transform-origin: 50% 92%; animation: wob 3.2s infinite; width: clamp(9rem, 17vw, 15rem); }
 .crack > span { position: relative; }
-.crack:hover svg { animation-duration: 0.8s; }
 
 @keyframes wob {
     0%, 60%, 100% { transform: none; }
@@ -101,8 +100,19 @@
     text-align: center;
 }
 
+/* the egg is a picture of the 3D egg: public/img/egg-*.webp, drawn once from the scene (the prototype's final cascade for img) */
+.crack img, .nest img {
+    display: block;
+    width: clamp(9rem, 12vw, 12.5rem);
+    aspect-ratio: 520 / 620;
+    height: auto;
+    margin: 0;
+}
+
+.crack img { transform-origin: 50% 92%; animation: wob 3.6s infinite; }
+.crack:hover img { animation-duration: 0.9s; }
+
 .nest { position: relative; display: grid; justify-items: center; }
-.nest svg { display: block; width: clamp(9rem, 12vw, 12.5rem); margin: 0; }
 .nest::before {
     content: '';
     position: absolute;
@@ -165,16 +175,16 @@
     .hero .opt { display: none; }
     .hero .only { display: flex; }
     .hero .only .btn { min-height: 2.75rem; padding: 0.5rem 1.1rem; }
-    .nest svg { width: 6.6rem; margin: 0; }
+    .nest img { width: 6.6rem; margin: 0; }
+    .crack img { width: 6.6rem; margin: -0.2rem 0; }
     .nest::before { width: 5rem; }
     .hero .stack { gap: 0.5rem; }
     .hero p { font-size: 0.875rem; }
     .crack { font-size: 0.875rem; gap: 0.3rem; }
-    .crack svg { width: 5.4rem; }
     .crack .cnt { min-width: 1.9rem; height: 1.9rem; line-height: 1.9rem; font-size: 1rem; }
     .crack::after { content: ''; position: absolute; inset: -1rem -1.1rem -1rem -100vw; clip-path: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .crack svg { animation: none; }
+    .crack img { animation: none; }
 }

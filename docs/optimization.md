@@ -36,7 +36,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/my/requests/{id}/history`, `/photos`, `GET /api/my/photos/{id}` (slice 31b) | 1 | the events, the files or the file, joined to the ownership check, 1 (a hidden id: an empty list, or a 404 for the file) | 2 |
 | `GET /api/my/home` (a customer's Home, slice 32b) | 1 | the voucher totals in one aggregate 1, the open requests (10) and the latest 5 used vouchers as one `UNION ALL` 1 (a part the Customer role may not see, or no used voucher, costs no query; issue names from the cache) | 3 (1 to 2 with a part left out) |
 | `/my-vouchers` shell (`auth:customer`, `vouchers.view`, slice 32a) | 1 | 0 | 1 |
-| `GET /api/my/vouchers` (slice 32a; `?q=`, `?ready=`, `?used=`) | 1 | the totals and the search matches in one aggregate over the customer's vouchers 1, the newest ready and used tickets as one `UNION ALL` of two limited selects 1 (issue names from the cache) | 3 |
+| `GET /api/my/vouchers` (slice 32a; `?q=`, `?ready=`, `?used=`; the Home reveal, slice 32c, calls it with `ready=50&used=1` when the egg is tapped) | 1 | the totals and the search matches in one aggregate over the customer's vouchers 1, the newest ready and used tickets as one `UNION ALL` of two limited selects 1 (issue names from the cache) | 3 |
 | `GET /api/my/requests` (a customer's own requests, slice 31a) | 1 | how many match 1, one page of 10 joined to the specialist and the voucher 1 (issue names from the cache) | 3 |
 | `GET /api/me` (the shell's nav and account) | 1 | 0 warm, +1 when the role cache is cold; +1 for the Home badge `counts.home` of someone who can act and has no Dashboard (slice 25) | 1 (2 cold; 2 warm and 3 cold with the badge) |
 | Google redirect | 0 | none | 0 |

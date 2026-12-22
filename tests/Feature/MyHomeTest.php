@@ -80,6 +80,19 @@ class MyHomeTest extends TestCase
         $this->assertMaxQueries(1, fn () => $this->acting($c)->get('/home')->assertOk()->assertSee('customerHome', false)->assertDontSee('SECRET001')->assertDontSee('MARIA SANTOS'));
     }
 
+    public function test_the_page_carries_the_reveal_dialog_and_the_egg_pictures_exist(): void
+    {
+        $c = $this->customer();
+
+        // the dialog is an empty shell (reveal.js fills it); the hero eggs are plain pictures, so the page needs no 3D
+        $this->acting($c)->get('/home')->assertOk()->assertSee('id="reveal"', false)->assertSee('data-three=', false)->assertSee('img/egg-cracked.webp', false);
+
+        foreach (['cracked', 'whole', 'empty'] as $egg) {
+            $this->assertFileExists(public_path("img/egg-{$egg}.webp"));
+        }
+        $this->assertFileExists(public_path('vendor/three-r128/three.min.js'));
+    }
+
     public function test_the_hero_has_four_states_worth_of_data(): void
     {
         // nothing at all

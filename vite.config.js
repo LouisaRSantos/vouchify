@@ -24,6 +24,7 @@ export default defineConfig({
                 'resources/css/my-requests.css',
                 'resources/css/my-vouchers.css',
                 'resources/css/customer-home.css',
+                'resources/css/reveal.css',
                 'resources/js/app.js',
                 'resources/js/shell.js',
                 'resources/js/reference.js',
