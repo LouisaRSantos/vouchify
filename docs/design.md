@@ -193,6 +193,19 @@ and its icon turns (still with reduced motion). A toast says "Sync queued. It ru
 failed"); the footer turns red after a failed run. The drawer ends with **Latest claims**: up to 5 rows of ticket (a link), "customer · 12 pcs" and the
 stage chip, shown only when the item has claims.
 
+## Vouchers
+`vouchers.blade.php` + `vouchers.js` + `vouchers.css` (the prototype-v2 `vouchDesk()`, slice 26a), a shell with no data: `GET /api/vouchers` fills it
+(`vouchers.view`). Title, a card of three status buttons (All issued, Ready to use, Used; each the peso total over "N vouchers", an orange tab under the
+one that is on; they filter the list and follow the search), a search box (code, name or order) and a card with sortable headers (Voucher, Customer, Order,
+Issued, Amount; Status is not sortable). A row is the code in monospace, the customer's name and email, the order that used it ("Not used yet" otherwise)
+with the date, the issued date, a Ready (green) or Used chip and the amount; 10 a page, Ready first and newest first at the start. "Showing 1–10 of 34"
+and a pager. Under 1100 px the Customer and Order columns go (the code cell then names the customer); on a phone a row is two lines (code and amount, then
+customer and chip) and the cards shrink. A row opens a drawer (a bottom sheet on a phone): the coral ticket (customer, amount, code, and a stub saying
+"Ready to use" or "Used" with the date; a used ticket is greyed with the amount struck through), then Customer, Issued, Approved by, Request (a link),
+Used on. **Copy code** (orange; "Copied" for 2 s) and **Resend email** (outline, only when the server says so; after a click the toast says "Queued. The
+email goes out within a minute." and the button goes). Left for slice 26b: the Customer and Issued pickers, filter chips with "Clear all" and the By
+customer view. Left out on purpose: "Simulate a checkout" (Shopify reports use). The drawer's label and value pairs (`.kv`) are shared with Items, in `lists.css`.
+
 ## People and roles
 `/team`, the prototype's `team()` (slice 14a): one card, Name (avatar, name, email), Role, an Active switch and a pencil; the row opens a
 drawer (name, email on add only, role, password). Search is in the browser (the list is short). Off people are dimmed. On a phone the

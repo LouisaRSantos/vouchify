@@ -71,6 +71,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/items` (`items.view`) | 1 | the totals, chip counts and last sync: `items` joined to the claim counts grouped by `item_code` (indexed) 1, one page of 25 with the same join 1 | 3 |
 | `GET /api/staff/home` (`requests.view`; the Up next card, slice 25b) | 1 | the oldest request that needs this person, joined to its customer, with the first image proof as a subselect 1 (none for someone who cannot act) | 2 (1) |
 | `GET /api/items/{code}/claims` (`items.view`) | 1 | the newest 5 counted requests joined to lines and customers 1 | 2 |
+| `/vouchers` shell | 1 | 0 | 1 |
+| `GET /api/vouchers` (`vouchers.view`; slice 26a) | 1 | the status totals and the match count in one aggregate over `vouchers` joined to requests and customers 1, one page of 10 with the same joins and the approver 1; scoped to the person's own requests without `requests.every` | 3 |
 | `POST /api/items/sync` (`items.sync`) | 1 | log row 1, the queue row 1 (the 60 s lock is in the file cache). A second click inside the lock: 0 | 3 (1 when locked) |
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 

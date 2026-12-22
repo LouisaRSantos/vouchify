@@ -141,6 +141,13 @@ Business rules, one place each. Tables, columns, the stage table, background job
   the code is found; best effort, Shopify only shows recent orders) and the request `issued` -> `used`, with a `code_used`
   event. A code Shopify no longer knows stays `active` with the error saved. A Shopify failure changes nothing; the next hour
   retries. Once used, a voucher never goes back. Customers are not emailed about it.
+- Vouchers screen (slice 26a, `vouchers.view`, user's decisions 2026-12-22): `GET /api/vouchers` lists only `active` (shown as Ready) and `used` vouchers of
+  requests that are not deleted; a pending or failed one has no code to hand out. Who sees which: `requests.every` (Admin, Logistics) sees all, anyone
+  else only the vouchers of requests they may see (`VoucherRequest::mine`, as the request list); the status totals are scoped the same way. The three
+  totals (All issued, Ready to use, Used: amount and count) follow the search, so they always match the list. Search covers code, customer name, email and
+  the order that used it. A used voucher whose order Shopify no longer shows (`used_order_name` is best effort) shows "Used" with the date and no order.
+  The code is shown to staff only, here and in the drawer; **Copy code** is always there, **Resend email** only for a Ready voucher on an `issued` request
+  to someone with `vouchers.resend` (the route of slice 18b decides the rest). The page writes nothing and never calls Shopify.
 
 ## Customer emails (slice 8, user's decisions 2026-12-21)
 - Job `SendRequestEmails` (scheduler, every minute, at most 10 a run) reads `request_events` and mails the customer: `filed` -> received
@@ -152,7 +159,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - From `MAIL_FROM_ADDRESS` (cPanel mailbox). Short and direct: instructions only where needed (reply to this email). Never says BOS or ERP.
   The hero image per kind (`resources/mail/hero-*.png`, source `hero-source.html`) is embedded in the message, so no public address is needed.
 - Resend (slice 18b, `vouchers.resend`, Admin and Account Specialist; user's decision 2026-12-22: imported requests are allowed): the button
-  **Resend email** sits on the request screen (there is no Vouchers page yet). `POST /api/requests/{id}/resend` sends nothing: it writes one
+  **Resend email** sits on the request screen and in the Vouchers page's drawer (slice 26a). `POST /api/requests/{id}/resend` sends nothing: it writes one
   `email_resent` event, and `SendRequestEmails` mails the voucher (same code and amount) within a minute. Allowed only for a request the
   person may see that is `issued` with an `active` voucher and has no earlier resend still waiting (a resend that kept failing stops
   blocking after its 5 attempts or 2 days). A used or failed code is never sent again. The sheet import's own rule is unchanged: imported
@@ -297,7 +304,6 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
   - *API logs (24):* may calls be deleted after 90 days (the prototype's footnote) when other logs never are? Which calls are logged:
     every ERP read of the check job, or one row per run? Retry means "queue the job again".
 - **Role views (slices 25 to 35, asked 2026-12-22).** Answer the one that touches the slice you start:
-  - *Vouchers (26):* does an AS see only the vouchers of their own requests (like the request list), or all? Logistics and Admin see all.
   - *RA records (28):* list only RA requests Vouchify made, or also RA returns that made no request (needs RA to send them)?
   - *Customer sign-in (30):* same item as above. Also: the customer role is fixed and not editable on the Roles screen (see slice 22).
   - *Customer filing (33):* does the customer pick their account specialist or sales contact (the prototype does), or is it set from the

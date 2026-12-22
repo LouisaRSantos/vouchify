@@ -18,6 +18,7 @@ use App\Http\Controllers\RequestReviewController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StaffHomeController;
 use App\Http\Controllers\TeamController;
+use App\Http\Controllers\VoucherController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/home');
@@ -49,6 +50,12 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::get('/api/items/{code}/claims', [ItemController::class, 'claims']);
     });
     Route::post('/api/items/sync', [ItemController::class, 'sync'])->middleware('can:items.sync');
+
+    // The staff Vouchers page (slice 26a). The page is a shell; the rows come from /api/vouchers. Resend email is the route of slice 18b.
+    Route::middleware('can:vouchers.view')->group(function () {
+        Route::view('/vouchers', 'vouchers')->name('vouchers.index');
+        Route::get('/api/vouchers', [VoucherController::class, 'index']);
+    });
 
     // Reference data (docs/design.md, Components). The pages are shells; the lists come from /api/{kind}.
     Route::view('/issues', 'reference', ['k' => 'issues', 'kind' => 'issue-types', 'title' => 'Issue types', 'one' => 'issue type',

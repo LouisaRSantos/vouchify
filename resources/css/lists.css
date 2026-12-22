@@ -464,3 +464,15 @@ dialog.drawer::backdrop { background: #2b1a0d4d; }
     #app.side .perm tr { display: flex; justify-content: space-between; align-items: center; padding: 0.15rem 1rem 0.15rem 0.2rem; }
     #app.side .perm td:not(:first-child, .cur) { display: none; }
 }
+
+/* a drawer's label and value pairs (Items, Vouchers) */
+.kv {
+    display: grid;
+    grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+    gap: 0.45rem 0.8rem;
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.kv dt { color: var(--mute); }
+.kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }

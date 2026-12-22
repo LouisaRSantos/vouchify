@@ -58,7 +58,7 @@ class ShellTest extends TestCase
         $admin = $this->userWithRole('admin');
         $this->warm($admin);
 
-        foreach (['/home', '/requests', '/customers', '/issues', '/reasons', '/requests/new'] as $url) {
+        foreach (['/home', '/requests', '/vouchers', '/customers', '/issues', '/reasons', '/requests/new'] as $url) {
             $this->assertMaxQueries(1, fn () => $this->signedIn($admin)->get($url)
                 ->assertOk()
                 ->assertSee('<main id="main"', false)
@@ -153,20 +153,20 @@ class ShellTest extends TestCase
         $as = $this->userWithRole('account_specialist');
         $logistics = $this->userWithRole('logistics');
 
-        // Home, Requests and File a request are built, and the Account Specialist holds the permissions for them
+        // Home, Requests, Vouchers and File a request are built, and the Account Specialist holds the permissions for them
         $this->signedIn($as)->getJson('/api/me')->assertOk()
             ->assertJsonPath('name', $as->name)
             ->assertJsonPath('email', $as->email)
             ->assertJsonPath('role', 'Account Specialist')
-            ->assertJsonCount(3, 'pages')
+            ->assertJsonCount(4, 'pages')
             ->assertJsonPath('pages.0', ['key' => 'home', 'label' => 'Home', 'group' => 'Work', 'icon' => 'home', 'url' => '/home'])
-            ->assertJsonPath('pages.2', ['key' => 'file', 'label' => 'File a request', 'group' => 'Work', 'icon' => 'file', 'url' => '/requests/new']);
-        $this->assertSame(['home', 'requests'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
+            ->assertJsonPath('pages.3', ['key' => 'file', 'label' => 'File a request', 'group' => 'Work', 'icon' => 'file', 'url' => '/requests/new']);
+        $this->assertSame(['home', 'requests', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
 
         // a screen appears in the nav as soon as its route exists, for the roles that hold its permission
-        $this->screen('/vouchers', 'vouchers.index');
+        $this->screen('/ras', 'ras.index');
 
-        $this->assertSame(['home', 'requests', 'vouchers', 'file'], $this->signedIn($as)->getJson('/api/me')->json('pages.*.key'));
+        $this->assertSame(['home', 'requests', 'vouchers', 'ras', 'file'], $this->signedIn($as)->getJson('/api/me')->json('pages.*.key'));
         $this->assertSame(['home', 'requests', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
     }
 
