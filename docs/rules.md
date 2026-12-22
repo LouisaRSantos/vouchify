@@ -7,7 +7,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Code checks permissions, never role names.
 - Who sees which requests (user's decision, 2026-12-21): `requests.view_all` (Admin, Logistics) sees every request;
   `requests.view_own` (Account Specialist) sees only requests whose `account_specialist_id` is them, and never an
-  unassigned one. Customers will see only their own (waits for customer sign-in). The list and the request screen both follow this.
+  unassigned one, except an unassigned RA request, which every AS sees until customers are mapped to an AS (slice 10a; `VoucherRequest::mine`). Customers will see only their own (waits for customer sign-in). The list and the request screen both follow this.
 - Customers never see the words BOS or ERP, anywhere (screens, emails). They see the system's result in general
   terms, like "Checked by the system" or "Auto validated". Staff screens may say BOS.
 - People and roles (slice 14a, user's decisions 2026-12-21): admins (`users.manage`) add staff with a name, email, role and an initial
@@ -42,8 +42,21 @@ Business rules, one place each. Tables, columns, the stage table, background job
   endorsed can be rejected with a reason (required). A request that is approved or later is never rejected: a voucher code
   may exist. A rejected request is reopened to filed (BOS result kept). The DR stays used up after a reject: reopening is
   the only way back. The customer is emailed for a reject (Customer emails).
-- RA (auto-created) requests need AS approval only and skip Logistics.
-  An RA request and a customer claim on the same DR resolve with "Covered by".
+- RA (user's decisions, 2026-12-21, slice 10): RA is a separate app that posts to Vouchify. `POST /api/ra/requests` with
+  `Authorization: Bearer <RA_API_KEY>` (`config/ra.php`, empty key = endpoint off, 503) and `{ra_no, order_reference, dr_no, delivery_date
+  (Y-m-d or m/d/Y), qty, email, account_specialist_email?, customer_no?}`. The issue type is always Returned breakages (RA cannot send
+  another). The customer is the row with that email (the Shopify list, slice 11), or a new row named by the email until the nightly
+  refresh. A known active AS email assigns it; none or unknown leaves it unassigned and every AS sees it. `customer_no` is only kept in the
+  event until slice 15 maps BOS codes. Stage `filed`, `source = ra`, ticket `RTV-<order>-<DR>-RA` (so a customer's claim on the same DR keeps
+  its own ticket). The same `ra_no`, or the same order and DR, again changes nothing and answers 200 with the ticket. 3 queries, no session.
+  BOS checks it, but it is **never auto-approved**: the AS approves it alone (`requests.approve`, from `filed`, amount prefilled from BOS)
+  and never endorses it; Logistics is skipped. Everything after approval is the same (voucher, email).
+- Covered (slice 10b): one delivery gets one voucher. Job `CoverRaRequests` (scheduler, every minute) pairs an RA request with a customer
+  claim on the same DR: the RA request is covered when the claim has the same pieces or already has its voucher (approved or later); the
+  claim is covered when the RA request is already approved or later. Open on both sides with different pieces: nothing happens and the AS
+  chooses with "Keep this, cover the other" (`POST /api/requests/{id}/cover {other}`, `requests.verify`): `other` closes as covered by this
+  request. Only an open request (filed, returned, endorsed) is closed; both events say who or what covered it. The claim is not marked
+  auto-validated by a match with RA (the BOS check does that). The customer is not emailed.
 - Review actions (user's decisions, 2026-12-21). A customer request goes customer > account specialist > Logistics:
   - The AS (`requests.verify`) endorses it to Logistics, or returns it to the customer with remarks (required).
   - Logistics (`requests.approve`) approves it with an amount above 0 (the BOS amount is prefilled, any amount may be
@@ -176,7 +189,5 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
 - **Customer sign-in.** Shopify email with a one-time link, or only a link sent to them?
 - **BOS API.** Endpoint, how it signs in, a sample response for one CRS number and for an order with two DRs.
 - **AS per customer.** Is each customer assigned one fixed AS?
-- **RA.** Are the ERP `dr_ret_*` columns the RA? If yes, an RA request is a DR with `dr_ret_pcs > 0` and no request.
-- **Return reasons.** The list of reasons for RA-created requests. (The 7 most common ones for customer returns are seeded; one list serves both returns, no "Sent to".)
 - **Extra staff roles.** Finance, read-only viewer, others?
 - **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.

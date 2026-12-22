@@ -52,6 +52,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `/team` shell, `GET /api/team` (`users.manage`) | 1 | shell 0; list: people joined to roles 1, roles 1 | 1, 3 |
 | `POST /api/team`, `PATCH /api/team/{id}` | 1 | add: insert 1, log 1. Change: log row first with INSERT ... SELECT (reads "before" in the same query) 1, update 1, in one transaction | 3 |
 | `GET /api/team/roles`, `PUT /api/team/roles/{role}/permissions/{code}` | 1 | matrix: permissions 1, roles with their codes 1. Switch: one write (INSERT ... SELECT or DELETE) 1, log 1 (none when nothing changed) | 3 |
+| `POST /api/ra/requests` (RA key, no session) | 0 | customer insert-or-ignore 1, request `INSERT ... SELECT` 1, event `INSERT ... SELECT` 1. A repeat: customer 1, failed insert, 1 read | 3 (2 counted on a repeat) |
+| `POST /api/requests/{id}/cover` | 1 | one guarded update 1, event 1. Refused: 0 rows (409) | 3 (2 refused) |
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 
 - Auth is 1 query: the user row, by session id.
@@ -102,7 +104,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - ERP queries use the `erp` connection and count toward the same budget.
 - Jobs are outside the 3-query budget but still batch: one BOS read per 200 claims (`whereIn` on the indexed `dr_no`), never
   one per claim; connections are lazy, so a run with nothing to do never touches BOS; a claim whose result did not
-  change costs one update and no event. `CreateShopifyVoucher`: 1 query when nothing is approved, at most 10 codes a run. `SendRequestEmails`: 1 query when nothing is to send, at most 10 mails a run (about 3 queries each). `CheckDrInErp` over the network: about 0.9 s to connect and 0.4 s a query to BOS.
+  change costs one update and no event. `CreateShopifyVoucher`: 1 query when nothing is approved, at most 10 codes a run. `CoverRaRequests`: 1 query when there is no pair, 2 per cover. `SendRequestEmails`: 1 query when nothing is to send, at most 10 mails a run (about 3 queries each). `CheckDrInErp` over the network: about 0.9 s to connect and 0.4 s a query to BOS.
 
 ## Enforcement
 Built in slice 0.

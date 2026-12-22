@@ -140,7 +140,7 @@ Alpine.data('request', (opt = {}) => ({
         this.busy = true;
         this.msg = '';
         const body = { action };
-        if (action === 'approve') body.amount = this.amount.trim();
+        if (action === 'approve') Object.assign(body, { amount: this.amount.trim(), from: this.r.stage }); // an RA request is approved from `filed`
         if (action === 'return' || action === 'send_back') body.remarks = this.remarks.trim();
         if (action === 'reject') Object.assign(body, { remarks: this.closeWhy.trim(), from: this.r.stage }); // it can be rejected from several stages
         const r = await call('POST', `/api/requests/${this.id}/review`, body);
@@ -153,6 +153,24 @@ Alpine.data('request', (opt = {}) => ({
             return;
         }
         // the list and the Dashboard behind this screen read again; this screen reads again and the eggs move on
+        dispatchEvent(new CustomEvent('rq-changed', { detail: { id: this.id } }));
+        this.load(this.at);
+    },
+
+    // Slice 10b: keep this request and close the other one on the same DR ("covered by" this one)
+    async coverOther() {
+        if (this.busy) return;
+        this.busy = true;
+        this.msg = '';
+        const r = await call('POST', `/api/requests/${this.id}/cover`, { other: this.r.other.id });
+        this.busy = false;
+        if (!r) return;
+        if (!r.ok) {
+            const msg = say(r);
+            await this.load(this.at);
+            this.msg = msg;
+            return;
+        }
         dispatchEvent(new CustomEvent('rq-changed', { detail: { id: this.id } }));
         this.load(this.at);
     },
@@ -262,6 +280,9 @@ Alpine.data('request', (opt = {}) => ({
         const r = this.r;
         if (this.can('fix')) return { title: 'Fix and send again', text: 'Update what was asked for. Everything else you entered is kept.' };
         if (this.can('reopen')) return { title: 'Closed', text: 'This request was rejected. Reopen it to send it back to the account specialist.' };
+        if (this.can('approve') && r.source === 'ra') {
+            return { title: 'Approve the voucher', text: 'This came from the RA app, so you approve it and Logistics is not needed. Change the amount if the voucher should be different.' };
+        }
         if (this.can('endorse')) return { title: 'Verify this request', text: 'Endorse it to Logistics if it is right, or return it to the customer with remarks.' };
         if (this.can('approve')) {
             return { title: 'Approve the voucher', text: Number(r.check?.amount) > 0 ? 'The amount comes from BOS. Change it if the voucher should be different.' : 'BOS has no amount for this request. Enter the voucher amount.' };
@@ -277,7 +298,7 @@ Alpine.data('request', (opt = {}) => ({
             issued: 'The voucher is ready for the customer.',
             used: 'The customer used the voucher.',
             rejected: 'This request was closed.',
-            covered: 'This request was closed because another one covers the same delivery.',
+            covered: `This request was closed because ${r.covered_by?.ticket ?? 'another request'} covers the same delivery.`,
         }[this.r.stage];
 
         return { title: this.r.status, text };

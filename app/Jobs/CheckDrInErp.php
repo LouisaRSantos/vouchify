@@ -51,7 +51,7 @@ class CheckDrInErp
                     ->when($recheck, fn ($q) => $q->orWhere(fn ($q) => $q
                         ->whereIn('erp_status', ['no_data', 'no_match'])
                         ->where('created_at', '>=', $cutoff))))
-                ->select('id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'erp_checked_at', 'pcs_erp', 'amount_computed', 'endorsed_by')
+                ->select('id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'erp_checked_at', 'pcs_erp', 'amount_computed', 'endorsed_by', 'source')
                 ->chunkById(self::CHUNK, function (Collection $chunk) use (&$run, &$counts, $recheck, $cap, $limit, $now) {
                     $run ??= SyncRun::create(['type' => $recheck ? 'erp_recheck' : 'erp_check', 'status' => 'running', 'started_at' => $now]);
                     $this->check($chunk, $cap, $limit, $now, $counts);
@@ -119,8 +119,8 @@ class CheckDrInErp
             $rows = $bos->get(strtoupper($req->dr_no), collect());
             $counts[$r['status']]++;
 
-            // Matches BOS, nobody has endorsed it yet, and it is under the cap (if there is one): the system approves it.
-            $auto = $r['status'] === 'ok' && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
+            // Matches BOS (an RA request never: its AS approves it, docs/rules.md), nobody has endorsed it yet, and it is under the cap (if there is one): the system approves it.
+            $auto = $r['status'] === 'ok' && $req->source !== 'ra' && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
                 && (bccomp($limit, '0', 2) === 0 || bccomp($r['amount'], $limit, 2) <= 0);
             $counts['approved'] += $auto ? 1 : 0;
 

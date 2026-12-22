@@ -26,10 +26,14 @@ class RequestReviewController extends Controller
      * action => [permission, the stages it can start from, to stage, the event's action].
      * A request that is approved or later is never rejected: a voucher code may already exist.
      */
+    /** The stages where a request still waits for a decision. */
+    public const OPEN = ['filed', 'returned', 'endorsed'];
+
     public const ACTIONS = [
         'endorse' => ['requests.verify', ['filed'], 'endorsed', 'endorsed'],
         'return' => ['requests.verify', ['filed'], 'returned', 'returned'],
-        'approve' => ['requests.approve', ['endorsed'], 'approved', 'approved'],
+        // an RA request skips Logistics: its account specialist approves it from `filed` (and never endorses it)
+        'approve' => ['requests.approve', ['endorsed', 'filed'], 'approved', 'approved'],
         'send_back' => ['requests.approve', ['endorsed'], 'filed', 'sent_back'],
         'reject' => ['requests.close', ['filed', 'returned', 'endorsed'], 'rejected', 'rejected'],
         'reopen' => ['requests.close', ['rejected'], 'filed', 'reopened'],
@@ -73,7 +77,9 @@ class RequestReviewController extends Controller
         $moved = DB::transaction(function () use ($id, $user, $action, $from, $to, $event, $changes, $remarks) {
             $done = VoucherRequest::whereKey($id)
                 ->where('stage', $from)
-                ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where('account_specialist_id', $user->id))
+                ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
+                ->when($action === 'endorse', fn ($q) => $q->where('source', '!=', 'ra'))
+                ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->where('source', 'ra'))
                 ->when($action === 'approve', fn ($q) => $q->where(fn ($q) => $q->whereNull('endorsed_by')->orWhere('endorsed_by', '!=', $user->id)))
                 ->update(['stage' => $to, ...$changes]);
 
@@ -97,6 +103,42 @@ class RequestReviewController extends Controller
         ]]);
     }
 
+    /**
+     * POST /api/requests/{id}/cover {other}: keep this request and close `other` as "covered by" it (slice 10b). Both are on the
+     * same DR, one is an RA request and one a customer claim. Only an open request (filed, returned, endorsed) is closed, and a
+     * covered or rejected one is never the keeper. 3 queries (auth, one guarded update, the event); refused: 2 (409).
+     */
+    public function cover(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user->hasPermission('requests.verify'), 403);
+        $other = (int) $request->validate(['other' => 'required|integer|min:1'])['other'];
+
+        $done = DB::transaction(function () use ($id, $other, $user) {
+            $done = VoucherRequest::whereKey($other)
+                ->whereIn('stage', self::OPEN)
+                ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
+                ->whereExists(fn ($q) => $q->from('voucher_requests as k')
+                    ->where('k.id', $id)->whereColumn('k.dr_no', 'voucher_requests.dr_no')->whereNull('k.deleted_at')
+                    ->whereNotIn('k.stage', ['rejected', 'covered'])
+                    ->whereIn('k.source', ['ra', 'customer'])->whereColumn('k.source', '!=', 'voucher_requests.source'))
+                ->whereIn('source', ['ra', 'customer'])
+                ->update(['stage' => 'covered', 'covered_by_id' => $id, 'remarks' => null]);
+
+            if ($done) {
+                RequestEvent::record($other, 'covered', 'staff', $user->id, null, 'covered', null, ['covered_by' => $id]);
+            }
+
+            return $done;
+        });
+
+        if (! $done) {
+            return response()->json(['message' => 'That request cannot be covered. Reload to see where things stand.'], 409);
+        }
+
+        return response()->json(['request' => ['id' => $other, 'stage' => 'covered', 'covered_by' => $id]]);
+    }
+
     /** The active reasons the panel offers to fill the remarks (0 queries warm, 1 cold). */
     public function reasons(): JsonResponse
     {
@@ -107,8 +149,8 @@ class RequestReviewController extends Controller
     private function why(int $id, User $user, string $from): JsonResponse
     {
         $r = VoucherRequest::whereKey($id)
-            ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where('account_specialist_id', $user->id))
-            ->first(['stage', 'endorsed_by']);
+            ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
+            ->first(['stage', 'endorsed_by', 'source']);
 
         if (! $r) {
             return response()->json(['message' => 'That request was not found.'], 404);
@@ -117,6 +159,12 @@ class RequestReviewController extends Controller
             return response()->json(['message' => 'This request has already moved on. Reload to see where it is now.'], 409);
         }
 
-        return response()->json(['message' => 'You endorsed this request, so someone else must approve it.'], 403);
+        if ($r->endorsed_by === $user->id) {
+            return response()->json(['message' => 'You endorsed this request, so someone else must approve it.'], 403);
+        }
+
+        return response()->json(['message' => $r->source === 'ra'
+            ? 'An RA request goes to its account specialist, not to Logistics.'
+            : 'This request has to be endorsed to Logistics before it can be approved.'], 422);
     }
 }

@@ -177,7 +177,7 @@ class RequestController extends Controller
      * The Logistics chip's number is what waits for Logistics; its tab lists every endorsed request, Pending first,
      * each item with `logistics` = pending, approved or sent_back.
      * Without requests.view_all only the requests assigned to the user (account_specialist_id, indexed) come back,
-     * search included. Unassigned requests are seen by view_all only.
+     * search included. Unassigned requests are seen by view_all only, except RA ones (VoucherRequest::mine).
      */
     public function index(Request $request): JsonResponse
     {
@@ -192,7 +192,7 @@ class RequestController extends Controller
         $base = fn () => DB::table('voucher_requests as r')
             ->join('customers as c', 'c.id', '=', 'r.customer_id')
             ->whereNull('r.deleted_at')
-            ->when($own, fn ($query) => $query->where('r.account_specialist_id', $request->user()->id));
+            ->when($own, fn ($query) => $query->where(VoucherRequest::mine($request->user()->id, 'r.')));
 
         // 1: how many per stage (per auto-validated flag, and whether it was ever endorsed), and how many match the search
         $rows = $base()

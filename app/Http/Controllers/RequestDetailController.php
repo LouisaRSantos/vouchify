@@ -26,14 +26,19 @@ class RequestDetailController extends Controller
         $r = DB::table('voucher_requests as r')
             ->join('customers as c', 'c.id', '=', 'r.customer_id')
             ->leftJoin('users as u', 'u.id', '=', 'r.account_specialist_id')
+            ->leftJoin('voucher_requests as cb', 'cb.id', '=', 'r.covered_by_id')
+            // the other request on this DR: an RA request and a customer claim are a pair (slice 10b)
+            ->leftJoin('voucher_requests as o', 'o.id', '=', DB::raw("(select x.id from voucher_requests x where x.dr_no = r.dr_no and x.id <> r.id and x.deleted_at is null
+                and x.stage not in ('rejected', 'covered') and x.source in ('ra', 'customer') and r.source in ('ra', 'customer') and x.source <> r.source order by x.id limit 1)"))
             ->where('r.id', $id)
             ->whereNull('r.deleted_at')
-            ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where('r.account_specialist_id', $user->id))
+            ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where(VoucherRequest::mine($user->id, 'r.')))
             ->first([
                 'r.id', 'r.ticket_no', 'r.stage', 'r.source', 'r.dr_no', 'r.shopify_order_name', 'r.dr_date', 'r.issue_type_id',
                 'r.pcs_claimed', 'r.pcs_erp', 'r.amount_computed', 'r.amount_approved', 'r.auto_validated', 'r.erp_status', 'r.erp_checked_at',
                 'r.bos_received_date', 'r.bos_cust_no', 'r.endorsed_by', 'r.account_specialist_id', 'r.remarks', 'r.notes', 'r.created_at',
-                'c.name as customer', 'c.email as customer_email', 'u.name as specialist',
+                'c.name as customer', 'c.email as customer_email', 'u.name as specialist', 'cb.id as cover_id', 'cb.ticket_no as cover_ticket',
+                'o.id as other_id', 'o.ticket_no as other_ticket', 'o.stage as other_stage', 'o.pcs_claimed as other_pcs', 'o.source as other_source',
             ]);
 
         if (! $r) {
@@ -62,6 +67,10 @@ class RequestDetailController extends Controller
             'pcs' => $r->pcs_claimed,
             'notes' => $r->notes,
             'remarks' => $r->remarks,
+            'covered_by' => $r->cover_id ? ['id' => $r->cover_id, 'ticket' => $r->cover_ticket] : null,
+            // the paired request on the same DR, for the AS to compare (slice 10b)
+            'other' => $r->other_id ? ['id' => $r->other_id, 'ticket' => $r->other_ticket, 'stage' => $r->other_stage, 'status' => VoucherRequest::STAGE_LABELS[$r->other_stage],
+                'pcs' => $r->other_pcs, 'source' => $r->other_source] : null,
             // What this person may do now (the guarded update in RequestReviewController checks it again)
             'actions' => $this->actions($user, $r),
             'you_endorsed' => $r->stage === 'endorsed' && $r->endorsed_by === $user->id,
@@ -88,7 +97,7 @@ class RequestDetailController extends Controller
     {
         $user = $request->user();
         $own = ! $user->hasPermission('requests.view_all');
-        $scope = ' and deleted_at is null'.($own ? ' and account_specialist_id = ?' : '');
+        $scope = ' and deleted_at is null'.($own ? " and (account_specialist_id = ? or (account_specialist_id is null and source = 'ra'))" : '');
         $who = $own ? [$user->id] : [];
 
         // One query: is it visible, the newer and older neighbours, "i of n". All on indexed columns.
@@ -134,8 +143,16 @@ class RequestDetailController extends Controller
             array_keys(RequestReviewController::ACTIONS),
             fn (string $a) => in_array($r->stage, RequestReviewController::ACTIONS[$a][1], true)
                 && $user->hasPermission(RequestReviewController::ACTIONS[$a][0])
-                && ($a !== 'approve' || $r->endorsed_by !== $user->id),
+                && ($a !== 'approve' || $r->endorsed_by !== $user->id)
+                && ($a !== 'endorse' || $r->source !== 'ra')
+                && ($a !== 'approve' || $r->stage !== 'filed' || $r->source === 'ra'),
         ));
+
+        // keep this one and close the other on the same DR (slice 10b)
+        if ($r->other_id && in_array($r->stage, ['filed', 'returned', 'endorsed', 'approved', 'issued', 'used'], true)
+            && in_array($r->other_stage, RequestReviewController::OPEN, true) && $user->hasPermission('requests.verify')) {
+            $actions[] = 'cover';
+        }
 
         // fixing a returned request is a page of its own (the filing form), not a review action
         if ($r->stage === 'returned' && $user->hasPermission('requests.file')) {

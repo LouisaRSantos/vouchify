@@ -38,6 +38,16 @@ class VoucherRequest extends Model
     }
 
     /**
+     * For a where(): what a person with only requests.view_own sees: the requests assigned to them, and RA requests nobody
+     * owns yet (until customers are mapped to an account specialist, docs/rules.md, RA). $p is the table alias, like 'r.'.
+     */
+    public static function mine(int $userId, string $p = ''): \Closure
+    {
+        return fn ($q) => $q->where("{$p}account_specialist_id", $userId)
+            ->orWhere(fn ($q) => $q->whereNull("{$p}account_specialist_id")->where("{$p}source", 'ra'));
+    }
+
+    /**
      * The ticket number: RTV-, the order's digits, then the DR's last digits without leading zeros.
      * CRS45500 + MADBDR0000037690 gives RTV-45500-37690. Null when either has no usable digits, or it will not
      * fit the column.

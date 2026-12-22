@@ -86,6 +86,7 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         // The review actions; each action checks its own permission (requests.verify or requests.approve)
         Route::get('/api/requests/reasons', [RequestReviewController::class, 'reasons']);
         Route::post('/api/requests/{id}/review', [RequestReviewController::class, 'store'])->whereNumber('id');
+        Route::post('/api/requests/{id}/cover', [RequestReviewController::class, 'cover'])->whereNumber('id'); // slice 10b
     });
 
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');

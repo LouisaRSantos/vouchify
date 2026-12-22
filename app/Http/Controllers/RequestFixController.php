@@ -50,7 +50,7 @@ class RequestFixController extends Controller
             $moved = DB::transaction(function () use ($id, $user, $fields) {
                 $done = VoucherRequest::whereKey($id)
                     ->where('stage', 'returned')
-                    ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where('account_specialist_id', $user->id))
+                    ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                     ->update([
                         ...$fields,
                         'stage' => 'filed',
@@ -81,7 +81,7 @@ class RequestFixController extends Controller
 
         if (! $moved) {
             $seen = VoucherRequest::whereKey($id)
-                ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where('account_specialist_id', $user->id))
+                ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                 ->exists();
 
             return response()->json(

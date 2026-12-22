@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\CheckDrInErp;
+use App\Jobs\CoverRaRequests;
 use App\Jobs\CreateShopifyVoucher;
 use App\Jobs\RefreshShopifyCustomers;
 use App\Jobs\SendRequestEmails;
@@ -31,3 +32,6 @@ Schedule::job(new RefreshShopifyCustomers)->name('refresh-shopify-customers')->d
 
 // Old Google Sheet (docs/rules.md, Old data import): copies new and changed rows of the old form. Does nothing while `sheet_sync_on` is off.
 Schedule::job(new SyncSheetRequests)->name('sync-sheet-requests')->everyFifteenMinutes()->withoutOverlapping(10);
+
+// One delivery, one voucher (docs/rules.md, Covered): closes an RA request or a claim that the other one covers.
+Schedule::job(new CoverRaRequests)->name('cover-ra-requests')->everyMinute()->withoutOverlapping(10);

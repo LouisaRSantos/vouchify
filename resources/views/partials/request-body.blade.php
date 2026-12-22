@@ -48,6 +48,15 @@
                             <p x-text="r?.remarks"></p>
                         </div>
 
+                        <div class="say2" x-show="r?.covered_by" x-cloak>
+                            <b>Covered</b>
+                            <p>One delivery gets one voucher. This request is covered by <a href="#" @click.prevent="go(r.covered_by.id)" x-text="r?.covered_by?.ticket"></a>.</p>
+                        </div>
+                        <div class="say2" x-show="r?.other" x-cloak>
+                            <b x-text="r?.other?.source === 'ra' ? 'The RA app also filed this DR' : 'The customer also filed this DR'"></b>
+                            <p><a href="#" @click.prevent="go(r.other.id)" x-text="r?.other?.ticket"></a>, <span x-text="r?.other ? r.other.pcs + (r.other.pcs === 1 ? ' pc' : ' pcs') + ', ' + r.other.status : ''"></span>. One delivery gets one voucher.</p>
+                        </div>
+
                         <div class="evi">
                             <div>
                                 <h2>Proof</h2>
@@ -158,6 +167,13 @@
                                 <h3>Close this request</h3>
                                 <label for="rv-close">Why is it being closed?<textarea id="rv-close" rows="3" maxlength="1000" x-model="closeWhy"></textarea></label>
                                 <button class="btn alt" type="button" :disabled="busy || !closeWhy.trim()" @click="act('reject')">Reject request</button>
+                            </div>
+                        </template>
+                        <template x-if="can('cover')">
+                            <div class="stack">
+                                <h3>Same delivery, two requests</h3>
+                                <p x-text="'Keep this one and close ' + r.other.ticket + ' as covered by it.'"></p>
+                                <button class="btn alt" type="button" :disabled="busy" @click="coverOther()">Keep this, cover the other</button>
                             </div>
                         </template>
                         <p class="err" role="alert" x-show="msg" x-text="msg"></p>

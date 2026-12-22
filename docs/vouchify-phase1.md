@@ -142,6 +142,7 @@ Unique on `shopify_order_name` + `dr_no`. Vouchify asks BOS once per order and k
 | Column | Type | Note |
 | --- | --- | --- |
 | id | bigint, PK |  |
+| ra\_no | varchar(50), null, unique | The RA app's number for an RA request |
 | ticket\_no | varchar(30), unique | Keeps the old `RTV…` numbers. New ones are `RTV-<order digits>-<DR digits without leading zeros>` (`RTV-45500-37690`), made when the request is filed |
 | customer\_id | FK customers |  |
 | dr\_no | varchar(50), index | Looked up in BOS from the Shopify order (CRS), e.g. `MADBDR0000004902` |
@@ -332,7 +333,7 @@ Each job runs on Laravel’s queue or scheduler, writes a `sync_runs` row, and a
 | CreateShopifyVoucher | A request is approved | Checks Shopify for the DR’s code first, then creates it: fixed amount, this customer only, 1 use, combines with order discounts, no end date | `vouchers` (pending → active, or failed) |
 | SendVoucherEmail | The code is active | Emails the code and amount to the customer | `vouchers.emailed_at` |
 | SyncVoucherUsage | Every hour | Asks Shopify which active codes were used, and on which order | `vouchers.used_at`, `used_order_name` |
-| ScanErpReturns | Every hour | Finds DRs with `dr_ret_pcs > 0` and no request, and creates RA requests with `dr_ret_amount` | `voucher_requests` (source ra) |
+| CoverRaRequests | Every minute | Closes an RA request or a claim that the other one covers (replaces ScanErpReturns: RA posts its own requests, `docs/rules.md`, RA) | `voucher_requests` (`stage`, `covered_by_id`) |
 | RefreshShopifyCustomers | Every night | Adds new Shopify customers and updates names and emails | `customers` |
 
 Because the voucher code comes from the DR (`MAD004902`), a retry can never create a second code: the job finds the first one and carries on.
