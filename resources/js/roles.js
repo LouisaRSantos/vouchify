@@ -79,6 +79,39 @@ Alpine.data('roles', () => ({
         return !this.can.edit || this.locked(code);
     },
 
+    // ---- Select all (slice 22c): a group, or one column of it (view, add, edit), over the rows on screen only
+    // the boxes it would change: the pages the search leaves, minus locked and disabled boxes
+    live(g, col) {
+        return this.shown(g)
+            .flatMap((p) => (col ? (this.has(this.cur, p, col) ? [`${p.key}.${col}`] : []) : this.codes(p).filter((c) => this.open(this.cur, c))))
+            .filter((c) => !this.off(c));
+    },
+    // the header box shows all, some (a dash) or none of them; it is disabled when there is nothing to change
+    sync(el, g, col) {
+        const codes = this.live(g, col);
+        const n = codes.filter((c) => this.on(c)).length;
+        el.disabled = !codes.length;
+        el.checked = !!codes.length && n === codes.length;
+        el.indeterminate = n > 0 && n < codes.length;
+    },
+    async pick(g, col, e) {
+        const allowed = e.target.checked;
+        const codes = this.live(g, col).filter((c) => this.on(c) !== allowed);
+        if (!codes.length) return this.sync(e.target, g, col);
+
+        const r = await call('PUT', `/api/roles/${this.cur.id}/permissions`, { allowed, codes });
+        if (!r?.ok) {
+            this.sync(e.target, g, col);
+            return this.say(r ? say(r) : 'Something went wrong. Try again.');
+        }
+        // the server says what is now on (or off): the page's View comes with a grant, a page goes with its View
+        const moved = r.data.codes;
+        this.cur.grants = allowed ? [...new Set([...this.cur.grants, ...moved])] : this.cur.grants.filter((c) => !moved.includes(c));
+        this.sync(e.target, g, col);
+        const n = r.data.changed;
+        this.say(n ? `${n} permission${n > 1 ? 's' : ''} turned ${allowed ? 'on' : 'off'}` : 'Nothing to change');
+    },
+
     // ---- search
     hit(p) {
         const q = this.q.trim().toLowerCase();

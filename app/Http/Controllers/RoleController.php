@@ -118,6 +118,71 @@ class RoleController extends Controller
     }
 
     /**
+     * PUT /api/roles/{role}/permissions (slice 22c, Select all; `roles.edit`): many boxes at once, `codes` all turned `allowed` or all off.
+     * The same rules as one box (PermissionRules), except that a locked code is skipped, not refused, so one locked box does not fail the
+     * click: a grant adds each page's View, a View in a revoke takes its page with it, the Customer role only takes its four codes.
+     * 3 queries (auth, one write statement, one log row with the codes and the row count); nothing changed writes no log row (2).
+     * `codes` in the answer is what is now on (or off), so the screen needs no reload.
+     */
+    public function setPermissions(Request $request, int $role): JsonResponse
+    {
+        $data = $request->validate(
+            ['allowed' => 'required|boolean', 'codes' => 'required|array|min:1|max:100', 'codes.*' => 'required|string|distinct'],
+            ['allowed.required' => 'Say whether it is allowed.', 'codes.required' => 'Pick at least one permission.', 'codes.min' => 'Pick at least one permission.', 'codes.max' => 'That is too many permissions at once.'],
+        );
+        $allowed = (bool) $data['allowed'];
+
+        $known = array_keys(RoleAndPermissionSeeder::PERMISSIONS);
+        if (array_diff($data['codes'], $known)) {
+            return $this->refuse('Unknown permission.');
+        }
+
+        // what a role keeps: the Admin's list only matters when a code of it is in play (then the admin id is looked up, cached for good)
+        $keep = fn (array $c) => array_values(array_diff($c, PermissionRules::locked(array_intersect($c, PermissionRules::LOCKED_ADMIN) && $role === Role::adminId())));
+        if ($allowed) {
+            $codes = array_values(array_unique(array_merge(...array_map([PermissionRules::class, 'toGrant'], $data['codes']))));
+        } else {
+            $codes = $keep($data['codes']);
+            $pages = array_map([PermissionRules::class, 'page'], array_filter($codes, [PermissionRules::class, 'revokesPage']));
+            $codes = $keep(array_unique([...$codes, ...array_filter($known, fn ($c) => in_array(PermissionRules::page($c), $pages, true))]));
+        }
+        if (! $codes) {
+            return response()->json(['ok' => true, 'changed' => 0, 'codes' => []]);
+        }
+
+        $in = implode(',', array_fill(0, count($codes), '?'));
+        try {
+            if ($allowed) {
+                $customer = implode(',', array_fill(0, count(PermissionRules::CUSTOMER), '?'));
+                $changed = DB::affectingStatement(
+                    "insert into role_permissions (role_id, permission_id) select ?, id from permissions where code in ({$in})"
+                    .' and not exists (select 1 from role_permissions rp where rp.role_id = ? and rp.permission_id = permissions.id)'
+                    ." and (code in ({$customer}) or not exists (select 1 from roles where roles.id = ? and roles.is_staff = 0))",
+                    [$role, ...$codes, $role, ...PermissionRules::CUSTOMER, $role],
+                );
+            } else {
+                $changed = DB::affectingStatement(
+                    "delete from role_permissions where role_id = ? and permission_id in (select id from permissions where code in ({$in}))",
+                    [$role, ...$codes],
+                );
+            }
+        } catch (QueryException $e) {
+            if (str_contains(strtolower($e->getMessage()), 'foreign key')) {
+                return response()->json(['message' => 'That role was not found.'], 404);
+            }
+            throw $e;
+        }
+
+        if ($changed) {
+            Role::forgetCache($role);
+            ActivityLog::record('role.permission_changed', 'user', $request->user()->id, (new Role)->forceFill(['id' => $role]),
+                ['permission' => $codes, 'before' => ! $allowed, 'after' => $allowed, 'rows' => $changed], $request->ip());
+        }
+
+        return response()->json(['ok' => true, 'changed' => $changed, 'codes' => $codes]);
+    }
+
+    /**
      * POST /api/roles (`roles.add`; 3 queries: auth, insert, log): a name and a description. The code is made from the name and never
      * changes. The role is staff, on, not built in, and holds nothing: its permissions are set on the Roles screen. A name that is
      * already taken (the unique name and code indexes decide, no check first) is refused.

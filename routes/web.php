@@ -112,6 +112,7 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
     Route::post('/api/roles', [RoleController::class, 'store'])->middleware('can:roles.add');
     Route::patch('/api/roles/{id}', [RoleController::class, 'update'])->whereNumber('id')->middleware('can:roles.edit');
     Route::put('/api/roles/{role}/permissions/{code}', [RoleController::class, 'setPermission'])->whereNumber('role')->middleware('can:roles.edit');
+    Route::put('/api/roles/{role}/permissions', [RoleController::class, 'setPermissions'])->whereNumber('role')->middleware('can:roles.edit');
 
     // System configuration (slice 13). The page is a shell; the values come from /api/settings.
     Route::middleware('can:settings.view')->group(function () {

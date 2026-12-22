@@ -66,10 +66,16 @@
 
                     <template x-for="g in groups" :key="g.name">
                         <div class="gwrap" x-show="!q.trim() || shown(g).length">
-                            <div class="pgh gh2"><h3 x-text="g.name"></h3></div>
+                            <div class="pgh gh2"><h3 x-text="g.name"></h3>
+                                <label class="ck gall" x-show="cur && pagesOf(cur, g).length"><input type="checkbox" x-effect="sync($el, g)" @change="pick(g, null, $event)"><span>Select all</span></label>
+                            </div>
                             <p class="staff" x-show="cur && !pagesOf(cur, g).length"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 11V8a4.500 4.500 0 0 1 9 0v3M5.500 11h13v9.500h-13zM12 15v2"/></svg>Staff only. Customers can’t be given these pages.</p>
                             <table class="acl" x-show="cur && pagesOf(cur, g).length">
-                                <thead><tr><th>Page</th><th class="c">View</th><th class="c">Add</th><th class="c">Edit</th><th>More</th></tr></thead>
+                                <thead><tr><th>Page</th>
+                                    <template x-for="w in ['view', 'add', 'edit']" :key="w">
+                                        <th class="c"><label class="ck hc" :title="word(w) + ' on every ' + g.name + ' page'"><input type="checkbox" x-effect="sync($el, g, w)" @change="pick(g, w, $event)" :aria-label="word(w) + ' on every ' + g.name + ' page'"><span x-text="word(w)"></span></label></th>
+                                    </template>
+                                    <th>More</th></tr></thead>
                                 <tbody>
                                     <template x-for="p in cur ? shown(g) : []" :key="p.key">
                                         <tr :class="{ nov: !on(p.key + '.view') }">
