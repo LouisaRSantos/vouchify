@@ -136,6 +136,17 @@
 .evi { display: grid; gap: 1.6rem; align-items: start; }
 @container (min-width: 1300px) { .evi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+/* ---------- the proof: the prototype's picture grid (2 columns on a phone) and the viewer ---------- */
+/* the shared picture grid (.proofs, .pf) is in base.css; here a card is a link, and the viewer */
+.pf { color: inherit; text-decoration: none; }
+.pf:focus-visible { outline: 3px solid var(--ink); }
+
+dialog.lb { width: min(60rem, 96vw); max-height: 94dvh; padding: 0; transform: scale(0.96); }
+dialog.lb[open] { transform: none; }
+@starting-style { dialog.lb[open] { opacity: 0; transform: scale(0.96); } }
+dialog.lb::backdrop { background: #2b1a0dcc; }
+dialog.lb img { display: block; width: 100%; max-height: calc(94dvh - 4rem); object-fit: contain; background: var(--soft); }
+
 dl { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: 0.4rem 1rem; margin: 0; }
 dt { color: var(--mute); }
 dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }

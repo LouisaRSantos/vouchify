@@ -103,7 +103,10 @@ prototype, until the slice that needs them:
   spinning ring while it sends (at least 0.7 s, so it reads), then either pops with a green check and the ticket
   ("See requests", "File another") or shakes with a red cross and the reason ("Fix it" back to the form, the
   message stays under the form too). It can't be closed while sending. Reduced motion: no animation. Differences from the prototype for now: one scrolling form on a phone (no
-  3-step wizard), no proof photos, no egg tray beside the form (slice 4d), and the order reference field.
+  3-step wizard), no egg tray beside the form, and the order reference field. **Proof** (slice 4d-1, the prototype's drop area and picture
+  grid, 2 columns on a phone): a dashed "Add photos or a PDF" area (tap or drag), a card per file with a round ✕, at least one required; a
+  PDF shows a "PDF" tile. While sending, the modal says "Sending photo 2 of 3". If some photos fail: "Filed, but not all photos went" with
+  "Try again" and "Carry on without". Not shown when fixing a returned request. Rules in `docs/rules.md`, Proof photos.
 - **Requests** (the prototype's admin list): title and subtitle, search, stage chips with counts (All, To verify,
   Logistics, Returned, Ready, Used; a select instead with the top-bar layout), sortable headers (Request, Issue, Filed,
   Amount, Status), an avatar per row, "Auto validated" under what was claimed, "Today / 1 day ago" for the age, "Not set"
@@ -122,8 +125,10 @@ with no data: `/api/requests/{id}` and `/history` fill it. Crumb row with Back a
 first, within what the person may see; on a phone only a slim Back link). Header, 4 progress eggs (same labels for
 everyone; approved and issued sit at egg 3), remarks, Proof, the BOS card, details, History, and a side panel.
 The BOS card is green only when the pieces match and the delivery dates agree; otherwise amber, with a tick or cross per
-row. Staff see the word BOS; customers never will. Differences from the prototype for now: no proof photos ("No photos
-yet.", slice 4d), the Customer row shows the BOS code
+row. Staff see the word BOS; customers never will. **Proof** (slice 4d-2): the prototype's picture grid (2 columns on a phone), a card per file
+with its name; a photo opens large in a viewer dialog (name, X, Esc or a click outside closes it), a PDF opens in a new tab; filled in after the
+rest of the screen, never holding it up. Empty: "No photos yet." (an RA request says it came from the RA, an imported one from the old sheet). The grid
+(`.proofs`, `.pf`) is in `base.css`, shared with the filing form. Differences from the prototype for now: the Customer row shows the BOS code
 because BOS has no email (no tick; a note after the code says when it is not confirmed, the customer has no code yet, or it is not one of theirs). Phone: the panel sits above History.
 
 **As a popup (user's request, 2026-12-21):** with the sidebar layout (the prototype's admin) a row on the Requests list opens the same body in a
@@ -223,7 +228,7 @@ The reveal uses the same pattern, loaded only on the screen that needs it.
 - The demo account picker on the login screen.
 - The "Products and prices" reference page. Price per piece comes from the ERP lines (`docs/rules.md`).
 - Customer screens (Home, Orders, Vouchers, the reveal) until customer sign-in is decided.
-- The phone's 3-step filing wizard (progress eggs, Back/Next dock) and the proof photos: slice 4d.
+- The phone's 3-step filing wizard (progress eggs, Back/Next dock), the egg tray beside the form, and arrows between photos in the viewer.
 
 ## Scrollbars
 One design everywhere (page, dialogs, drawers, lists), set in `base.css` and `scrollbar.js`. Do not style a scrollbar anywhere else.

@@ -11,6 +11,7 @@ use App\Http\Controllers\ReferenceController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RequestDetailController;
 use App\Http\Controllers\RequestFixController;
+use App\Http\Controllers\RequestPhotoController;
 use App\Http\Controllers\RequestResendController;
 use App\Http\Controllers\RequestReviewController;
 use App\Http\Controllers\SettingsController;
@@ -89,6 +90,8 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::view('/requests/new', 'file')->name('requests.create');
         Route::post('/api/customers', [CustomerController::class, 'store']);
         Route::post('/api/requests', [RequestController::class, 'store']);
+        // Proof photos and PDFs, one file a call (slice 4d-1)
+        Route::post('/api/requests/{id}/photos', [RequestPhotoController::class, 'store'])->whereNumber('id');
     });
     Route::middleware('can:requests.edit')->group(function () {
         // Fix and resend: the filing form again, for a returned request
@@ -102,6 +105,9 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::get('/api/requests', [RequestController::class, 'index']);
         Route::get('/api/requests/{id}', [RequestDetailController::class, 'show'])->whereNumber('id');
         Route::get('/api/requests/{id}/history', [RequestDetailController::class, 'history'])->whereNumber('id');
+        // The proof photos (slice 4d-2): the list, and the file itself
+        Route::get('/api/requests/{id}/photos', [RequestPhotoController::class, 'index'])->whereNumber('id');
+        Route::get('/api/photos/{id}', [RequestPhotoController::class, 'show'])->whereNumber('id');
         // The review actions; each action checks its own permission (requests.endorse, requests.approve or requests.close)
         Route::get('/api/requests/reasons', [RequestReviewController::class, 'reasons']);
         Route::post('/api/requests/{id}/review', [RequestReviewController::class, 'store'])->whereNumber('id');

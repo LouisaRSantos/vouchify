@@ -71,6 +71,27 @@
                             <template x-for="s in opts?.specialists ?? []" :key="s.id"><option :value="s.id" x-text="s.name" :selected="String(s.id) === String(f.as)"></option></template>
                         </select>
                     </label>
+                    {{-- Proof: the files are scaled down in the browser and sent one by one after the request is filed (file.js) --}}
+                    @unless ($fix)
+                    <div class="w">
+                        <span class="lab">Proof</span>
+                        <div class="drop" :class="{ over }" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="over = false; add($event.dataTransfer.files)">
+                            <b>Add photos or a PDF</b>
+                            <p class="hint">Show the broken or missing eggs, and the signed DR. Up to 6 files, 2 MB each.</p>
+                            <input type="file" accept="image/*,application/pdf" multiple aria-label="Add proof files" @change="add($event.target.files).then(() => $event.target.value = '')">
+                        </div>
+                        <div class="proofs" x-show="files.length" x-cloak>
+                            <template x-for="(p, i) in files" :key="p.url">
+                                <div class="pf">
+                                    <template x-if="!p.pdf"><img :src="p.url" alt=""></template>
+                                    <template x-if="p.pdf"><div class="ph">PDF</div></template>
+                                    <span x-text="p.name"></span>
+                                    <button type="button" class="x" @click="drop(i)" :aria-label="'Remove ' + p.name">✕</button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                    @endunless
                     <label class="w" for="f-notes">
                         <span x-text="needsNotes ? 'Describe the issue' : 'Notes'">Notes</span> <small x-show="!needsNotes">(optional)</small>
                         <textarea id="f-notes" rows="3" x-model="f.notes" maxlength="2000"></textarea>
@@ -90,7 +111,14 @@
                     <svg class="mk no" viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg>
                 </div>
                 <div class="pt" role="status" aria-live="polite">
-                    <template x-if="pop === 'busy'"><div><h2 id="pop-h">Sending…</h2><p id="pop-p" class="mute" x-text="fix ? 'Sending the request again' : 'Filing the request'">Filing the request</p></div></template>
+                    <template x-if="pop === 'busy'"><div><h2 id="pop-h">Sending…</h2><p id="pop-p" class="mute" x-text="up || (fix ? 'Sending the request again' : 'Filing the request')">Filing the request</p></div></template>
+                    <template x-if="pop === 'part'">
+                        <div>
+                            <h2 id="pop-h">Filed, but not all photos went</h2>
+                            <p class="tk" x-text="done?.ticket"></p>
+                            <p id="pop-p" class="mute"><span x-text="failed + (failed === 1 ? ' photo' : ' photos')"></span> did not upload. <span x-text="err"></span></p>
+                        </div>
+                    </template>
                     <template x-if="pop === 'ok'">
                         <div>
                             <h2 id="pop-h" x-text="fix ? 'Request sent again' : 'Request filed'">Request filed</h2>
@@ -105,6 +133,8 @@
                     <template x-if="pop === 'ok' && !fix"><button class="btn alt" type="button" @click="closePop()">File another</button></template>
                     <template x-if="pop === 'ok' && fix"><a class="btn alt" :href="'/requests/' + id">See this request</a></template>
                     <template x-if="pop === 'no'"><button class="btn" type="button" @click="closePop()">Fix it</button></template>
+                    <template x-if="pop === 'part'"><button class="btn" type="button" @click="retry()">Try again</button></template>
+                    <template x-if="pop === 'part'"><button class="btn alt" type="button" @click="closePop()">Carry on without</button></template>
                 </div>
             </dialog>
         </div>

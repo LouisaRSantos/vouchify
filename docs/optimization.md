@@ -61,6 +61,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `PATCH`, `DELETE /api/customers/{id}/codes/{code}` | 1 | log row first with `INSERT ... SELECT` (reads "before"; 0 rows = 404 and no write) 1, update or delete 1, one transaction | 3 |
 | `/settings` shell, `GET /api/settings` (`settings.view`) | 1 | shell 0; list from the file cache 0 warm, 1 cold | 1, 1 (2 cold) |
 | `PUT /api/settings/{key}` | 1 | upsert 1, log 1 ("before" comes from the cache; a cold cache answers 409 `reload`, no 4th query) | 3 (1 for a refused value) |
+| `POST /api/requests/{id}/photos` (`requests.add`, one file, 2 MB) | 1 | one guarded `INSERT ... SELECT` (right stage, allowed person, under 6 files; 0 rows = 409, the file is removed). A refusal by the file checks (type, size) is 1 | 2 (1 for a refused file) |
+| `GET /api/requests/{id}/photos` (`requests.view`) | 1 | the uploaded files joined to the request's visibility 1 (a hidden request gives an empty list) | 2 |
+| `GET /api/photos/{id}` (`requests.view`; the file is read from disk, no cache header: `no-store` stays) | 1 | the file joined to visibility 1; 404 for a hidden, deleted or missing file | 2 |
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 
 - Auth is 1 query: the user row, by session id.

@@ -46,6 +46,8 @@ Alpine.data('request', (opt = {}) => ({
     pop: !!opt.pop,
     r: null, // the request, once loaded
     events: null,
+    photos: null, // the proof files: null while loading, then [{ id, name, pdf, url }]
+    view: null, // the photo open in the viewer
     nav: null, // { newer, older, pos, total }
     gone: false,
     err: '',
@@ -80,13 +82,15 @@ Alpine.data('request', (opt = {}) => ({
     // from: the egg to move on from (after an action the bar continues from where it was; opening starts at the first egg)
     async load(from = 0) {
         const seq = ++this.seq;
-        this.r = this.nav = this.events = null;
+        this.r = this.nav = this.events = this.photos = null;
         this.from = from;
         this.gone = false;
         this.err = '';
         this.msg = '';
         this.sent = false;
         this.remarks = this.reason = this.closeWhy = '';
+        // the proof is asked for at the same time but never holds the screen up: it fills in when it arrives
+        const files = call('GET', `/api/requests/${this.id}/photos`);
         const [a, b] = await Promise.all([call('GET', `/api/requests/${this.id}`), call('GET', `/api/requests/${this.id}/history`)]);
         if (!a || !b || seq !== this.seq) return; // signed out (sent to the login page), or a newer ask is running
         if (a.status === 404) return (this.gone = true);
@@ -97,6 +101,15 @@ Alpine.data('request', (opt = {}) => ({
         if (!this.pop) document.title = `${this.r.ticket} · Vouchify`;
         this.nav = b.ok ? b.data.nav : null;
         this.events = b.ok ? this.mapEvents(b.data.events) : [];
+        files.then((c) => seq === this.seq && (this.photos = c?.ok ? c.data.photos : []));
+    },
+
+    // A photo opens in the viewer; a PDF is a plain link that opens in a new tab
+    open(e, p) {
+        if (p.pdf) return;
+        e.preventDefault();
+        this.view = p;
+        this.$refs.lb.showModal();
     },
 
     mapEvents: (events) => events.map((e) => ({

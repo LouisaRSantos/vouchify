@@ -190,6 +190,10 @@ The lines are copied from the ERP when the request is checked, so a later ERP ch
 | request\_id | FK voucher\_requests |  |
 | source | enum: upload, drive | Drive for imported rows |
 | path | varchar(255) | Storage path or Drive file ID |
+| name | varchar(120), null | The file's own name, shown as its caption |
+| mime | varchar(50), null | image/jpeg, image/png, image/webp or application/pdf |
+| uploaded\_by | FK users, null | Who added it |
+| created\_at | timestamp | |
 
 ### vouchers: one per approved DR
 

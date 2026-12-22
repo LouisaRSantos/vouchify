@@ -82,6 +82,26 @@ Business rules, one place each. Tables, columns, the stage table, background job
   setting. That setting is an optional cap: 0.00 (the start) means no cap. The customer's BOS code must also be **confirmed**
   (slice 15b: `bos_code_status = confirmed`, see Customers); until an admin confirms codes (15c) nothing is auto-approved. A claim over the cap, or at `price_check`, takes the normal path.
 
+## Proof photos (slice 4d-1, user's decisions 2026-12-22)
+- A new request needs at least one photo or PDF as proof. Only the filing form checks it: each file is its own call after the request is
+  saved (`POST /api/requests/{id}/photos`, one file a call), so the server cannot refuse a request that has none. The AS sees "no photos"
+  and can return it. This applies to customer filing too, once customer sign-in exists. Fix and resend does not ask for photos yet.
+- Files: JPEG, PNG, WebP or PDF, at most 6 per request, 2 MB each (the PHP upload limit; the hosting's is unknown). The browser scales a photo
+  to 1600 px on its long side and saves it as a JPEG (0.8), because GD is off locally and the server does not resize. The server checks what
+  is inside the file, not its name.
+- Stored in `storage/app/private/proofs/{request_id}/`, never public; they are served only through a signed-in route. `request_photos`
+  keeps the path, the file's name, its type and who added it. A photo writes no `request_events` row (user's decision).
+- Who may add: only to a request that is filed or returned, and only `requests.every`, the assigned AS (or any AS for an unassigned RA
+  request), or whoever filed it (an AS can file for another AS's customer). The route needs `requests.add`.
+- If some uploads fail after the request is saved, the filing modal offers "Try again" (only the failed ones) or "Carry on without". Skipped
+  photos cannot be added later until slice 4d-3.
+- Seeing them (slice 4d-2, `requests.view`): the Proof section of the request screen lists the files (`GET /api/requests/{id}/photos`) and
+  `GET /api/photos/{id}` sends one, inline and with `nosniff`. Same visibility as the request itself: `requests.every` sees all, otherwise
+  only the requests assigned to the person (`VoucherRequest::mine`); a hidden one is an empty list, or a 404 for the file. Not cached by the
+  browser (user's decision: the app-wide `no-store` stays, so a photo is fetched again on every open). Only `source = upload` rows are shown.
+- Left out: adding or removing photos when fixing a returned request (4d-3), the imported Drive links as `source = drive` rows,
+  thumbnails, arrows between photos in the viewer, the phone's 3-step wizard and the egg tray.
+
 ## Vouchers (slice 7, user's decisions 2026-12-21)
 - One voucher per DR, one DR per voucher. The code is built from the DR: the site letters before `BDR` or `DR`, then the
   DR's number padded with zeros to 6 digits (`MADBDR0000004902` -> `MAD004902`, `DDSDR0000024662` -> `DDS024662`,

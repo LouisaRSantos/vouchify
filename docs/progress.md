@@ -37,6 +37,11 @@ reorder or split them when planning.
   permission `requests.file` (the seeder grants a new permission once to the roles that default to it); staff file for a
   customer at `/requests/new` and see `/requests`. Ticket `RTV-<order digits>-<DR digits>`, a DR can be filed once, ever.
   Phone bar is now at most 4 tabs. Left for 4d: proof photos (`request_photos`), the phone's 3-step wizard.
+  - [x] 4d-1. Proof photos when filing (done 2026-12-22, user's request between slices; **Next** stays 18): table `request_photos` (migration `2026_12_22_000003`),
+    `POST /api/requests/{id}/photos` (2 queries; 52 to 127 ms live), `RequestPhotoController`, the filing form's drop area (photos scaled in the
+    browser, one upload a call, retry for failed ones). At least one file required in the form. Rules in `docs/rules.md`, Proof photos. No
+    history line per photo.
+  - [x] 4d-2. See the proof photos (done 2026-12-22, user's request between slices; **Next** stays 18, no browser cache by the user's choice): `GET /api/requests/{id}/photos` and `GET /api/photos/{id}` (2 queries each; 41 to 157 ms and 37 to 58 ms live), the Proof grid and the viewer on the request screen (full page and popup, desktop and phone, checked in headless Edge), the grid CSS moved to `base.css`. Rules in `docs/rules.md`, Proof photos. **Not done, not queued:** 4d-3 add or remove photos when fixing a returned request, imported Drive links, the phone wizard.
   Left for the review slice: a request screen, an admin "reopen" button.
 - [x] 5. BOS check (done 2026-12-21, parts 5a and 5b): job `CheckDrInErp` runs from the scheduler every minute, reads BOS
   (`erp`) and item names (`bvap`), sets `erp_status`, `pcs_erp`, `amount_computed`, `auto_validated`, copies the returned

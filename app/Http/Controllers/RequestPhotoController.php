@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\VoucherRequest;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Proof photos and PDFs (docs/rules.md, Proof photos).
+ *
+ * POST /api/requests/{id}/photos (requests.add, one file a call): 2 queries (auth, one guarded INSERT ... SELECT).
+ * The insert only happens for a request that is filed or returned, that this person may see or filed themselves,
+ * and that has fewer than MAX files; otherwise 0 rows and 409. The file is written first and removed again on a refusal.
+ * No request_events row: the photo row keeps who and when.
+ *
+ * Seeing them (requests.view, same visibility as the request screen: requests.every sees all, otherwise VoucherRequest::mine):
+ * GET /api/requests/{id}/photos lists them, 2 queries (auth, the photos joined to the request). A request the person may not see
+ * gives an empty list. GET /api/photos/{id} sends the file, 2 queries (auth, the photo joined to the request); reading the file is
+ * not a query. Not cached by the browser: the app-wide no-store stays (user's decision). Only `upload` rows have a file.
+ */
+class RequestPhotoController extends Controller
+{
+    public const MAX = 6;
+
+    private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'application/pdf' => 'pdf'];
+
+    public function store(Request $request, int $id): JsonResponse
+    {
+        $request->validate(
+            ['file' => ['required', 'file', 'max:2048', 'mimetypes:'.implode(',', array_keys(self::TYPES))]],
+            [
+                'file.required' => 'Choose a photo or PDF.',
+                'file.uploaded' => 'That file is too big to upload. 2 MB at most.',
+                'file.max' => 'That file is over 2 MB.',
+                'file.mimetypes' => 'Add a photo (JPG, PNG or WebP) or a PDF.',
+            ],
+        );
+
+        $file = $request->file('file');
+        $user = $request->user();
+        $path = "proofs/{$id}/".Str::random(40).'.'.self::TYPES[$file->getMimeType()];
+        $name = Str::limit(preg_replace('/[^\w .()-]+/u', '', basename($file->getClientOriginalName())) ?: 'file', 120, '');
+
+        Storage::disk('local')->putFileAs("proofs/{$id}", $file, basename($path));
+
+        // who may add: everyone who sees every request, the assigned AS (or any AS for an unassigned RA request), and whoever filed it
+        $anyone = $user->hasPermission('requests.every');
+        $who = $anyone ? '' : "and (r.account_specialist_id = ? or (r.account_specialist_id is null and r.source = 'ra')
+            or exists (select 1 from request_events e where e.request_id = r.id and e.action = 'filed' and e.actor_type = 'staff' and e.actor_id = ?))";
+
+        $added = DB::affectingStatement(
+            "insert into request_photos (request_id, source, path, name, mime, uploaded_by, created_at)
+             select r.id, 'upload', ?, ?, ?, ?, ? from voucher_requests r
+             where r.id = ? and r.deleted_at is null and r.stage in ('filed', 'returned')
+               and (select count(*) from request_photos p where p.request_id = r.id) < ? {$who}",
+            [$path, $name, $file->getMimeType(), $user->id, now()->toDateTimeString(), $id, self::MAX, ...($anyone ? [] : [$user->id, $user->id])],
+        );
+
+        if (! $added) {
+            Storage::disk('local')->delete($path);
+
+            return response()->json(['message' => 'No more files can be added to this request. It was not found, it is no longer waiting for review, or it already has '.self::MAX.'.'], 409);
+        }
+
+        return response()->json(['photo' => ['name' => $name]], 201);
+    }
+
+    public function index(Request $request, int $id): JsonResponse
+    {
+        $rows = $this->visible($request)->where('p.request_id', $id)->orderBy('p.id')->get(['p.id', 'p.name', 'p.mime']);
+
+        return response()->json(['photos' => $rows->map(fn ($p) => [
+            'id' => $p->id,
+            'name' => $p->name,
+            'pdf' => $p->mime === 'application/pdf',
+            'url' => "/api/photos/{$p->id}",
+        ])->values()]);
+    }
+
+    public function show(Request $request, int $id): JsonResponse|StreamedResponse
+    {
+        $p = $this->visible($request)->where('p.id', $id)->first(['p.path', 'p.name', 'p.mime']);
+
+        if (! $p || ! Storage::disk('local')->exists($p->path)) {
+            return response()->json(['message' => 'That file was not found.'], 404);
+        }
+
+        // inline, and the browser must not guess another type from the bytes
+        return Storage::disk('local')->response($p->path, $p->name, ['Content-Type' => $p->mime, 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /** The uploaded files of the requests this person may see. */
+    private function visible(Request $request): Builder
+    {
+        $user = $request->user();
+
+        return DB::table('request_photos as p')
+            ->join('voucher_requests as r', 'r.id', '=', 'p.request_id')
+            ->where('p.source', 'upload')
+            ->whereNull('r.deleted_at')
+            ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id, 'r.')));
+    }
+}

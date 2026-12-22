@@ -2,7 +2,7 @@ import Alpine from 'alpinejs';
 import { call, say } from './http.js';
 
 /*
- * File a request, for a customer (staff with requests.file). With { fix: true } (/requests/{id}/fix) it is the same form
+ * File a request, for a customer (staff with requests.add). With { fix: true } (/requests/{id}/fix) it is the same form
  * for a returned request: filled from GET /api/requests/{id}, and Resend posts to /api/requests/{id}/fix.
  * The Blade page carries no data; this reads
  * GET /api/requests/options, then on Send makes the customer (POST /api/customers, found by email if they exist)
@@ -11,6 +11,21 @@ import { call, say } from './http.js';
  */
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const blank = () => ({ order: '', dr: '', date: '', pcs: '', name: '', email: '', issue: null, as: '', notes: '' });
+const MAX_FILES = 6; // the same as RequestPhotoController::MAX
+const MAX_BYTES = 2 * 1024 * 1024;
+
+// A photo, scaled down so the DR text stays readable and the file stays small. Always saved as a JPEG.
+async function shrink(file) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; // a PNG's see-through parts would turn black
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
+    return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no()), 'image/jpeg', 0.8));
+}
 
 Alpine.data('filing', (opt = {}) => ({
     fix: !!opt.fix,
@@ -24,6 +39,11 @@ Alpine.data('filing', (opt = {}) => ({
     done: null, // { ticket, customer } once filed
     pop: null, // the modal: 'busy', 'ok' or 'no'
     who: null, // the customer found or made for the name and email in the form: { key, id, name }
+    files: [], // the proof: { name, blob, url, pdf, saved } (a new request only; fixing a returned one adds photos in a later slice)
+    over: false, // a file is being dragged over the drop area
+    filedId: null, // the request once it is filed, so a retry only sends the photos that did not go
+    up: '', // "Sending photo 2 of 3"
+    failed: 0, // photos that did not upload
 
     async init() {
         const [r, q] = await Promise.all([call('GET', '/api/requests/options'), this.fix ? call('GET', `/api/requests/${this.id}`) : null]);
@@ -51,6 +71,43 @@ Alpine.data('filing', (opt = {}) => ({
         this.who = null;
         this.done = null;
         this.err = '';
+        this.files.forEach((p) => URL.revokeObjectURL(p.url));
+        this.files = [];
+        this.filedId = null;
+        this.failed = 0;
+    },
+
+    async add(list) {
+        this.err = '';
+        for (const f of list) {
+            if (this.files.length >= MAX_FILES) return (this.err = `You can add up to ${MAX_FILES} files.`);
+            const pdf = f.type === 'application/pdf';
+            if (!pdf && !f.type.startsWith('image/')) {
+                this.err = `${f.name} is not a photo or PDF.`;
+                continue;
+            }
+            let blob = f;
+            let name = f.name;
+            if (!pdf) {
+                try {
+                    blob = await shrink(f);
+                } catch {
+                    this.err = `${f.name} could not be opened. Try a JPG or PNG.`;
+                    continue;
+                }
+                name = f.name.replace(/\.\w+$/, '') + '.jpg';
+            }
+            if (blob.size > MAX_BYTES) {
+                this.err = `${f.name} is over 2 MB.`;
+                continue;
+            }
+            this.files.push({ name, blob, url: URL.createObjectURL(blob), pdf, saved: false });
+        }
+    },
+
+    drop(i) {
+        URL.revokeObjectURL(this.files[i].url);
+        this.files.splice(i, 1);
     },
 
     get needsNotes() {
@@ -63,6 +120,7 @@ Alpine.data('filing', (opt = {}) => ({
 
     async send() {
         if (this.busy) return;
+        if (!this.fix && !this.files.length) return (this.err = 'Add at least one photo or PDF as proof.');
         this.busy = true;
         this.err = '';
         this.done = null;
@@ -72,8 +130,21 @@ Alpine.data('filing', (opt = {}) => ({
         await this.file();
         if (!this.pop) return; // signed out: on the way to the login page
         await wait(Math.max(0, 700 - (Date.now() - started))); // long enough to see it working
-        this.pop = this.done ? 'ok' : 'no';
+        this.finish();
+    },
+
+    // Filed, but some photos did not go: the modal offers another try (only for those) or to carry on without them
+    finish() {
+        this.pop = !this.done ? 'no' : this.failed ? 'part' : 'ok';
         this.busy = false;
+    },
+
+    async retry() {
+        this.busy = true;
+        this.err = '';
+        this.pop = 'busy';
+        await this.upload();
+        if (this.pop) this.finish();
     },
 
     // Close the modal. After a success the form starts again, ready for the next one.
@@ -83,8 +154,33 @@ Alpine.data('filing', (opt = {}) => ({
 
     popClosed() {
         if (this.pop === 'ok' && this.fix) return dispatchEvent(new CustomEvent('go', { detail: `/requests/${this.id}` }));
-        if (this.pop === 'ok') this.reset();
+        if (this.pop === 'ok' || this.pop === 'part') this.reset();
         this.pop = null;
+    },
+
+    // Send the photos that are not saved yet, one a call. A failed one stays in the list for retry().
+    async upload() {
+        const todo = this.files.filter((p) => !p.saved);
+        let n = this.files.length - todo.length;
+        this.failed = 0;
+        for (const p of todo) {
+            this.up = `Sending photo ${++n} of ${this.files.length}`;
+            const form = new FormData();
+            form.append('file', p.blob, p.name);
+            try {
+                const r = await call('POST', `/api/requests/${this.filedId}/photos`, form);
+                if (!r) return (this.pop = null); // signed out
+                if (r.ok) p.saved = true;
+                else {
+                    this.failed++;
+                    this.err = say(r);
+                }
+            } catch {
+                this.failed++;
+                this.err = 'No connection. Try again.';
+            }
+        }
+        this.up = '';
     },
 
     async file() {
@@ -92,6 +188,7 @@ Alpine.data('filing', (opt = {}) => ({
             const f = this.f;
             // the customer first. Not again when only the claim was wrong and they send it a second time
             const key = f.name.trim() + '|' + f.email.trim().toLowerCase();
+            this.up = '';
             if (this.who?.key !== key) {
                 const c = await call('POST', '/api/customers', { name: f.name, email: f.email });
                 if (!c) return (this.pop = null);
@@ -112,6 +209,10 @@ Alpine.data('filing', (opt = {}) => ({
             if (!r) return (this.pop = null);
             if (!r.ok) return (this.err = say(r));
             this.done = { ticket: this.fix ? this.ticket : r.data.request.ticket_no, customer: this.who.name };
+            if (!this.fix) {
+                this.filedId = r.data.request.id;
+                await this.upload();
+            }
         } catch {
             this.err = 'No connection. Try again.';
         }

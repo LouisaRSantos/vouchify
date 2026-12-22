@@ -60,7 +60,16 @@
                         <div class="evi">
                             <div>
                                 <h2>Proof</h2>
-                                <p class="mute">No photos yet.</p>
+                                <div class="proofs" x-show="photos?.length" x-cloak>
+                                    <template x-for="p in photos ?? []" :key="p.id">
+                                        <a class="pf" :href="p.url" target="_blank" rel="noopener" @click="open($event, p)" :aria-label="'Open ' + p.name">
+                                            <template x-if="!p.pdf"><img :src="p.url" alt="" loading="lazy"></template>
+                                            <template x-if="p.pdf"><div class="ph">PDF</div></template>
+                                            <span x-text="p.name"></span>
+                                        </a>
+                                    </template>
+                                </div>
+                                <p class="mute" x-show="photos && !photos.length" x-cloak x-text="r?.source === 'ra' ? 'No photos. This came from the RA, not from the customer.' : r?.source === 'import' ? 'No photos. This was imported from the old sheet.' : 'No photos yet.'"></p>
                             </div>
                             <div class="stack">
                                 <template x-if="bos">
@@ -188,3 +197,12 @@
                 </div>
             </div>
         </div>
+
+        {{-- The photo viewer: one picture, large. Esc, the X or a click outside closes it. --}}
+        <dialog class="lb" x-ref="lb" @click="$event.target === $el && $el.close()" @close="view = null" aria-label="Proof photo">
+            <div class="mhd">
+                <b x-text="view?.name ?? ''"></b>
+                <button class="rnd" type="button" @click="$refs.lb.close()" aria-label="Close photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
+            <template x-if="view"><img :src="view.url" :alt="view.name"></template>
+        </dialog>

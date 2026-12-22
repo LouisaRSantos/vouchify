@@ -108,6 +108,42 @@
 
 .sheet .wide { width: 100%; }
 
+/* proof: the prototype's drop area and picture grid */
+.drop {
+    position: relative;
+    margin-top: 0.3rem;
+    padding: 1.1rem;
+    border: 2px dashed var(--mute);
+    border-radius: 0.8rem;
+}
+
+.drop.over { border-color: var(--yolk); background: var(--soft); }
+
+.drop .hint { margin: 0.2rem 0 0; }
+
+.drop input {
+    position: absolute;
+    inset: 0;
+    height: 100% !important;
+    margin: 0 !important;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.drop:focus-within { outline: 3px solid var(--ink); }
+
+.pf .x {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.3rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    background: #2b1a0d;
+    color: #fff;
+    text-align: center;
+}
+
 /* ---------- the send modal: an egg that works, then pops (filed) or shakes (not sent) ---------- */
 dialog.pop {
     width: min(24rem, calc(100vw - 1.5rem));
