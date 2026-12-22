@@ -46,23 +46,35 @@ class MyRequestController extends Controller
                 's.name as specialist', 'v.used_order_name', 'v.used_at']);
 
         return response()->json([
-            'items' => $items->map(fn ($r) => [
-                'id' => $r->id,
-                'ticket' => $r->ticket_no,
-                'pcs' => $r->pcs_claimed,
-                'issue' => $types[$r->issue_type_id] ?? '',
-                'stage' => $r->stage,
-                'at' => self::DOTS[$r->stage] ?? -1, // the dots that are lit, the next one is "now"; -1: closed, none is
-                'line' => self::line($r),
-                // the note staff wrote for the customer: only a returned or closed request carries one (`remarks` of a filed request
-                // can be Logistics' note to the account specialist)
-                'remarks' => in_array($r->stage, ['returned', 'rejected'], true) ? $r->remarks : null,
-                'filed_at' => $r->created_at ? Carbon::parse($r->created_at)->toIso8601String() : null,
-            ])->values(),
+            'items' => $items->map(fn ($r) => self::row($r, $types))->values(),
             'page' => $page,
             'pages' => $pages,
             'total' => $total,
         ]);
+    }
+
+    /**
+     * One request as the customer's list shows it (also the Home's "Requests in progress", slice 32b). $r carries id, ticket_no,
+     * issue_type_id, pcs_claimed, stage, remarks, amount_approved, created_at, specialist, used_order_name and used_at.
+     *
+     * @param  array<int, string>  $types  issue type names by id
+     * @return array<string, mixed>
+     */
+    public static function row(object $r, array $types): array
+    {
+        return [
+            'id' => $r->id,
+            'ticket' => $r->ticket_no,
+            'pcs' => $r->pcs_claimed,
+            'issue' => $types[$r->issue_type_id] ?? '',
+            'stage' => $r->stage,
+            'at' => self::DOTS[$r->stage] ?? -1, // the dots that are lit, the next one is "now"; -1: closed, none is
+            'line' => self::line($r),
+            // the note staff wrote for the customer: only a returned or closed request carries one (`remarks` of a filed request
+            // can be Logistics' note to the account specialist)
+            'remarks' => in_array($r->stage, ['returned', 'rejected'], true) ? $r->remarks : null,
+            'filed_at' => $r->created_at ? Carbon::parse($r->created_at)->toIso8601String() : null,
+        ];
     }
 
     /** What is happening to this request, in the customer's words. */

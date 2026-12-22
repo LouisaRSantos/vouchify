@@ -91,7 +91,7 @@ class MyVoucherController extends Controller
     }
 
     /** DECIMAL as a 2-decimal string: no float touches the money. */
-    private static function money(mixed $v): string
+    public static function money(mixed $v): string
     {
         return bcadd((string) ($v ?? 0), '0', 2);
     }

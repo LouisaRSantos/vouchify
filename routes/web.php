@@ -13,6 +13,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MeController;
+use App\Http\Controllers\MyHomeController;
 use App\Http\Controllers\MyRequestController;
 use App\Http\Controllers\MyRequestDetailController;
 use App\Http\Controllers\MyVoucherController;
@@ -85,6 +86,9 @@ Route::middleware(['auth:customer', 'active', 'no-store', 'can:requests.view'])-
         Route::get('/api/my/photos/{id}', 'photo');
     });
 });
+
+// The customer's Home data (slice 32b): any signed-in customer; the controller leaves out the part the Customer role may not see.
+Route::middleware(['auth:customer', 'active', 'no-store'])->get('/api/my/home', MyHomeController::class);
 
 // The customer's own vouchers (slice 32a): its own group, because it needs vouchers.view, not requests.view.
 Route::middleware(['auth:customer', 'active', 'no-store', 'can:vouchers.view'])->group(function () {

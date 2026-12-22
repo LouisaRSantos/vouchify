@@ -246,7 +246,7 @@ class CustomerAuthTest extends TestCase
         $c = $this->customer();
         CacheWarmer::run(); // the Customer role's pages come from the cache, which a page never fills
 
-        $this->assertMaxQueries(1, fn () => $this->signedIn($c)->get('/home'))->assertOk()->assertSee('Hi,', false);
+        $this->assertMaxQueries(1, fn () => $this->signedIn($c)->get('/home'))->assertOk()->assertSee('customerHome', false);
         $this->assertMaxQueries(1, fn () => $this->signedIn($c)->getJson('/api/me'))->assertOk()
             ->assertJson(['name' => 'MARIA SANTOS', 'role' => 'Customer', 'find' => false, 'bell' => false])
             ->assertJsonPath('pages.0.key', 'home')->assertJsonPath('pages.1.key', 'requests')

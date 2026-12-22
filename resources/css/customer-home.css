@@ -1,0 +1,180 @@
+/*
+ * The customer Home, the egg wallet (slice 32b): the prototype's final cascade for wallet(): the orange hero (.hero), the waiting egg
+ * (.crack, .cnt, wob), the nest egg (.nest), the cards under it (.hm, .hmh, .hme, .hmt, .usd). The rows (.rqs) are my-requests.css's, the
+ * Used list and its header (.usd, .hmh) my-vouchers.css's. .cw is the container the prototype's `main` is.
+ */
+.cw { container-type: inline-size; }
+
+.cw .two {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: clamp(1.25rem, 3vw, 3rem);
+    align-items: center;
+}
+
+@container (max-width: 860px) {
+    .cw .two { grid-template-columns: minmax(0, 1fr); }
+}
+
+.cw .stack { display: grid; gap: 0.9rem; align-content: start; }
+.cw .row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin: 0; }
+
+/* the hero: yolk orange with two soft glows */
+.hero {
+    --shell: #fff0da;
+    --shell2: #f1d3a6;
+    --glint: #fff;
+    color: #2b1a0d;
+    background:
+        radial-gradient(40rem 22rem at 78% 55%, #ffc966 0, #ffb13300 70%),
+        radial-gradient(30rem 20rem at 0 0, #ff8e00 0, #ff8e0000 70%),
+        #ff9a00;
+}
+
+.hero .btn:not(.alt) { background: #2b1a0d; color: #fff; }
+.hero .btn.alt { color: #2b1a0d; }
+.hero :focus-visible { outline-color: #2b1a0d; }
+.hero .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.hero h1 { font-size: clamp(1.5rem, 3.2vw, 2.75rem); max-width: 15ch; }
+.hero p { margin: 0; }
+
+.hv { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.hv b { font: 800 clamp(1.6rem, 3vw, 2.4rem) / 1 var(--disp); font-stretch: 112%; letter-spacing: -0.015em; }
+.hv span { font-weight: 600; }
+
+/* the egg that waits to be cracked: it wobbles, with a soft glow behind it and a shadow under it */
+.crack {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    font-weight: 700;
+    font-size: 1rem;
+    text-align: center;
+    color: inherit;
+    text-decoration: none;
+}
+
+.crack svg { overflow: visible; transform-origin: 50% 92%; animation: wob 3.2s infinite; width: clamp(9rem, 17vw, 15rem); }
+.crack > span { position: relative; }
+.crack:hover svg { animation-duration: 0.8s; }
+
+@keyframes wob {
+    0%, 60%, 100% { transform: none; }
+    66%, 82% { transform: rotate(-7deg); }
+    74%, 90% { transform: rotate(7deg); }
+}
+
+.crack > span::before {
+    content: '';
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    bottom: -0.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #2b1a0d59, #2b1a0d00);
+}
+
+.crack::before {
+    content: '';
+    position: absolute;
+    inset: 8% 12% 18%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #fff6 0, #fff0 100%);
+    pointer-events: none;
+}
+
+.crack .cnt {
+    position: absolute;
+    top: 0;
+    right: -0.3rem;
+    min-width: 2.8rem;
+    height: 2.8rem;
+    padding: 0 0.4rem;
+    border-radius: 1.4rem;
+    background: #b3261e;
+    color: #fff;
+    font: 700 1.25rem / 2.8rem 'Plus Jakarta Sans', sans-serif;
+    font-style: normal;
+    text-align: center;
+}
+
+.nest { position: relative; display: grid; justify-items: center; }
+.nest svg { display: block; width: clamp(9rem, 12vw, 12.5rem); margin: 0; }
+.nest::before {
+    content: '';
+    position: absolute;
+    width: 11rem;
+    bottom: -0.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #2b1a0d59, #2b1a0d00);
+}
+
+.hero .only { display: none; }
+
+@media (min-width: 821px) {
+    .hero { padding-block: 2.2rem 1.8rem; }
+}
+
+/* the cards under the hero */
+.hm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); gap: 1.25rem; align-items: start; }
+.hm > :only-child { grid-column: 1 / -1; }
+.hm .card { overflow: hidden; container-type: inline-size; box-shadow: var(--sh); }
+
+.hmh a { white-space: nowrap; font-weight: 700; font-size: 0.9375rem; color: light-dark(#8a4b00, #ffb84d); text-decoration: none; padding: 0.6rem 0; }
+.hmh a:hover { text-decoration: underline; }
+.hme { padding: 0.4rem 1.4rem 1.6rem; color: var(--mute); margin: 0; }
+.hme b { color: var(--ink); }
+.hmt { padding: 0 1.4rem 0.9rem; color: var(--mute); margin: 0; }
+.hmt b { font: 800 1.6rem / 1.3 var(--disp); font-stretch: 112%; letter-spacing: -0.015em; color: var(--ink); margin-right: 0.2rem; }
+
+/* a request row on Home also carries the prototype's arrow, and the whole row is the link (my-requests.css) */
+.hm .rqs li { grid-template-columns: minmax(0, 1fr) minmax(0, 17rem) auto; }
+.hm .rqs > li > .ic { width: 1.15rem; height: 1.15rem; color: var(--mute); transition: transform 0.2s ease-in-out; }
+.hm .rqs li:hover > .ic { transform: translateX(0.2rem); }
+
+/* the Used list: the order is a link to the Vouchers page (the prototype's button) */
+.usd a { font-weight: 700; color: inherit; text-decoration: none; }
+.usd a::after { content: ''; position: absolute; inset: 0 -0.7rem; border-radius: 0.7rem; }
+.usd li { position: relative; }
+.usd li:hover a { text-decoration: underline; text-underline-offset: 0.2em; }
+.usd a:focus-visible { outline: 0; }
+.usd a:focus-visible::after { outline: 3px solid var(--ink); outline-offset: -3px; }
+
+@media (max-width: 1000px) {
+    .hm { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container (max-width: 560px) {
+    .hmh, .hmt, .hme { padding-inline: 1.1rem; }
+    .hm .rqs li { grid-template-columns: minmax(0, 1fr) auto; gap: 0.6rem 1rem; }
+    .hm .rqp, .hm .rqf { grid-column: 1 / -1; }
+    .hm .rqp { order: 2; }
+    .hm .rqf { order: 3; }
+}
+
+/* phone: a compact hero card with the egg on the right, the paragraph hidden, the Track button under the title */
+@media (max-width: 820px) {
+    .hero { margin: 0 1rem; border-radius: 1.2rem; padding: 1rem 1.1rem; overflow: hidden; position: relative; }
+    .hero h1 { font-size: 1.35rem; }
+    .hv b { font-size: 1.5rem; }
+    .hero .two { grid-template-columns: minmax(0, 1fr) 7rem; gap: 0.6rem; }
+    .hero .opt { display: none; }
+    .hero .only { display: flex; }
+    .hero .only .btn { min-height: 2.75rem; padding: 0.5rem 1.1rem; }
+    .nest svg { width: 6.6rem; margin: 0; }
+    .nest::before { width: 5rem; }
+    .hero .stack { gap: 0.5rem; }
+    .hero p { font-size: 0.875rem; }
+    .crack { font-size: 0.875rem; gap: 0.3rem; }
+    .crack svg { width: 5.4rem; }
+    .crack .cnt { min-width: 1.9rem; height: 1.9rem; line-height: 1.9rem; font-size: 1rem; }
+    .crack::after { content: ''; position: absolute; inset: -1rem -1.1rem -1rem -100vw; clip-path: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .crack svg { animation: none; }
+}

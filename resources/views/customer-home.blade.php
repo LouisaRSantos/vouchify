@@ -3,10 +3,75 @@
 @section('title', 'Home · Vouchify')
 @section('page', 'home')
 
+@push('assets')
+    {{-- before shell.js: the "customerHome" component must exist when Alpine starts. Rows come from my-requests.css, the Used list from my-vouchers.css. --}}
+    @vite(['resources/js/customer-home.js', 'resources/css/my-requests.css', 'resources/css/my-vouchers.css', 'resources/css/customer-home.css'])
+@endpush
+
 @section('content')
-    {{-- The customer Home (slice 30a): a placeholder until the nav and the egg wallet (slices 30b, 32). No data here: `me` comes from GET /api/me. --}}
-    <div class="band">
-        <h1 x-text="me ? 'Hi, ' + me.name : ''"></h1>
-        <p class="mute">You are signed in. Your requests and vouchers will show up here soon.</p>
+    {{-- The customer Home, the egg wallet (slice 32b). No data here: customer-home.js reads GET /api/my/home. Markup follows the prototype's wallet(). --}}
+    <div class="cw" x-data="customerHome">
+        <div class="band hero" aria-live="polite">
+            <div class="two">
+                <div class="stack">
+                    <h1 x-text="heading">&nbsp;</h1>
+                    <p class="hv" x-show="ready"><b x-text="peso(readyAmt)"></b><span>ready to spend</span></p>
+                    <p :class="ready ? 'opt' : ''" x-text="lead"></p>
+                    <div class="row only" x-show="!ready && wait" x-cloak>
+                        <a class="btn" :href="wait ? '/my-requests/' + wait.id : '#'" x-text="wait ? 'Track ' + wait.ticket : ''"></a>
+                    </div>
+                    <div class="row opt" x-show="(!ready && wait) || hasVouchers" x-cloak>
+                        <a class="btn" x-show="!ready && wait" x-cloak :href="wait ? '/my-requests/' + wait.id : '#'" x-text="wait ? 'Track ' + wait.ticket : ''"></a>
+                        <a class="btn alt" x-show="hasVouchers" x-cloak href="/my-vouchers">See all vouchers</a>
+                    </div>
+                </div>
+
+                {{-- until the reveal (slice 32c) the egg opens the Vouchers page, where the codes are --}}
+                <a class="crack" href="/my-vouchers" x-show="ready" x-cloak>
+                    <span><svg aria-hidden="true" viewBox="0 0 60 72"><use href="#e-review"/></svg><i class="cnt" aria-hidden="true" x-text="ready"></i></span>
+                    Tap to crack it
+                </a>
+                <div class="nest" x-show="data && !ready" x-cloak><svg aria-hidden="true" viewBox="0 0 60 72"><use :href="wait ? '#e-ok' : '#e-used'"/></svg></div>
+            </div>
+        </div>
+
+        <div class="band hm" x-show="data" x-cloak>
+            <template x-if="data?.can.requests">
+                <section class="card">
+                    <div class="hmh"><h2>Requests in progress</h2><a href="/my-requests">All requests</a></div>
+                    <ul class="rqs" x-show="data.progress.length" aria-label="Requests in progress">
+                        <template x-for="r in data.progress" :key="r.id">
+                            <li :class="r.stage === 'returned' ? 'bad' : ''">
+                                <div class="rqw"><a :href="'/my-requests/' + r.id" x-text="r.pcs + (r.pcs === 1 ? ' pc, ' : ' pcs, ') + r.issue.toLowerCase()"></a><small x-text="r.ticket + ', filed ' + age(r.filed_at).toLowerCase()"></small></div>
+                                <div class="rqp">
+                                    <div aria-hidden="true"><template x-for="n in [0, 1, 2, 3]" :key="n"><i :class="n < r.at ? 'on' : n === r.at ? 'now' : ''"></i></template></div>
+                                    <span x-text="r.line"></span>
+                                </div>
+                                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg>
+                                <div class="rqf" x-show="r.remarks"><p x-text="r.remarks"></p></div>
+                            </li>
+                        </template>
+                    </ul>
+                    <p class="hme" x-show="!data.progress.length"><b>Nothing in progress.</b><br>Broken or missing eggs? File a request and track it here.</p>
+                </section>
+            </template>
+
+            <template x-if="data?.wallet?.used.n">
+                <section class="card">
+                    <div class="hmh"><h2>Vouchers used</h2><a href="/my-vouchers" x-show="data.wallet.used.n > 5">See all</a></div>
+                    <p class="hmt"><b x-text="peso(data.wallet.used.amt)"></b> <span x-text="'across ' + data.wallet.used.n + (data.wallet.used.n === 1 ? ' order' : ' orders')"></span></p>
+                    <ul class="usd">
+                        <template x-for="v in data.used" :key="v.id">
+                            <li>
+                                <span><a href="/my-vouchers" x-text="v.order ? 'Order ' + v.order : 'Used'"></a><small x-text="v.used_at ? day(v.used_at) : ''"></small></span>
+                                <b x-text="peso(v.amount)"></b>
+                            </li>
+                        </template>
+                    </ul>
+                </section>
+            </template>
+        </div>
+
+        <p class="err pad" role="alert" x-show="err" x-text="err"></p>
     </div>
 @endsection
