@@ -67,7 +67,7 @@ class RefreshShopifyCustomersTest extends TestCase
         $c = Customer::sole();
         $this->assertSame('9929405431999', $c->shopify_customer_id);
         $this->assertSame('ana@shop.ph', $c->email);
-        $this->assertSame(['Ana Cruz', 'Ana', 'Cruz', 'STORE-12'], [$c->name, $c->first_name, $c->last_name, $c->store_code]);
+        $this->assertSame(['ANA CRUZ', 'ANA', 'CRUZ', 'STORE-12'], [$c->name, $c->first_name, $c->last_name, $c->store_code]);
         $this->assertNotNull($c->synced_at);
         $this->assertSame(['seen' => 1, 'added' => 1, 'linked' => 0, 'updated' => 0, 'unchanged' => 0, 'no_email' => 0, 'conflicts' => 0, 'pages' => 1], SyncRun::sole()->counts);
     }
@@ -81,7 +81,7 @@ class RefreshShopifyCustomersTest extends TestCase
 
         $c = Customer::sole();
         $this->assertSame('11', $c->shopify_customer_id);
-        $this->assertSame(['Ana Cruz', 'Ana', 'Cruz'], [$c->name, $c->first_name, $c->last_name]); // Shopify's name replaces the typed one
+        $this->assertSame(['ANA CRUZ', 'ANA', 'CRUZ'], [$c->name, $c->first_name, $c->last_name]); // Shopify's name replaces the typed one
     }
 
     public function test_updates_a_row_that_has_the_id_and_does_not_duplicate(): void
@@ -92,7 +92,7 @@ class RefreshShopifyCustomersTest extends TestCase
         $this->refresh();
 
         $c = Customer::sole();
-        $this->assertSame(['new@shop.ph', 'Ana Reyes'], [$c->email, $c->name]);
+        $this->assertSame(['new@shop.ph', 'ANA REYES'], [$c->email, $c->name]);
     }
 
     public function test_name_falls_back_to_email_and_store_code_is_null_without_a_company(): void
@@ -102,14 +102,14 @@ class RefreshShopifyCustomersTest extends TestCase
         $this->refresh();
 
         $c = Customer::sole();
-        $this->assertSame('a@x.ph', $c->name);
+        $this->assertSame('A@X.PH', $c->name);
         $this->assertNull($c->first_name);
         $this->assertNull($c->store_code);
     }
 
     public function test_a_changed_store_code_updates_the_row(): void
     {
-        Customer::forceCreate(['email' => 'a@x.ph', 'name' => 'Ana Cruz', 'first_name' => 'Ana', 'last_name' => 'Cruz', 'shopify_customer_id' => '1']);
+        Customer::forceCreate(['email' => 'a@x.ph', 'name' => 'ANA CRUZ', 'first_name' => 'ANA', 'last_name' => 'CRUZ', 'shopify_customer_id' => '1']);
         $this->fakeShopify([[$this->node('1', 'a@x.ph', company: 'MAD-7')]]);
 
         $this->refresh();

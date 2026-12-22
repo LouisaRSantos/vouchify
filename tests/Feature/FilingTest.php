@@ -122,7 +122,7 @@ class FilingTest extends TestCase
 
         $response = $this->assertMaxQueries(3, fn () => $as->postJson('/api/customers', ['name' => '  Maria Santos ', 'email' => ' Maria@Example.COM ']));
 
-        $response->assertCreated()->assertJsonPath('customer.email', 'maria@example.com')->assertJsonPath('customer.name', 'Maria Santos');
+        $response->assertCreated()->assertJsonPath('customer.email', 'maria@example.com')->assertJsonPath('customer.name', 'MARIA SANTOS');
         $row = Customer::sole();
         $this->assertNull($row->shopify_customer_id);
         $this->assertTrue($row->is_active);

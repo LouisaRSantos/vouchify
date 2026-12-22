@@ -141,6 +141,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 
 ## Customers
 - One customer row per mother branch, keyed by email. Shopify customer IDs are stored as text.
+- Customer names (`name`, `first_name`, `last_name`) are stored in capitals by every writer (filing, RA, Shopify refresh, import).
 - Filing creates a customer from the typed name and email when none matches. That row has no Shopify ID yet: the
   Shopify customer list is the real masterlist, and the sync (slice 11) matches it by email and fills the ID.
   BOS codes are mapped after that.

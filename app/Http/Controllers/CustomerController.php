@@ -72,7 +72,7 @@ class CustomerController extends Controller
         $email = mb_strtolower(trim($data['email']));
 
         try {
-            $customer = Customer::create(['email' => $email, 'name' => trim($data['name'])]);
+            $customer = Customer::create(['email' => $email, 'name' => mb_strtoupper(trim($data['name']))]);
         } catch (UniqueConstraintViolationException) {
             // already on the list: keep their name as it is
             return response()->json(['customer' => Customer::where('email', $email)->first(['id', 'name', 'email'])]);

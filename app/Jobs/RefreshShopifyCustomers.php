@@ -69,10 +69,10 @@ class RefreshShopifyCustomers
                 continue;
             }
             $id = preg_replace('/\D/', '', $n['id']); // digits only, kept as text
-            $first = trim((string) $n['firstName']);
-            $last = trim((string) $n['lastName']);
+            $first = mb_strtoupper(trim((string) $n['firstName'])); // names are stored in capitals
+            $last = mb_strtoupper(trim((string) $n['lastName']));
             $store = trim((string) ($n['defaultAddress']['company'] ?? ''));
-            $rows[$id] = ['id' => $id, 'email' => $email, 'name' => mb_substr(trim("{$first} {$last}") ?: $email, 0, 150),
+            $rows[$id] = ['id' => $id, 'email' => $email, 'name' => mb_substr(trim("{$first} {$last}") ?: mb_strtoupper($email), 0, 150),
                 'first_name' => mb_substr($first, 0, 100) ?: null, 'last_name' => mb_substr($last, 0, 100) ?: null, 'store_code' => mb_substr($store, 0, 100) ?: null];
         }
         if (! $rows) {

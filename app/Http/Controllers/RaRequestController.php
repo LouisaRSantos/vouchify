@@ -49,7 +49,7 @@ class RaRequestController extends Controller
         $qty = (int) round((float) $data['qty']);
 
         // 1: the customer, from Shopify's list (slice 11) when the email is there; else a row from the email alone
-        DB::table('customers')->insertOrIgnore(['email' => $email, 'name' => $email, 'created_at' => $now, 'updated_at' => $now]);
+        DB::table('customers')->insertOrIgnore(['email' => $email, 'name' => mb_strtoupper($email), 'created_at' => $now, 'updated_at' => $now]);
 
         try {
             DB::transaction(function () use ($ticket, $dr, $order, $day, $qty, $as, $ra, $now, $email, $data) {

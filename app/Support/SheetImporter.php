@@ -276,7 +276,7 @@ class SheetImporter
             $sid = '';
         }
         $id = DB::table('customers')->insertGetId([
-            'email' => substr($email, 0, 190), 'name' => substr(trim($r['name'] ?? '') ?: $email, 0, 150),
+            'email' => substr($email, 0, 190), 'name' => mb_substr(mb_strtoupper(trim($r['name'] ?? '') ?: $email), 0, 150),
             'shopify_customer_id' => $sid !== '' ? substr($sid, 0, 32) : null, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->customers[$email] = $id;
