@@ -374,3 +374,14 @@ One design everywhere (page, dialogs, drawers, lists), set in `base.css` and `sc
 - Plain CSS with custom properties, ported from the prototype. Tailwind is not used for pages.
 - Each slice ports only the CSS and components its screens use, into one built file.
 - Icons and eggs are inline SVG. No image requests for them.
+
+## Install on the phone
+Look: `docs/design/install-sample.html` (the approved sample, slice 36). Code: `resources/js/install.js`, the Install row and pop-up in `layouts/app.blade.php`, the iPhone steps in `partials/install-steps.blade.php`.
+- Two places, both signed-in only: a row in the account menu (the whole row is the button, no extra pill) and a one-time pop-up on Home, 2 seconds after Home opens
+  (a bottom sheet on a phone, centred on a desktop). Closing the pop-up any way (Install, Not now, the cross, outside, Esc) hides it for good on that device
+  (`localStorage` `vouchify-install-off`); the row stays.
+- Android and desktop Chrome or Edge: the row and the pop-up run the browser's own install window (`beforeinstallprompt`, kept in a module variable, not in the Alpine store: the proxy breaks native events).
+  iPhone Safari has no such event: they show the 3 steps. Any other browser, or the app already installed (`display-mode: standalone`): nothing shows.
+- `public/sw.js` answers only a page load that fails with `public/offline.html` (inline styles, no built assets). It never touches the API calls, scripts or styles and stores nothing
+  but that one page, so no customer data is ever cached. Change the cache name in `sw.js` when `offline.html` changes. Production needs HTTPS; `localhost` counts as secure.
+- The manifest has no `shortcuts`: a static list would send a customer to staff pages. The viewport has `viewport-fit=cover` so the safe-area insets work on an iPhone.

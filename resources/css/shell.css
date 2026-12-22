@@ -1403,3 +1403,197 @@ dialog.pal::backdrop { background: #2b1a0d4d; }
 .fl small { display: block; color: var(--mute); font-size: 0.78rem; line-height: 1.35; }
 .fl .ids { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .fl .fr { display: grid; justify-items: end; gap: 0.15rem; }
+
+/* ---------- install on the phone (slice 36): the profile row and the one-time pop-up. Look: docs/design/install-sample.html ---------- */
+.i-tile {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.7rem;
+    background: linear-gradient(150deg, #ffb13d, #ff9a00 55%, #f08a00);
+    box-shadow: 0 6px 14px -6px #e98300aa, inset 0 1px 0 #ffffff66;
+}
+
+.i-tile svg {
+    width: 1.9rem;
+    height: 1.9rem;
+    filter: drop-shadow(0 1px 1px #0003);
+    --shell: #fff4e4;
+    --shell2: #ffe2bd;
+}
+
+.i-sep {
+    height: 1px;
+    margin: 0.25rem 0.6rem;
+    background: var(--rim);
+}
+
+.i-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 3.6rem;
+    padding: 0.45rem 0.6rem 0.45rem 0.5rem;
+    border-radius: 1rem;
+    background: light-dark(#fff6e8, #34261b);
+    box-shadow: inset 0 0 0 1px light-dark(#ffd9a3, #ff9a0033);
+    text-align: left;
+    transition: background-color 0.2s ease-in-out, transform 0.15s;
+}
+
+.i-row:hover { background: light-dark(#ffecd0, #3f2d1f); }
+.i-row:active { transform: scale(0.98); }
+.i-tx { display: grid; flex: 1; line-height: 1.25; }
+.i-tx b { font-weight: 800; }
+.i-tx small { color: var(--mute); font-size: 0.8125rem; font-weight: 500; }
+.i-row .chev { flex: none; color: #e98300; transition: transform 0.25s; }
+.i-row[aria-expanded='true'] .chev { transform: rotate(90deg); }
+
+/* the iPhone steps */
+.i-how {
+    display: none;
+    margin: 0.35rem 0.1rem 0.2rem;
+    padding: 0.8rem 0.85rem;
+    border-radius: 1rem;
+    background: var(--soft);
+    list-style: none;
+}
+
+.i-how.open { display: grid; gap: 0.65rem; }
+
+.i-how li {
+    display: grid;
+    grid-template-columns: 1.6rem 1fr;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: left;
+}
+
+.i-how li > i {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: light-dark(#2b1a0d, #ff9a00);
+    color: light-dark(#fff, #2b1a0d);
+    font: 800 0.75rem 'Plus Jakarta Sans', sans-serif;
+    font-style: normal;
+}
+
+.i-how em { display: block; color: var(--mute); font-size: 0.8rem; font-style: normal; font-weight: 500; }
+
+.i-k {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 0.5rem;
+    background: var(--sheet);
+    box-shadow: inset 0 0 0 1px var(--rim);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.i-k .ic { width: 1rem; height: 1rem; color: #0a84ff; }
+
+/* the pop-up: a bottom sheet on a phone (dialog.menu does that), centred on a desktop */
+dialog.inst { width: min(25rem, calc(100vw - 1.5rem)); overflow: auto; }
+
+@media (min-width: 601px) {
+    dialog.inst { margin: auto; transform: scale(0.92); }
+    dialog.inst[open] { transform: none; }
+    @starting-style { dialog.inst[open] { opacity: 0; transform: scale(0.92); } }
+}
+
+dialog.inst .np { position: relative; align-items: center; padding: 1.7rem 1.3rem 1.3rem; text-align: center; }
+@media (max-width: 600px) { dialog.inst .np { padding-bottom: 1.9rem; } }
+dialog.inst h2 { font: 900 1.35rem/1.15 var(--disp); font-stretch: 118%; }
+dialog.inst .np > p { margin: 0.2rem 0 0.8rem; color: var(--mute); font-size: 0.92rem; }
+.i-body { display: grid; width: 100%; }
+
+.i-x {
+    position: absolute;
+    top: 0.7rem;
+    right: 0.7rem;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    color: var(--mute);
+}
+
+.i-x:hover { background: var(--soft); }
+
+.i-hero {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 6.5rem;
+    height: 6.5rem;
+    margin-bottom: 0.5rem;
+    border-radius: 50%;
+    background: radial-gradient(circle, light-dark(#ffe7c2, #4a3320) 0 55%, transparent 70%);
+}
+
+.i-hero .i-tile { width: 4.4rem; height: 4.4rem; border-radius: 1.2rem; box-shadow: 0 14px 24px -10px #e98300; animation: i-bob 2.4s ease-in-out 0.5s infinite; }
+.i-hero .i-tile svg { width: 3.2rem; height: 3.2rem; }
+
+.i-hero .plus {
+    position: absolute;
+    right: 0.55rem;
+    bottom: 0.6rem;
+    display: grid;
+    place-items: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    border-radius: 50%;
+    background: #2b1a0d;
+    color: #fff;
+    box-shadow: 0 0 0 3px var(--sheet);
+}
+
+.i-hero .plus .ic { width: 1rem; height: 1rem; stroke-width: 2.6; }
+
+.i-perks {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0 0 1.1rem;
+    padding: 0.85rem 1rem;
+    border-radius: 1rem;
+    background: var(--soft);
+    list-style: none;
+    text-align: left;
+}
+
+.i-perks li { display: flex; align-items: center; gap: 0.65rem; font-size: 0.9rem; font-weight: 600; }
+.i-perks .ic { flex: none; width: 1.15rem; height: 1.15rem; color: #e98300; stroke-width: 2.2; }
+.i-body .i-how { margin: 0 0 1.1rem; }
+
+.i-go {
+    min-height: 3rem;
+    border-radius: 1.5rem;
+    background: #ff9a00;
+    color: #2b1a0d;
+    font-weight: 800;
+    text-align: center;
+    box-shadow: 0 10px 20px -12px #e98300;
+}
+
+.i-go:active { transform: scale(0.97); }
+.i-later { min-height: 2.75rem; margin-top: 0.35rem; color: var(--mute); font-weight: 700; text-align: center; }
+.i-arrow { justify-self: center; margin-top: 0.4rem; color: #0a84ff; animation: i-nudge 1.2s ease-in-out infinite; }
+
+@keyframes i-bob { 50% { transform: translateY(-0.3rem) rotate(-4deg); } }
+@keyframes i-nudge { 50% { transform: translateY(0.3rem); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .i-hero .i-tile, .i-arrow { animation: none; }
+}

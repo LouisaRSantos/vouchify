@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vouchify: Install the app (sample, slice 36)</title>
+<style>
+@font-face { font-family: Anybody; font-weight: 100 900; font-stretch: 50% 150%; src: url(../../node_modules/@fontsource-variable/anybody/files/anybody-latin-wdth-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 200 800; src: url(../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2) format('woff2'); }
+:root {
+    color-scheme: light dark;
+    --sky: light-dark(#f6f3ef, #1b1410); --sheet: light-dark(#fff, #2a2019); --soft: light-dark(#fbf2e5, #3a2c21);
+    --ink: light-dark(#2b1a0d, #f8f1ea); --mute: light-dark(#6f5d50, #cbbbad); --line: light-dark(#2b1a0d24, #f8f1ea2b);
+    --yolk: #ff9a00; --rim: light-dark(#ebe2d8, #ffffff14); --shell: #ff9a00; --shell2: #e98300;
+    --sh: 0 1px 2px light-dark(#3b28150f, #0006), 0 12px 28px -16px light-dark(#6b431847, #000c);
+    --disp: Anybody, 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+:root[data-theme='light'] { color-scheme: light; } :root[data-theme='dark'] { color-scheme: dark; }
+* { box-sizing: border-box; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+body { margin: 0; font: 16px/1.4 'Plus Jakarta Sans', system-ui, sans-serif; background: light-dark(#e8e0d6, #0d0907); color: var(--ink); }
+.ic { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- page around the samples ---------- */
+.intro { max-width: 64rem; margin: 0 auto; padding: 1.8rem 1.5rem 0; }
+.intro h1 { margin: 0 0 .5rem; font: 900 1.7rem/1.1 var(--disp); font-stretch: 130%; }
+.intro p { margin: .3rem 0; color: var(--mute); max-width: 52rem; }
+.intro p b { color: var(--ink); }
+.tg { display: inline-flex; gap: .5rem; margin-top: .8rem; }
+.tg button { padding: .4rem 1rem; border-radius: 1rem; box-shadow: inset 0 0 0 2px var(--line); font-weight: 700; }
+h2.grp { max-width: 64rem; margin: 2rem auto 0; padding: 0 1.5rem; font: 900 1.15rem/1.2 var(--disp); font-stretch: 125%; }
+.cap { margin: 0 0 .7rem; font: 800 .78rem/1.2 'Plus Jakarta Sans'; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.cap span { display: block; margin-top: .2rem; font-weight: 600; letter-spacing: 0; text-transform: none; font-size: .85rem; }
+.wrap { display: flex; flex-wrap: wrap; gap: 2.4rem; justify-content: center; align-items: flex-start; padding: 1.2rem 1.5rem 2rem; }
+
+/* ---------- the screens behind ---------- */
+.screen { position: relative; overflow: hidden; background: var(--sky); contain: layout paint; }
+.desk { width: 960px; height: 600px; border-radius: 1rem; box-shadow: 0 0 0 1px var(--line), 0 30px 60px -30px #000a; }
+.phone { width: 390px; height: 800px; border-radius: 2.4rem; box-shadow: 0 0 0 10px #151110, 0 30px 60px -20px #000a; }
+.top { display: flex; align-items: center; gap: 1.2rem; height: 3.9rem; padding: .5rem 1.2rem; background: var(--sheet); border-bottom: 1px solid var(--rim); }
+.top > b { display: flex; align-items: center; gap: .4rem; font: 900 1.25rem/1 var(--disp); font-stretch: 140%; }
+.top > b svg { width: 1.9rem; height: 1.9rem; }
+.top .sp { flex: 1; }
+.top a { font-weight: 700; color: var(--mute); }
+.top a.on { color: var(--ink); box-shadow: inset 0 -3px 0 var(--yolk); padding-bottom: .2rem; }
+.ava { display: grid; place-items: center; width: 2.6rem; aspect-ratio: 1; border-radius: 50%; background: #ffcf8a; color: #2b1a0d; font: 700 .875rem 'Plus Jakarta Sans'; font-style: normal; }
+.ava.ring { box-shadow: 0 0 0 .2rem #ff9a00; }
+.band { padding: 1.1rem 1.2rem .2rem; }
+.band h1 { margin: 0; font: 900 1.45rem/1.15 var(--disp); font-stretch: 120%; }
+.band p { margin: .25rem 0 0; color: var(--mute); font-size: .9rem; }
+.chips { display: flex; gap: .4rem; padding: .8rem 1.2rem 0; }
+.chips span { padding: .3rem .75rem; border-radius: 1rem; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--rim); font-size: .8rem; font-weight: 700; color: var(--mute); }
+.chips span.on { background: #2b1a0d; color: #fff; box-shadow: none; }
+.row { display: flex; align-items: center; gap: .8rem; margin: .6rem 1.2rem 0; padding: .8rem; border-radius: 1.1rem; background: var(--sheet); border: 1px solid var(--rim); box-shadow: var(--sh); }
+.row i { display: block; height: .65rem; border-radius: .35rem; background: var(--soft); }
+.row .c { display: grid; gap: .45rem; flex: 1; }
+.row .d { width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--soft); flex: none; }
+.dim { position: absolute; inset: 0; background: #2b1a0d4d; }
+.bar { position: absolute; inset: auto 0 0; display: flex; justify-content: space-around; padding: .65rem .5rem 1.5rem; background: var(--sheet); border-top: 1px solid var(--rim); color: var(--mute); font-size: .72rem; font-weight: 700; }
+.bar span { display: grid; justify-items: center; gap: .2rem; }
+.bar .on { color: var(--ink); }
+.bar .on .ic { color: #ff9a00; }
+
+/* ---------- the account menu (same rules as shell.css) ---------- */
+.menu { position: absolute; width: 22rem; overflow: hidden; border-radius: 1.4rem; background: var(--sheet); color: var(--ink); box-shadow: 0 1.6rem 4rem #2b1a0d59, 0 0 0 1px var(--line); }
+.desk .menu { top: 4.4rem; right: 1.2rem; }
+.phone .menu { inset: auto 0 0; width: auto; border-radius: 1.5rem 1.5rem 0 0; padding-bottom: 1.4rem; }
+.phone .menu::before { content: ''; display: block; position: absolute; top: .45rem; left: 50%; width: 2.4rem; height: .3rem; margin-left: -1.2rem; border-radius: 1rem; background: #2b1a0d40; }
+.pm { display: flex; align-items: center; gap: .8rem; padding: 1rem 1rem .8rem; background: #ff9a00; color: #2b1a0d; }
+.pm .ava { width: 2.8rem; background: #fff0da; font-size: 1rem; }
+.pm b { display: block; font-size: 1.05rem; font-weight: 800; letter-spacing: -.015em; line-height: 1.2; }
+.pm span { display: block; font-size: .8125rem; overflow-wrap: anywhere; }
+.pm .rl { display: inline-block; margin-top: .3rem; padding: .05rem .6rem; border-radius: 1rem; background: #2b1a0d; color: #fff; font-size: .8125rem; font-weight: 700; }
+.pl2 { display: grid; gap: .1rem; padding: .4rem .5rem .5rem; }
+.mi { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 2.75rem; padding: .25rem .6rem; border-radius: 1rem; font-weight: 700; }
+.mi .ic { margin: 0 .4rem; }
+.prf { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding: .15rem 0 .15rem .6rem; font-weight: 600; }
+.prf > .ic { width: 1.3rem; height: 1.3rem; margin-inline: .4rem; }
+.sg { display: flex; margin-left: auto; padding: .25rem; border-radius: .75rem; background: var(--sheet); }
+.sg button { min-height: 2.25rem; padding: .25rem .6rem; border-radius: .55rem; color: var(--mute); font-size: .875rem; font-weight: 600; }
+.sg button[aria-pressed='true'] { background: #ff9a00; color: #2b1a0d; }
+.sep { height: 1px; margin: .25rem .6rem; background: var(--rim); }
+
+/* ---------- NEW: the app tile (the real home-screen icon, small) ---------- */
+.tile { flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .7rem; background: linear-gradient(150deg, #ffb13d, #ff9a00 55%, #f08a00); box-shadow: 0 6px 14px -6px #e98300aa, inset 0 1px 0 #ffffff66; }
+.tile svg { width: 1.9rem; height: 1.9rem; filter: drop-shadow(0 1px 1px #0003); --shell: #fff4e4; --shell2: #ffe2bd; }
+
+/* ---------- NEW: the Install row in the profile. The whole row is the button. ---------- */
+.ins { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3.6rem; padding: .45rem .6rem .45rem .5rem; border-radius: 1rem; background: light-dark(#fff6e8, #34261b); box-shadow: inset 0 0 0 1px light-dark(#ffd9a3, #ff9a0033); transition: background-color .2s, transform .15s; }
+.ins:hover, .ins.hover { background: light-dark(#ffecd0, #3f2d1f); }
+.ins:active { transform: scale(.98); }
+.ins .tx { display: grid; flex: 1; line-height: 1.25; }
+.ins .tx b { font-weight: 800; }
+.ins .tx small { color: var(--mute); font-size: .8125rem; font-weight: 500; }
+.ins .chev { flex: none; color: #e98300; transition: transform .25s; }
+.ins[aria-expanded='true'] .chev { transform: rotate(90deg); }
+/* iPhone: the row opens three steps under it */
+.how { display: none; margin: .35rem .1rem .2rem; padding: .8rem .85rem; border-radius: 1rem; background: var(--soft); list-style: none; }
+.how.open { display: grid; gap: .65rem; }
+.how li { display: grid; grid-template-columns: 1.6rem 1fr; align-items: center; gap: .65rem; font-size: .875rem; font-weight: 600; line-height: 1.3; }
+.how li > i { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: light-dark(#2b1a0d, #ff9a00); color: light-dark(#fff, #2b1a0d); font: 800 .75rem 'Plus Jakarta Sans'; font-style: normal; }
+.how .k { display: inline-flex; align-items: center; gap: .25rem; padding: .05rem .45rem; border-radius: .5rem; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--rim); font-weight: 700; white-space: nowrap; }
+.how .k .ic { width: 1rem; height: 1rem; color: #0a84ff; }
+.how em { display: block; font-style: normal; color: var(--mute); font-weight: 500; font-size: .8rem; }
+
+/* ---------- NEW: the one-time pop-up (Home, a moment after it opens) ---------- */
+.pop { position: absolute; display: grid; justify-items: center; gap: .2rem; padding: 1.7rem 1.3rem 1.3rem; background: var(--sheet); color: var(--ink); text-align: center; box-shadow: 0 -1rem 3rem #2b1a0d40, 0 0 0 1px var(--line); animation: up .45s cubic-bezier(.3,1.15,.4,1) both; }
+.phone .pop { inset: auto 0 0; padding-bottom: 1.9rem; border-radius: 1.6rem 1.6rem 0 0; }
+.desk .pop { top: 50%; left: 50%; width: 25rem; margin: -13.5rem 0 0 -12.5rem; border-radius: 1.6rem; box-shadow: 0 1.6rem 4rem #2b1a0d59, 0 0 0 1px var(--line); animation-name: zoom; }
+.phone .pop::before { content: ''; position: absolute; top: .45rem; left: 50%; width: 2.4rem; height: .3rem; margin-left: -1.2rem; border-radius: 1rem; background: var(--line); }
+.pop .x { position: absolute; top: .7rem; right: .7rem; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; color: var(--mute); }
+.pop .x:hover { background: var(--soft); }
+/* the hero: the home-screen icon on a soft yolk glow, with a little bounce */
+.hero { position: relative; display: grid; place-items: center; width: 6.5rem; height: 6.5rem; margin-bottom: .5rem; border-radius: 50%; background: radial-gradient(circle, light-dark(#ffe7c2, #4a3320) 0 55%, transparent 70%); }
+.hero .tile { width: 4.4rem; height: 4.4rem; border-radius: 1.2rem; background: linear-gradient(150deg, #ffb13d, #ff9a00 55%, #f08a00); box-shadow: 0 14px 24px -10px #e98300; animation: bob 2.4s ease-in-out .5s infinite; }
+.hero .tile svg { width: 3.2rem; height: 3.2rem; }
+.hero .plus { position: absolute; right: .55rem; bottom: .6rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #2b1a0d; color: #fff; box-shadow: 0 0 0 3px var(--sheet); }
+.hero .plus .ic { width: 1rem; height: 1rem; stroke-width: 2.6; }
+.pop h3 { margin: 0; font: 900 1.35rem/1.15 var(--disp); font-stretch: 118%; }
+.pop > p { margin: .1rem 0 .8rem; color: var(--mute); font-size: .92rem; }
+.perks { display: grid; gap: .5rem; width: 100%; margin: 0 0 1.1rem; padding: .85rem 1rem; border-radius: 1rem; background: var(--soft); list-style: none; text-align: left; }
+.perks li { display: flex; align-items: center; gap: .65rem; font-size: .9rem; font-weight: 600; }
+.perks .ic { flex: none; width: 1.15rem; height: 1.15rem; color: #e98300; stroke-width: 2.2; }
+.pop .how { width: 100%; margin: 0 0 1.1rem; text-align: left; }
+.pop .go { width: 100%; min-height: 3rem; border-radius: 1.5rem; background: #ff9a00; color: #2b1a0d; font-weight: 800; text-align: center; box-shadow: 0 10px 20px -12px #e98300; }
+.pop .go:active { transform: scale(.97); }
+.pop .later { margin-top: .35rem; min-height: 2.75rem; padding: 0 1rem; color: var(--mute); font-weight: 700; text-align: center; }
+.arrow { position: absolute; left: 50%; bottom: .3rem; margin-left: -.6rem; color: #0a84ff; animation: nudge 1.2s ease-in-out infinite; }
+@keyframes up { from { transform: translateY(100%); } }
+@keyframes zoom { from { opacity: 0; transform: scale(.92); } }
+@keyframes bob { 50% { transform: translateY(-.3rem) rotate(-4deg); } }
+@keyframes nudge { 50% { transform: translateY(.3rem); } }
+@media (prefers-reduced-motion: reduce) { .pop, .hero .tile, .arrow { animation: none; } }
+
+.note { max-width: 24rem; margin: .8rem 0 0; color: var(--mute); font-size: .85rem; line-height: 1.45; }
+.note b { color: var(--ink); }
+@media (max-width: 440px) { .wrap { padding: 0 0 2rem; } .phone { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 100 100"><path d="M20 50C26 41 38 38 50 38S74 41 80 50L76 60H24Z" fill="#ffe3ba"/><path d="M13 33 21.500 28A5.200 5.200 0 0 0 30.500 22.500L38 18C52 24 60 38 62 60L38 62C35 48 27 38 13 33Z" fill="#f4596c"/><path d="M13 33 21.500 28A5.200 5.200 0 0 0 30.500 22.500L38 18C40.700 19.200 43.200 20.700 45.400 22.500 37 25.500 29 31 23.500 37.700 20.300 35.800 16.800 34.300 13 33Z" fill="#ff8391"/><path d="M44 12 53.500 9A5.200 5.200 0 0 0 63.500 6L72 3.500C82 15 84 36 80 62H56C59 42 55 25 44 12Z" fill="#ff8391"/><path d="M44 12 53.500 9A5.200 5.200 0 0 0 63.500 6L72 3.500C74.600 6.500 76.700 10 78.300 14 68 13.500 58 16.200 50.300 21.200 48.500 18 46.400 14.900 44 12Z" fill="#ffb0b9"/><g fill="none" stroke="#fff" stroke-width="3.300" stroke-linecap="round"><circle cx="62.500" cy="27.500" r="3.700"/><circle cx="74" cy="38.500" r="3.700"/><path d="M72 24.500 65 42"/></g><path d="M18 50 27 45 36 54 46 45 56 54 65 46 73 53 82 48C83 74 69 96 50 96S17 74 18 50Z" style="fill:var(--shell)"/><path d="M73 53 82 48C83 74 69 96 50 96 39 96 30.500 89 25 79 52 84 71 72 73 53Z" style="fill:var(--shell2)"/><path d="M18 50 27 45 36 54 46 45 56 54 65 46 73 53 82 48 81.900 51.200 73 56.200 65 49.200 56 57.200 46 48.200 36 57.200 27 48.200 18.100 53.200Z" fill="#fff0d9"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/></symbol>
+    <symbol id="exit" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="share" viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></symbol>
+    <symbol id="addbox" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="tk" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v2h18v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6H3z"/></symbol>
+    <symbol id="me" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></symbol>
+</svg>
+
+<div class="intro">
+    <h1>Install Vouchify: sample 3</h1>
+    <p>Two places, nothing else. <b>1. The profile</b> (the avatar on desktop, the Me tab on a phone) has an "Install Vouchify" row. The whole row is the button: no extra pill. <b>2. Home</b> shows a one-time pop-up 2 seconds after it opens (the page and its data load first). Install, Not now or × closes it for good on that device. It never comes back on other pages.</p>
+    <p>Android and desktop Chrome or Edge: a tap opens the browser's own install window. iPhone Safari cannot be installed from a button, so a tap shows 3 short steps. Once installed, or in a browser that cannot install, both are hidden.</p>
+    <div class="tg"><button type="button" onclick="document.documentElement.dataset.theme='light'">Light</button><button type="button" onclick="document.documentElement.dataset.theme='dark'">Dark</button></div>
+</div>
+
+<h2 class="grp">1. In the profile</h2>
+<div class="wrap">
+    <section>
+        <p class="cap">Desktop (Chrome or Edge)<span>Click the avatar, then click the row</span></p>
+        <div class="screen desk">
+            <div class="top"><b><svg><use href="#mark"/></svg>Vouchify</b><a>Home</a><a class="on">Requests</a><a>Customers</a><a>Vouchers</a><span class="sp"></span><svg class="ic"><use href="#bell"/></svg><i class="ava ring">LS</i></div>
+            <div class="band"><h1>Requests</h1><p>Every claim, newest first</p></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:40%"></i><i style="width:70%"></i></span></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:35%"></i><i style="width:60%"></i></span></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:45%"></i><i style="width:55%"></i></span></div>
+            <div class="dim"></div>
+            <div class="menu"><div class="np">
+                <div class="pm"><i class="ava">LS</i><div><b>Louisa Santos</b><span>louisa@example.com</span><span class="rl">Admin</span></div></div>
+                <div class="pl2">
+                    <div class="prf"><svg class="ic"><use href="#sun"/></svg><span>Appearance</span><div class="sg"><button aria-pressed="false">Light</button><button aria-pressed="false">Dark</button><button aria-pressed="true">Auto</button></div></div>
+                    <div class="prf"><svg class="ic"><use href="#bell"/></svg><span>Sound</span><div class="sg"><button aria-pressed="true">On</button><button aria-pressed="false">Off</button></div></div>
+                    <button class="ins hover" type="button"><span class="tile"><svg><use href="#mark"/></svg></span><span class="tx"><b>Install Vouchify</b><small>Opens in its own window</small></span><svg class="ic chev"><use href="#chev"/></svg></button>
+                    <div class="sep"></div>
+                    <button class="mi" type="button"><svg class="ic"><use href="#exit"/></svg>Log out</button>
+                </div>
+            </div></div>
+        </div>
+        <p class="note">Shown with the pointer over it. One click opens Chrome's or Edge's own "Install app?" window.</p>
+    </section>
+
+    <section>
+        <p class="cap">Phone, Android (Chrome)<span>Me tab, then tap the row</span></p>
+        <div class="screen phone">
+            <div class="top"><b><svg><use href="#mark"/></svg>Vouchify</b><span class="sp"></span><svg class="ic"><use href="#bell"/></svg></div>
+            <div class="band"><h1>Requests</h1></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:50%"></i><i style="width:80%"></i></span></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:40%"></i><i style="width:70%"></i></span></div>
+            <div class="bar"><span><svg class="ic"><use href="#home"/></svg>Home</span><span><svg class="ic"><use href="#list"/></svg>Requests</span><span><svg class="ic"><use href="#tk"/></svg>Vouchers</span><span class="on"><svg class="ic"><use href="#me"/></svg>Me</span></div>
+            <div class="dim"></div>
+            <div class="menu"><div class="np">
+                <div class="pm"><i class="ava">LS</i><div><b>Louisa Santos</b><span>louisa@example.com</span><span class="rl">Admin</span></div></div>
+                <div class="pl2">
+                    <div class="prf"><svg class="ic"><use href="#sun"/></svg><span>Appearance</span><div class="sg"><button aria-pressed="false">Light</button><button aria-pressed="false">Dark</button><button aria-pressed="true">Auto</button></div></div>
+                    <div class="prf"><svg class="ic"><use href="#bell"/></svg><span>Sound</span><div class="sg"><button aria-pressed="true">On</button><button aria-pressed="false">Off</button></div></div>
+                    <button class="ins" type="button"><span class="tile"><svg><use href="#mark"/></svg></span><span class="tx"><b>Install Vouchify</b><small>Add it to your home screen</small></span><svg class="ic chev"><use href="#chev"/></svg></button>
+                    <div class="sep"></div>
+                    <button class="mi" type="button"><svg class="ic"><use href="#exit"/></svg>Log out</button>
+                </div>
+            </div></div>
+        </div>
+        <p class="note">One tap opens Android's "Add to home screen" window.</p>
+    </section>
+
+    <section>
+        <p class="cap">Phone, iPhone (Safari)<span>Me tab, tap the row: the steps open under it</span></p>
+        <div class="screen phone">
+            <div class="top"><b><svg><use href="#mark"/></svg>Vouchify</b><span class="sp"></span><svg class="ic"><use href="#bell"/></svg></div>
+            <div class="band"><h1>Requests</h1></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:50%"></i><i style="width:80%"></i></span></div>
+            <div class="bar"><span><svg class="ic"><use href="#home"/></svg>Home</span><span><svg class="ic"><use href="#list"/></svg>Requests</span><span><svg class="ic"><use href="#tk"/></svg>Vouchers</span><span class="on"><svg class="ic"><use href="#me"/></svg>Me</span></div>
+            <div class="dim"></div>
+            <div class="menu"><div class="np">
+                <div class="pm"><i class="ava">LS</i><div><b>Louisa Santos</b><span>louisa@example.com</span><span class="rl">Admin</span></div></div>
+                <div class="pl2">
+                    <div class="prf"><svg class="ic"><use href="#sun"/></svg><span>Appearance</span><div class="sg"><button aria-pressed="false">Light</button><button aria-pressed="false">Dark</button><button aria-pressed="true">Auto</button></div></div>
+                    <div class="prf"><svg class="ic"><use href="#bell"/></svg><span>Sound</span><div class="sg"><button aria-pressed="true">On</button><button aria-pressed="false">Off</button></div></div>
+                    <button class="ins" type="button" aria-expanded="true" onclick="this.setAttribute('aria-expanded', this.nextElementSibling.classList.toggle('open'))"><span class="tile"><svg><use href="#mark"/></svg></span><span class="tx"><b>Install Vouchify</b><small>Add it to your home screen</small></span><svg class="ic chev"><use href="#chev"/></svg></button>
+                    <ol class="how open">
+                        <li><i>1</i><span>Tap <span class="k"><svg class="ic"><use href="#share"/></svg>Share</span><em>The square with an arrow, in Safari's bar</em></span></li>
+                        <li><i>2</i><span>Choose <span class="k"><svg class="ic"><use href="#addbox"/></svg>Add to Home Screen</span></span></li>
+                        <li><i>3</i><span>Tap <span class="k">Add</span><em>Vouchify is now on your home screen</em></span></li>
+                    </ol>
+                    <div class="sep"></div>
+                    <button class="mi" type="button"><svg class="ic"><use href="#exit"/></svg>Log out</button>
+                </div>
+            </div></div>
+        </div>
+        <p class="note">Tap the row again to fold the steps away.</p>
+    </section>
+</div>
+
+<h2 class="grp">2. The one-time pop-up on Home</h2>
+<div class="wrap">
+    <section>
+        <p class="cap">Phone, Android: Home<span>Slides up 2 seconds after Home opens</span></p>
+        <div class="screen phone">
+            <div class="top"><b><svg><use href="#mark"/></svg>Vouchify</b><span class="sp"></span><svg class="ic"><use href="#bell"/></svg></div>
+            <div class="band"><h1>3 requests waiting for you</h1></div>
+            <div class="chips"><span class="on">Needs you 3</span><span>To verify 5</span><span>Logistics 2</span></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:50%"></i><i style="width:80%"></i></span></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:40%"></i><i style="width:70%"></i></span></div>
+            <div class="bar"><span class="on"><svg class="ic"><use href="#home"/></svg>Home</span><span><svg class="ic"><use href="#list"/></svg>Requests</span><span><svg class="ic"><use href="#tk"/></svg>Vouchers</span><span><svg class="ic"><use href="#me"/></svg>Me</span></div>
+            <div class="dim"></div>
+            <div class="pop" role="dialog" aria-label="Get the Vouchify app">
+                <button class="x" type="button" aria-label="Close"><svg class="ic"><use href="#x"/></svg></button>
+                <span class="hero"><span class="tile"><svg><use href="#mark"/></svg></span><span class="plus"><svg class="ic"><use href="#plus"/></svg></span></span>
+                <h3>Get the Vouchify app</h3>
+                <p>Put Vouchify on your home screen.</p>
+                <ul class="perks">
+                    <li><svg class="ic"><use href="#check"/></svg>Opens in one tap, like any app</li>
+                    <li><svg class="ic"><use href="#check"/></svg>Full screen, no browser bar</li>
+                    <li><svg class="ic"><use href="#check"/></svg>No app store, nothing big to download</li>
+                </ul>
+                <button class="go" type="button">Install</button>
+                <button class="later" type="button">Not now</button>
+            </div>
+        </div>
+        <p class="note"><b>Install</b> opens Android's own install window. <b>Not now</b> or <b>×</b> closes it for good on this phone; the profile row stays.</p>
+    </section>
+
+    <section>
+        <p class="cap">Phone, iPhone: Home<span>Same pop-up; the 3 steps replace the list</span></p>
+        <div class="screen phone">
+            <div class="top"><b><svg><use href="#mark"/></svg>Vouchify</b><span class="sp"></span><svg class="ic"><use href="#bell"/></svg></div>
+            <div class="band"><h1>3 requests waiting for you</h1></div>
+            <div class="chips"><span class="on">Needs you 3</span><span>To verify 5</span><span>Logistics 2</span></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:50%"></i><i style="width:80%"></i></span></div>
+            <div class="dim"></div>
+            <div class="pop" role="dialog" aria-label="Add Vouchify to your iPhone">
+                <button class="x" type="button" aria-label="Close"><svg class="ic"><use href="#x"/></svg></button>
+                <span class="hero"><span class="tile"><svg><use href="#mark"/></svg></span><span class="plus"><svg class="ic"><use href="#plus"/></svg></span></span>
+                <h3>Add Vouchify to your iPhone</h3>
+                <p>Three taps in Safari.</p>
+                <ol class="how open">
+                    <li><i>1</i><span>Tap <span class="k"><svg class="ic"><use href="#share"/></svg>Share</span><em>The square with an arrow, in Safari's bar below</em></span></li>
+                    <li><i>2</i><span>Choose <span class="k"><svg class="ic"><use href="#addbox"/></svg>Add to Home Screen</span></span></li>
+                    <li><i>3</i><span>Tap <span class="k">Add</span><em>Vouchify is now on your home screen</em></span></li>
+                </ol>
+                <button class="go" type="button">Got it</button>
+                <svg class="ic arrow"><use href="#down"/></svg>
+            </div>
+        </div>
+        <p class="note">The blue arrow points down at Safari's Share button. <b>Got it</b> or <b>×</b> closes it for good on this phone.</p>
+    </section>
+</div>
+
+<div class="wrap" style="padding-top:0">
+    <section>
+        <p class="cap">Desktop (Chrome or Edge): Home<span>The same pop-up, centred</span></p>
+        <div class="screen desk">
+            <div class="top"><b><svg><use href="#mark"/></svg>Vouchify</b><a class="on">Home</a><a>Requests</a><a>Customers</a><a>Vouchers</a><span class="sp"></span><svg class="ic"><use href="#bell"/></svg><i class="ava">LS</i></div>
+            <div class="band"><h1>3 requests waiting for you</h1><p>The oldest first</p></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:40%"></i><i style="width:70%"></i></span></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:35%"></i><i style="width:60%"></i></span></div>
+            <div class="row"><span class="d"></span><span class="c"><i style="width:45%"></i><i style="width:55%"></i></span></div>
+            <div class="dim"></div>
+            <div class="pop" role="dialog" aria-label="Get the Vouchify app">
+                <button class="x" type="button" aria-label="Close"><svg class="ic"><use href="#x"/></svg></button>
+                <span class="hero"><span class="tile"><svg><use href="#mark"/></svg></span><span class="plus"><svg class="ic"><use href="#plus"/></svg></span></span>
+                <h3>Get the Vouchify app</h3>
+                <p>Open Vouchify in its own window.</p>
+                <ul class="perks">
+                    <li><svg class="ic"><use href="#check"/></svg>Opens from your taskbar or desktop</li>
+                    <li><svg class="ic"><use href="#check"/></svg>Its own window, no browser tabs</li>
+                </ul>
+                <button class="go" type="button">Install</button>
+                <button class="later" type="button">Not now</button>
+            </div>
+        </div>
+        <p class="note">Only in Chrome or Edge. <b>Install</b> opens the browser's own install window.</p>
+    </section>
+</div>
+</body>
+</html>

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Vouchify')</title>
     @include('partials.icons')
@@ -139,6 +139,21 @@
                             <button type="button" @click="$store.bell.setSound(false)" :aria-pressed="!$store.bell.sound">Off</button>
                         </div>
                     </div>
+                    {{-- Install on the phone (slice 36): the whole row is the button. Shown only where the browser can install. --}}
+                    <template x-if="$store.install.kind">
+                        <div>
+                            <button class="i-row" type="button" :aria-expanded="$store.install.kind === 'ios' ? String($store.install.steps) : null"
+                                    @click="$store.install.run(); if ($store.install.kind === 'prompt') $refs.menu.close()">
+                                <span class="i-tile"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg></span>
+                                <span class="i-tx"><b>Install Vouchify</b><small x-text="$store.install.hint"></small></span>
+                                <svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                            </button>
+                            <ol class="i-how" :class="{ open: $store.install.kind === 'ios' && $store.install.steps }">
+                                @include('partials.install-steps')
+                            </ol>
+                        </div>
+                    </template>
+                    <div class="i-sep" x-show="$store.install.kind"></div>
                     <form method="post" action="{{ route('logout') }}">
                         @csrf
                         <button class="mi" type="submit">
@@ -226,6 +241,42 @@
                 </template>
             </ul>
             <p class="pe" x-show="loaded && !items.length" role="status">No request matches that.</p>
+        </div>
+    </dialog>
+
+    {{-- The one-time install pop-up (slice 36): Home only, 2 seconds after it opens, never again once closed. Drawn from the install store. --}}
+    <dialog class="menu inst" x-init="$store.install.dlg = $el" @click="$event.target === $el && $el.close()" @close="$store.install.dismiss()"
+            :aria-label="$store.install.kind === 'ios' ? 'Add Vouchify to your ' + $store.install.device : 'Get the Vouchify app'">
+        <div class="np">
+            <button class="i-x" type="button" aria-label="Close" @click="$el.closest('dialog').close()">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+            <span class="i-hero"><span class="i-tile"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg></span><span class="plus"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></span>
+            <h2 x-text="$store.install.kind === 'ios' ? 'Add Vouchify to your ' + $store.install.device : 'Get the Vouchify app'"></h2>
+            <p x-text="$store.install.kind === 'ios' ? 'Three taps in Safari.' : $store.install.mobile ? 'Put Vouchify on your home screen.' : 'Open Vouchify in its own window.'"></p>
+            <template x-if="$store.install.kind === 'ios'">
+                <div class="i-body">
+                    <ol class="i-how open">@include('partials.install-steps')</ol>
+                    <button class="i-go" type="button" @click="$el.closest('dialog').close()">Got it</button>
+                    <svg class="ic i-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg>
+                </div>
+            </template>
+            <template x-if="$store.install.kind === 'prompt'">
+                <div class="i-body">
+                    <ul class="i-perks">
+                        <template x-if="$store.install.mobile">
+                            <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7"/></svg>Opens in one tap, like any app</li>
+                        </template>
+                        <template x-if="!$store.install.mobile">
+                            <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7"/></svg>Opens from your taskbar or desktop</li>
+                        </template>
+                        <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7"/></svg><span x-text="$store.install.mobile ? 'Full screen, no browser bar' : 'Its own window, no browser tabs'"></span></li>
+                        <li x-show="$store.install.mobile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7"/></svg>No app store, nothing big to download</li>
+                    </ul>
+                    <button class="i-go" type="button" @click="$store.install.run(); $el.closest('dialog').close()">Install</button>
+                    <button class="i-later" type="button" @click="$el.closest('dialog').close()">Not now</button>
+                </div>
+            </template>
         </div>
     </dialog>
 

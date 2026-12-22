@@ -2,6 +2,7 @@ import Alpine from 'alpinejs';
 import { stopPulse } from './pulse.js';
 import { bell } from './bell.js';
 import { finder, lookup } from './find.js';
+import { install } from './install.js';
 import './scrollbar.js';
 
 /*
@@ -176,7 +177,12 @@ Alpine.data('shell', () => ({
             }
         });
 
-        this.$watch('key', () => this.$nextTick(() => this.yolk()));
+        this.$watch('key', (k) => {
+            this.$nextTick(() => this.yolk());
+            Alpine.store('install').home = k === 'home';
+            Alpine.store('install').pop();
+        });
+        Alpine.store('install').start(this.key === 'home');
         this.wireNav();
         addEventListener('open-bell', () => this.openNotes([...document.querySelectorAll('.bell')].find((b) => b.offsetParent)));
 
@@ -327,4 +333,5 @@ Alpine.data('shell', () => ({
 
 Alpine.data('finder', finder);
 Alpine.store('bell', bell);
+Alpine.store('install', install);
 Alpine.start();

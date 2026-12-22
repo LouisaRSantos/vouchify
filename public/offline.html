@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>You're offline · Vouchify</title>
+<style>
+:root { color-scheme: light dark; --sky: light-dark(#f6f3ef, #1b1410); --ink: light-dark(#2b1a0d, #f8f1ea); --mute: light-dark(#6f5d50, #cbbbad); }
+* { box-sizing: border-box; }
+body { display: grid; place-items: center; min-height: 100dvh; margin: 0; padding: 1.5rem; background: var(--sky); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; text-align: center; }
+main { max-width: 22rem; }
+svg { width: 5rem; height: 6rem; }
+h1 { margin: .8rem 0 .3rem; font-size: 1.5rem; line-height: 1.2; }
+p { margin: 0 0 1.4rem; color: var(--mute); }
+button { min-height: 2.9rem; padding: .6rem 1.6rem; border: 0; border-radius: 1.5rem; background: #ff9a00; color: #2b1a0d; font: 700 1rem system-ui, sans-serif; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+    <svg viewBox="0 0 60 72" aria-hidden="true"><circle cx="30" cy="36" r="26" fill="#ff9a00"/><path d="M56 36A26 26 0 0 1 10 52.600 26 26 0 0 0 51.500 21.500 26 26 0 0 1 56 36Z" fill="#e98300"/><ellipse cx="19" cy="25" rx="3.200" ry="6" transform="rotate(40 19 25)" fill="#ffc877"/></svg>
+    <h1>You're offline</h1>
+    <p>Vouchify needs a connection to show your requests and vouchers. Check your signal, then try again.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+</main>
+</body>
+</html>
