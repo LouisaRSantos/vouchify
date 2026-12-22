@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** 23 (Audit logs, being built in another session), then 24. Slices 10 to 21 (all parts) and 22 (a, b and c) are done.
+**Next:** 24b (the API logs screen; 24c, Retry, follows). Slices 10 to 23 (23b, Export CSV, is not wanted yet) and 24a are done.
 Slices 18 to 24 are the system modules of `docs/design/prototype-v2.html`, to be done in that order (19 to 24 need 18's permission
 codes). Post the plan and wait for the user's OK, as always. Before planning a slice, ask the user the matching questions in
 `docs/rules.md`, Open (System modules). When a slice is done, set **Next** to the following number (19 -> 20 ... 24 -> nothing queued).
@@ -188,7 +188,10 @@ Audit logs. Each slice follows `docs/workflow.md` (plan with a query table, then
     from the action prefix, or a column added by migration) and server paging (the prototype's 200-entry shortcut is not used).
     Budget watch: auth 1, one query for the page (union or one source), one for the counts.
   - Routes: `GET /logs`, `GET /api/logs`, `GET /api/logs/{id}`, `GET /api/logs/export`.
-- [ ] 24. API logs (`/api-logs`, `api.view`). Prototype: `apiPage`, `apiRows`, `apiView`, `seedApi`.
+- [ ] 24. API logs (`/api-logs`, `api.view`), split by the user's OK (2026-12-22) into 24a (the table and the writers), 24b (the screen) and 24c (Retry). Prototype: `apiPage`, `apiRows`, `apiView`, `seedApi`. **The 90-day prune below is dropped (user, 2026-12-22: it is history): no prune job, nothing is ever deleted; the screen's footnote says "Showing 100 of N" only.**
+  - [x] 24a. The table and the writers (done 2026-12-22, from the plan the user approved; no route, no screen): migration `2026_12_22_000015` (`api_logs`; **run `php artisan migrate`**, checked with `--pretend` on MySQL), `App\Support\ApiLog` (`record`, `run`, `mask`; masks, cuts each side at 4 KB, drops a row it cannot write), `Shopify::graphql()` logs every HTTP attempt and the token fetch (each method names its call; `about($requestId)` for the request; a 200 with `userErrors` is failed; the answer is kept as a summary, "N rows", never the customers), ERP rows in `CheckDrInErp` (one per BOS chunk), `SyncItems` and `TestConnection`, email rows in `SendRequestEmails` and `SendInvites`. Not logged: the forgot-password code mail, the item-name read in `CheckDrInErp`, the console commands, Google Sheets. `ApiLogTest` (9) plus assertions in the `SyncItems`, `CheckDrInErp`, `SendRequestEmails` and `Invite` tests; the job query limits there went up by the one insert each (`SyncItems` 7, `CheckDrInErp` one claim 13, emails with two mails 9; a cached-token Shopify call costs exactly 1). 562 tests pass; pint passes. Rules in `docs/rules.md`, Logging; table in `docs/vouchify-phase1.md`; query notes in `docs/optimization.md`. Left for 24b: show "OK" with no code for a null `status_code`; the `api.view` permission (new, Admin only).
+  - [ ] 24b. The screen (`/api-logs`, `api.view`, new migration like `items.view`, `config/pages.php`, `config/roles.php`): shell 1 query, `GET /api/api-logs` 3, `GET /api/api-logs/{id}` 2. Needs its own plan. 24c: Retry (`api.retry`), needs its own plan and the user's answer on which calls get a button.
+  - Original proposal, kept for the record (the prune job in it is dropped):
   - New table `api_logs` (system Shopify, ERP or Email; call name; endpoint text; status code; duration ms; ok; request id; masked request and
     response JSON; `created_at`). Written by the code that already makes those calls: `App\Support\Shopify` (token, find, create, usage,
     customers), the ERP reads in `CheckDrInErp` and the backfill, and the mail send. Keys, secrets, tokens and full customer IDs are masked

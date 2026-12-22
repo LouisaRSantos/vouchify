@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Mail\InviteMail;
+use App\Support\ApiLog;
 use App\Support\SettingRules;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,7 @@ class SendInvites
             $expires = $now->copy()->addDays($days);
 
             try {
-                Mail::to($u->email)->send(new InviteMail($u->name, $u->role, $this->link($token), $expires->format('F j, Y, g:i A'), (bool) $u->has_password, $google));
+                ApiLog::run('email', 'Send invite email', 'SMTP · invite', ['to' => $u->email, 'kind' => 'invite'], fn () => Mail::to($u->email)->send(new InviteMail($u->name, $u->role, $this->link($token), $expires->format('F j, Y, g:i A'), (bool) $u->has_password, $google)), fn () => ['accepted' => true]);
             } catch (Throwable $e) {
                 $this->failed($u, $e, $now);
 

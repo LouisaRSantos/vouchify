@@ -59,6 +59,7 @@ class CreateShopifyVoucher
 
         foreach ($work as $row) {
             $voucherId = $row->voucher_id;
+            $shopify->about($row->request_id); // the API log names the request
             try {
                 $code = VoucherCode::forDr($row->dr_no);
                 $amount = bcadd((string) $row->amount_approved, '0', 2);

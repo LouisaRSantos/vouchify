@@ -253,6 +253,21 @@ The lines are copied from the ERP when the request is checked, so a later ERP ch
 | ip | varchar(45), null |  |
 | created\_at | timestamp | Never updated |
 
+### api\_logs: calls to Shopify, the ERP and email (slice 24a)
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| system | varchar(10) | shopify, erp, email |
+| call | varchar(60) | e.g. Create voucher, Check DR, Send voucher email |
+| endpoint | varchar(255) | e.g. POST /admin/api/2026-10/graphql.json · Create voucher |
+| status\_code | smallint, null | HTTP status; null for the ERP and email |
+| duration\_ms | int |  |
+| ok | boolean | A Shopify 200 with `userErrors` is 0 |
+| request\_id | bigint, null | The voucher request, when the call is about one |
+| request, response | text, null | Masked JSON, 4 KB at most; the answer is a summary, never rows |
+| created\_at | timestamp | Never updated or deleted. Indexes: `created_at`, `(system, created_at)` |
+
 ### sync\_runs: background jobs
 
 | Column | Type | Note |

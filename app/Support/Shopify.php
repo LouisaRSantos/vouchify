@@ -16,6 +16,16 @@ class Shopify
 {
     private const TOKEN_KEY = 'shopify:token';
 
+    /** The request the next calls are about, for the API log (set by a job with about()). */
+    private ?int $requestId = null;
+
+    public function about(?int $requestId): static
+    {
+        $this->requestId = $requestId;
+
+        return $this;
+    }
+
     private function shop(): string
     {
         $shop = (string) config('services.shopify.shop');
@@ -30,26 +40,40 @@ class Shopify
         }
 
         return Cache::remember(self::TOKEN_KEY, now()->addHours(23), function () {
+            $t = hrtime(true);
+            $body = ['grant_type' => 'client_credentials', 'client_id' => config('services.shopify.client_id'), 'client_secret' => config('services.shopify.client_secret')];
             try {
-                $r = Http::asForm()->timeout(20)->post('https://'.$this->shop().'/admin/oauth/access_token', [
-                    'grant_type' => 'client_credentials',
-                    'client_id' => config('services.shopify.client_id'),
-                    'client_secret' => config('services.shopify.client_secret'),
-                ]);
+                $r = Http::asForm()->timeout(20)->post('https://'.$this->shop().'/admin/oauth/access_token', $body);
             } catch (ConnectionException) {
+                ApiLog::record('shopify', 'Get access key', 'POST /admin/oauth/access_token', null, ApiLog::ms($t), false, $body, ['error' => 'Could not reach Shopify.']);
+
                 throw new ShopifyException('Could not reach Shopify to sign in.');
             }
+            ApiLog::record('shopify', 'Get access key', 'POST /admin/oauth/access_token', $r->status(), ApiLog::ms($t), (bool) $r->json('access_token'), $body,
+                ['http' => $r->status(), 'access_token' => $r->json('access_token') ? 'issued' : null, 'expires_in' => $r->json('expires_in')]);
 
             return $r->json('access_token') ?: throw new ShopifyException("Shopify sign-in failed (HTTP {$r->status()}).");
         });
     }
 
     /** @return array<string, mixed> the response's `data` */
-    public function graphql(string $query, array $variables = []): array
+    public function graphql(string $query, array $variables = [], string $call = 'Shopify call'): array
     {
-        $send = function (string $token) use ($query, $variables): Response {
-            return Http::withHeaders(['X-Shopify-Access-Token' => $token])->timeout(20)
-                ->post('https://'.$this->shop().'/admin/api/'.config('services.shopify.api_version').'/graphql.json', ['query' => $query, 'variables' => $variables]);
+        $path = '/admin/api/'.config('services.shopify.api_version').'/graphql.json';
+        // Every HTTP attempt is one api_logs row. A 200 that carries userErrors counts as failed.
+        $send = function (string $token) use ($query, $variables, $call, $path): Response {
+            $t = hrtime(true);
+            try {
+                $r = Http::withHeaders(['X-Shopify-Access-Token' => $token])->timeout(20)->post('https://'.$this->shop().$path, ['query' => $query, 'variables' => $variables]);
+            } catch (ConnectionException $e) {
+                ApiLog::record('shopify', $call, "POST {$path} · {$call}", null, ApiLog::ms($t), false, $variables, ['error' => 'Could not reach Shopify.'], $this->requestId);
+
+                throw $e;
+            }
+            [$summary, $ok] = $this->summary($r);
+            ApiLog::record('shopify', $call, "POST {$path} · {$call}", $r->status(), ApiLog::ms($t), $ok, $variables, $summary, $this->requestId);
+
+            return $r;
         };
 
         try {
@@ -71,16 +95,37 @@ class Shopify
         return $r->json('data') ?? [];
     }
 
+    /**
+     * What the API log keeps of an answer: the status, any errors, and for the rest only how many rows came back (never the rows:
+     * a customers page holds 250 people). @return array{0: array<string, mixed>, 1: bool} the summary and whether the call worked
+     */
+    private function summary(Response $r): array
+    {
+        $out = ['http' => $r->status()];
+        $ok = $r->successful() && ! $r->json('errors');
+        if ($errors = $r->json('errors')) {
+            $out['errors'] = $errors;
+        }
+        foreach ((array) $r->json('data') as $key => $v) {
+            if (is_array($v) && ! empty($v['userErrors'])) {
+                $ok = false;
+            }
+            $out[$key] = is_array($v) && array_key_exists('nodes', $v) ? count($v['nodes']).' rows' : (is_array($v) && array_is_list($v) && $v ? count($v).' rows' : $v);
+        }
+
+        return [$out, $ok];
+    }
+
     /** The shop's name. A read that proves the token and the shop address work (Settings, Test). */
     public function shopName(): string
     {
-        return (string) ($this->graphql('{ shop { name } }')['shop']['name'] ?? throw new ShopifyException('Shopify gave no shop name.'));
+        return (string) ($this->graphql('{ shop { name } }', [], 'Get shop name')['shop']['name'] ?? throw new ShopifyException('Shopify gave no shop name.'));
     }
 
     /** The discount code's node id (gid) when the code already exists, else null. */
     public function findCode(string $code): ?string
     {
-        return $this->graphql('query($code: String!) { codeDiscountNodeByCode(code: $code) { id } }', ['code' => $code])['codeDiscountNodeByCode']['id'] ?? null;
+        return $this->graphql('query($code: String!) { codeDiscountNodeByCode(code: $code) { id } }', ['code' => $code], 'Find voucher code')['codeDiscountNodeByCode']['id'] ?? null;
     }
 
     /**
@@ -95,6 +140,7 @@ class Shopify
         $nodes = $this->graphql(
             'query($ids: [ID!]!) { nodes(ids: $ids) { ... on DiscountCodeNode { id codeDiscount { ... on DiscountCodeBasic { asyncUsageCount } } } } }',
             ['ids' => array_values($nodeIds)],
+            'Sync voucher usage',
         )['nodes'] ?? [];
 
         $out = [];
@@ -113,6 +159,7 @@ class Shopify
         $nodes = $this->graphql(
             'query($q: String!) { orders(first: 1, sortKey: CREATED_AT, reverse: true, query: $q) { nodes { name } } }',
             ['q' => 'discount_code:"'.addcslashes($code, '"\\').'"'],
+            'Find order of a code',
         )['orders']['nodes'] ?? [];
 
         return $nodes[0]['name'] ?? null;
@@ -129,6 +176,7 @@ class Shopify
         $c = $this->graphql(
             'query($after: String, $q: String) { customers(first: 250, after: $after, sortKey: UPDATED_AT, query: $q) { nodes { id email firstName lastName updatedAt defaultAddress { company } } pageInfo { hasNextPage endCursor } } }',
             ['after' => $after, 'q' => $since ? "updated_at:>='{$since}'" : null],
+            'Refresh customers',
         )['customers'] ?? [];
 
         return ['nodes' => $c['nodes'] ?? [], 'next' => ($c['pageInfo']['hasNextPage'] ?? false) ? $c['pageInfo']['endCursor'] : null];
@@ -137,7 +185,7 @@ class Shopify
     /** The customer's Shopify ID (digits, as text) found by email, null when there is none. Never a number. */
     public function customerIdByEmail(string $email): ?string
     {
-        $nodes = $this->graphql('query($q: String!) { customers(first: 5, query: $q) { nodes { id email } } }', ['q' => 'email:"'.addcslashes($email, '"\\').'"'])['customers']['nodes'] ?? [];
+        $nodes = $this->graphql('query($q: String!) { customers(first: 5, query: $q) { nodes { id email } } }', ['q' => 'email:"'.addcslashes($email, '"\\').'"'], 'Find customer')['customers']['nodes'] ?? [];
         foreach ($nodes as $n) {
             if (strcasecmp((string) $n['email'], $email) === 0) {
                 return preg_replace('/\D/', '', $n['id']);
@@ -167,6 +215,7 @@ class Shopify
                 'appliesOncePerCustomer' => true,
                 'combinesWith' => ['orderDiscounts' => true, 'productDiscounts' => false, 'shippingDiscounts' => false],
             ]],
+            'Create voucher',
         )['discountCodeBasicCreate'] ?? [];
 
         if ($r['userErrors'] ?? null) {
@@ -179,7 +228,7 @@ class Shopify
     /** Delete a discount (used to clean up the live test code only). */
     public function deleteCode(string $nodeId): void
     {
-        $r = $this->graphql('mutation($id: ID!) { discountCodeDelete(id: $id) { deletedCodeDiscountId userErrors { message } } }', ['id' => $nodeId])['discountCodeDelete'] ?? [];
+        $r = $this->graphql('mutation($id: ID!) { discountCodeDelete(id: $id) { deletedCodeDiscountId userErrors { message } } }', ['id' => $nodeId], 'Delete voucher')['discountCodeDelete'] ?? [];
         if ($r['userErrors'] ?? null) {
             throw new ShopifyException('Shopify refused the delete: '.collect($r['userErrors'])->pluck('message')->implode('; '));
         }

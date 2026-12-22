@@ -48,6 +48,8 @@ class SyncItemsTest extends TestCase
 
         $run = SyncRun::sole();
         $this->assertSame(['items', 'done', 3, 3], [$run->type, $run->status, $run->counts['seen'], $run->counts['added']]);
+        $log = DB::table('api_logs')->sole(); // slice 24a
+        $this->assertSame(['erp', 'Sync items', 1, '{"rows":3}'], [$log->system, $log->call, $log->ok, $log->response]);
     }
 
     public function test_a_second_run_updates_without_duplicating_and_keeps_items_that_left_the_view(): void
@@ -76,8 +78,8 @@ class SyncItemsTest extends TestCase
 
     public function test_the_job_stays_inside_its_query_budget(): void
     {
-        // 1 run row, 1 BOS read, 1 count, 1 upsert, 1 count, 1 run update
-        $this->assertMaxQueries(6, fn () => (new SyncItems)->handle());
+        // 1 run row, 1 BOS read, 1 api_logs row, 1 count, 1 upsert, 1 count, 1 run update
+        $this->assertMaxQueries(7, fn () => (new SyncItems)->handle());
     }
 
     public function test_the_job_runs_when_it_is_dispatched_on_the_queue(): void

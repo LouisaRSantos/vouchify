@@ -113,6 +113,9 @@ class CheckDrInErpTest extends TestCase
         $this->assertTrue($event->meta['date_matches']);
         $run = SyncRun::sole();
         $this->assertSame(['erp_check', 'done', 1, 1, 1], [$run->type, $run->status, $run->counts['checked'], $run->counts['ok'], $run->counts['approved']]);
+        $log = DB::table('api_logs')->sole(); // slice 24a: one row for the one BOS read, no request number
+        $this->assertSame(['erp', 'Check DR', 1, null, '{"rows":2}'], [$log->system, $log->call, $log->ok, $log->request_id, $log->response]);
+        $this->assertStringContainsString('"dr_count":1', $log->request);
     }
 
     public function test_other_pieces_no_returns_and_a_missing_dr_all_wait_for_the_as(): void
@@ -224,8 +227,8 @@ class CheckDrInErpTest extends TestCase
         $this->claim('VICBDR1', 71);
         DB::connection('erp')->enableQueryLog();
 
-        // settings 1, last recheck 1, claims 1, sync_runs 2, BOS 1, items 1, lines 1, request 1, events 2 = 11
-        $this->assertMaxQueries(12, fn () => $this->run_());
+        // settings 1, last recheck 1, claims 1, sync_runs 2, BOS 1, items 1, lines 1, request 1, events 2, api_logs 1 = 12
+        $this->assertMaxQueries(13, fn () => $this->run_());
 
         foreach (DB::connection('erp')->getQueryLog() as $q) {
             $this->assertStringStartsWith('select', strtolower($q['query']));

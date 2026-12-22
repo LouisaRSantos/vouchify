@@ -175,6 +175,9 @@ class InviteTest extends TestCase
         $this->assertSame('system', $log->actor_type);
         $this->assertStringNotContainsString($token, json_encode($log->meta));
         Mail::assertSent(InviteMail::class, fn (InviteMail $m) => $m->hasTo('new@example.com') && ! $m->hasPassword && $m->role === 'Logistics');
+        $api = DB::table('api_logs')->sole(); // slice 24a: the address, never the link or token
+        $this->assertSame(['email', 'Send invite email', '{"to":"new@example.com","kind":"invite"}'], [$api->system, $api->call, $api->request]);
+        $this->assertStringNotContainsString($token, $api->request.$api->response);
 
         // a second run has nothing to send
         Mail::fake();

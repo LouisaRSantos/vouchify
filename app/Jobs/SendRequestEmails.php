@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Mail\RequestMail;
 use App\Models\IssueType;
 use App\Models\RequestEvent;
+use App\Support\ApiLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -63,7 +64,7 @@ class SendRequestEmails
                 if ($kind === 'voucher' && ($row->code === null || $row->amount === null)) {
                     throw new \RuntimeException('The voucher has no code yet.');
                 }
-                Mail::to($row->email)->send(new RequestMail($kind, $this->data($row)));
+                ApiLog::run('email', "Send {$kind} email", "SMTP · {$kind}", ['to' => $row->email, 'kind' => $kind], fn () => Mail::to($row->email)->send(new RequestMail($kind, $this->data($row))), fn () => ['accepted' => true], $row->request_id);
             } catch (Throwable $e) {
                 $this->failed($row, $e, $now);
 

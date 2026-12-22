@@ -8,6 +8,7 @@ use App\Models\RequestLine;
 use App\Models\Setting;
 use App\Models\SyncRun;
 use App\Models\VoucherRequest;
+use App\Support\ApiLog;
 use App\Support\DrCheck;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -94,9 +95,10 @@ class CheckDrInErp
     private function check(Collection $chunk, ?string $cap, string $limit, Carbon $now, array &$counts): void
     {
         // One BOS read for every DR of the chunk (dr_no is indexed). Select only the columns the check uses.
-        $bos = DB::connection('erp')->table('net_delivered')
-            ->whereIn('dr_no', $chunk->pluck('dr_no')->unique()->all())
-            ->get(['dr_no', 'dr_cust_no', 'dr_item_code', 'dr_ret_pcs', 'dr_ret_amount', 'dr_received_date'])
+        $drs = $chunk->pluck('dr_no')->unique()->all();
+        $bos = ApiLog::run('erp', 'Check DR', 'SELECT net_delivered WHERE dr_no IN (…)', ['dr_count' => count($drs), 'first' => array_slice($drs, 0, 5)], fn () => DB::connection('erp')->table('net_delivered')
+            ->whereIn('dr_no', $drs)
+            ->get(['dr_no', 'dr_cust_no', 'dr_item_code', 'dr_ret_pcs', 'dr_ret_amount', 'dr_received_date']), fn ($rows) => ['rows' => $rows->count()])
             ->groupBy(fn ($row) => strtoupper($row->dr_no));
 
         // The customers' known codes, one read for the chunk: customer => [code => confirmed?].

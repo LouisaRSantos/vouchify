@@ -134,7 +134,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - ERP queries use the `erp` connection and count toward the same budget.
 - Jobs are outside the 3-query budget but still batch: one BOS read per 200 claims (`whereIn` on the indexed `dr_no`), never
   one per claim; connections are lazy, so a run with nothing to do never touches BOS; a claim whose result did not
-  change costs one update and no event. `CreateShopifyVoucher`: 1 query when nothing is approved, at most 10 codes a run. `SyncItems` (a queued job: the scheduler and the Items button put it on the `jobs` table): 6 queries plus one upsert per 200 items (1 read of BOS, 1 `items` count either side). `CoverRaRequests`: 1 query when there is no pair, 2 per cover. `SendRequestEmails`: 1 query when nothing is to send, at most 10 mails a run (about 3 queries each). `CheckDrInErp` over the network: about 0.9 s to connect and 0.4 s a query to BOS.
+  change costs one update and no event. `CreateShopifyVoucher`: 1 query when nothing is approved, at most 10 codes a run. Every logged call adds 1 `api_logs` insert (slice 24a): each Shopify HTTP call, the BOS read of `CheckDrInErp` (per chunk), `SyncItems` and the test, each mail. `SyncItems` (a queued job: the scheduler and the Items button put it on the `jobs` table): 7 queries plus one upsert per 200 items (1 read of BOS, 1 `api_logs` row, 1 `items` count either side). `CoverRaRequests`: 1 query when there is no pair, 2 per cover. `SendRequestEmails`: 1 query when nothing is to send, at most 10 mails a run (about 3 queries each). `CheckDrInErp` over the network: about 0.9 s to connect and 0.4 s a query to BOS.
 
 ## Enforcement
 Built in slice 0.

@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Item;
 use App\Models\SyncRun;
+use App\Support\ApiLog;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
@@ -29,9 +30,9 @@ class SyncItems implements ShouldQueue
         $run = SyncRun::create(['type' => 'items', 'status' => 'running', 'started_at' => now()]);
 
         try {
-            $rows = DB::connection('bvap')->table('vw_items_dbase')
+            $rows = ApiLog::run('erp', 'Sync items', 'SELECT vw_items_dbase', null, fn () => DB::connection('bvap')->table('vw_items_dbase')
                 ->select(['i_bositemcode', 'i_ebtitemdesc', 'i_class', 'i_uom', 'i_pcsperuom'])
-                ->get();
+                ->get(), fn ($rows) => ['rows' => $rows->count()]);
 
             $before = Item::count();
             $now = now();

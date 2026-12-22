@@ -80,6 +80,18 @@ class SendRequestEmailsTest extends TestCase
         $this->assertSame(4, RequestEvent::where('action', 'emailed')->count());
     }
 
+    public function test_a_sent_mail_is_one_api_log_row(): void
+    {
+        $req = $this->request();
+        RequestEvent::record($req->id, 'filed', 'staff', 1);
+
+        $this->run_();
+
+        $log = DB::table('api_logs')->sole();
+        $this->assertSame(['email', 'Send received email', 1, $req->id, 'SMTP · received'], [$log->system, $log->call, $log->ok, $log->request_id, $log->endpoint]);
+        $this->assertSame('{"to":"maria@example.com","kind":"received"}', $log->request);
+    }
+
     public function test_the_email_says_what_the_customer_needs_and_never_bos(): void
     {
         $req = $this->request('issued');
@@ -159,6 +171,8 @@ class SendRequestEmailsTest extends TestCase
         $this->assertStringContainsString('SMTP said no', $row->error);
         $this->assertStringNotContainsString('secret', $row->error);
         $this->assertSame(0, RequestEvent::where('action', 'emailed')->count());
+        $log = DB::table('api_logs')->sole(); // slice 24a: failed, the class only (the message can name a host)
+        $this->assertSame(['email', 'Send received email', 0, $req->id, '{"error":"RuntimeException"}'], [$log->system, $log->call, $log->ok, $log->request_id, $log->response]);
 
         $this->run_(); // too soon
         $this->assertSame(1, DB::table('request_emails')->first()->attempts);
@@ -216,7 +230,8 @@ class SendRequestEmailsTest extends TestCase
         $this->voucher($iss);
         RequestEvent::record($iss->id, 'code_created', 'system');
 
-        // 1 find, 1 cold issue-type list (cached afterwards), received: write + event, voucher: write + voucher update + event
-        $this->assertMaxQueries(7, fn () => $this->run_());
+        // 1 find, 1 cold issue-type list (cached afterwards), received: write + event, voucher: write + voucher update + event,
+        // and 1 api_logs row per mail (slice 24a)
+        $this->assertMaxQueries(9, fn () => $this->run_());
     }
 }

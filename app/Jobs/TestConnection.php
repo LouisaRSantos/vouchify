@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\SyncRun;
+use App\Support\ApiLog;
 use App\Support\Shopify;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -33,7 +34,7 @@ class TestConnection implements ShouldQueue
         try {
             match ($this->name) {
                 'shopify' => $shopify->shopName(),
-                'erp' => DB::connection('erp')->select('select 1'),
+                'erp' => ApiLog::run('erp', 'Test connection', 'SELECT 1', null, fn () => DB::connection('erp')->select('select 1')),
             };
             $run->update(['status' => 'done', 'finished_at' => now()]);
         } catch (Throwable $e) {
