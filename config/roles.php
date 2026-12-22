@@ -6,7 +6,7 @@
  * `extras` are the other codes of the page with their label. A test checks that every code of
  * RoleAndPermissionSeeder::PERMISSIONS is listed here exactly once, so a new code cannot be forgotten.
  *
- * Left out until their feature exists: logs.export, api.* (slices 23 and 24), items.edit (Items is read only).
+ * Left out until their feature exists: logs.export (23b), api.retry (24c), items.edit (Items is read only).
  */
 return [
     'groups' => [
@@ -28,6 +28,7 @@ return [
             ['key' => 'users', 'title' => 'Users', 'hint' => 'Edit covers name, role and sign-in.', 'actions' => ['view', 'add', 'edit'], 'extras' => []],
             ['key' => 'roles', 'title' => 'Roles and permissions', 'hint' => 'Add makes a new role. Edit renames one, turns it on or off and sets what it can do.', 'actions' => ['view', 'add', 'edit'], 'extras' => []],
             ['key' => 'logs', 'title' => 'Audit logs', 'hint' => 'Entries can never be changed.', 'actions' => ['view'], 'extras' => []],
+            ['key' => 'api', 'title' => 'API logs', 'hint' => 'Calls to Shopify, the ERP and email.', 'actions' => ['view'], 'extras' => []],
         ]],
     ],
 ];

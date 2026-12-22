@@ -85,6 +85,9 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/ras` (`ras.view`; slice 28) | 1 | how many RA requests match the search 1, one page of 10 joined to the customer 1; scoped to the person's own without `requests.every`; issue names from the cache | 3 |
 | `POST /api/items/sync` (`items.sync`) | 1 | log row 1, the queue row 1 (the 60 s lock is in the file cache). A second click inside the lock: 0 | 3 (1 when locked) |
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
+| `/api-logs` shell | 1 | 0 | 1 |
+| `GET /api/api-logs` (`api.view`; slice 24b) | 1 | one aggregate over the period (per system: matches, failures, the last 24 hours' calls and time; indexed on `created_at`) 1, one page of 100 or more joined to the ticket 1 | 3 |
+| `GET /api/api-logs/{id}` (`api.view`) | 1 | the call with its ticket 1 (404 for an unknown id: still 2) | 2 |
 
 - Auth is 1 query: the user row, by session id.
 - Permission checks cost 0: `Role::cached($roleId)` holds a role's name and permission codes in the file cache

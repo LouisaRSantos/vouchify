@@ -164,13 +164,13 @@ class ShellTest extends TestCase
         $this->assertSame(['home', 'requests', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
 
         // a screen appears in the nav as soon as its route exists, for the roles that hold its permission (every page is built now, so
-        // this adds a pretend one: API logs, slice 24)
+        // this adds a pretend one)
         $admin = $this->userWithRole('admin');
-        config(['pages.pages' => [...config('pages.pages'), ['key' => 'api', 'label' => 'API logs', 'group' => 'System', 'permission' => 'logs.view', 'route' => 'api.index']]]);
-        $this->assertNotContains('api', $this->signedIn($admin)->getJson('/api/me')->json('pages.*.key'));
-        $this->screen('/api-logs', 'api.index');
+        config(['pages.pages' => [...config('pages.pages'), ['key' => 'later', 'label' => 'Later', 'group' => 'System', 'permission' => 'logs.view', 'route' => 'later.index']]]);
+        $this->assertNotContains('later', $this->signedIn($admin)->getJson('/api/me')->json('pages.*.key'));
+        $this->screen('/later', 'later.index');
 
-        $this->assertContains('api', $this->signedIn($admin)->getJson('/api/me')->json('pages.*.key'));
+        $this->assertContains('later', $this->signedIn($admin)->getJson('/api/me')->json('pages.*.key'));
         $this->assertSame(['home', 'requests', 'vouchers', 'ras', 'file'], $this->signedIn($as)->getJson('/api/me')->json('pages.*.key'));
         $this->assertSame(['home', 'requests', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
     }

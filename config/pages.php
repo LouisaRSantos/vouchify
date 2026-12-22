@@ -27,5 +27,6 @@ return [
         ['key' => 'roles', 'label' => 'Roles', 'group' => 'System', 'permission' => 'roles.view', 'route' => 'roles.index'],
         ['key' => 'settings', 'label' => 'Settings', 'group' => 'System', 'permission' => 'settings.view', 'route' => 'settings.index'],
         ['key' => 'logs', 'label' => 'Audit logs', 'group' => 'System', 'permission' => 'logs.view', 'route' => 'logs.index'],
+        ['key' => 'api', 'label' => 'API logs', 'group' => 'System', 'permission' => 'api.view', 'route' => 'api.index'],
     ],
 ];

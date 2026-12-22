@@ -245,6 +245,17 @@ goes; on a phone a row is two lines (the sentence and the time, then who). The d
 (with seconds), Kind, Action, Request, Note, other details, a **What changed** table (Field, Before in red and struck through, After in bold) and "Entry A-12. Audit
 entries can’t be edited or removed, not even by admins." No Edit or Delete anywhere. Export CSV is slice 23b.
 
+## API logs
+`/api-logs` (slice 24b, the prototype-v2 `apiPage`, `apiRows`, `apiView`; `api.view`, Admin only by default), `api-logs.blade.php` + `api-logs.js` + `api-logs.css`, a shell with no data:
+`GET /api/api-logs` fills it. Title "API logs", four totals (Calls and Failed in the last 24 h, Failed red with "see Errors" or "all good"; Average time; BOS order API "Off, not set up yet";
+2 by 2 on a phone; they follow no filter), then a card with a search box ("Search call, code or request"), a Period list (Last 24 hours, **Last 7 days** (the opening choice), Last 30 days, All time; **added to the
+prototype, the user's OK 2026-12-22**, because nothing is ever deleted) and chips All / Shopify / ERP / Email / Errors with counts (they follow the search and the period). A row is
+Time ("Today" or "Yesterday" or the date, and the time, in Manila), System (an icon: bag, box, envelope), Call (its name and the endpoint in small mono type), a Result chip (green `OK 200`, red `Error 429`; the ERP
+and email have no HTTP code, so just `OK` or `Error`; a Shopify 200 that failed is `Error`), Took (ms) and the request number (a link that opens the request popup). A failed row has a red edge. 100 rows, then **Show 50 more**
+under "Showing 100 of N calls." (500 at most; the same as Audit logs). A row opens a drawer (a bottom sheet on a phone): the system and time, "Succeeded or Failed in N ms", Endpoint, Result, Request, the note
+"Shopify answered 200 but sent back userErrors, so Vouchify counts it as failed." when it applies, **Sent** and **Received** as pretty JSON, and "Keys, secrets and full customer IDs are masked (•••) before a call is
+logged." No Edit, Delete or Retry (Retry is slice 24c). On a phone a row is two lines (the call and the result, then the time and how long it took) and the chips sit tighter so all five show.
+
 ## The staff Home
 Home for staff without `dashboard.view` (Account Specialist, Logistics; the prototype's `staff()`, slice 25). `home.blade.php` with the same `reqs` component as
 the Requests list (`requests.js`, `data-home="1"`), a shell with no data: `GET /api/requests` and `GET /api/staff/home` fill it. Heading "N requests waiting for

@@ -8,7 +8,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Permission codes (slice 18a, user's decisions 2026-12-22): every code is `page.action` with the action `view`, `add` or `edit`, never
   `delete` (records are turned off or closed), plus a few extras that exist today: `requests.endorse` (endorse or return), `requests.approve`,
   `requests.every`, `requests.close` (reject and reopen). Pages: dashboard, requests, vouchers, customers, ras, items, issues, reasons, settings,
-  users, roles, logs. The list is `RoleAndPermissionSeeder::PERMISSIONS`; a code is created only when its feature exists. Admin holds all of
+  users, roles, logs, api. The list is `RoleAndPermissionSeeder::PERMISSIONS`; a code is created only when its feature exists. Admin holds all of
   them. Built-in rules, enforced in the server (`App\Support\PermissionRules`, `TeamController::setPermission`), not switches: granting Add,
   Edit or an extra also grants the page's View; turning View off turns the page's other actions off; nobody loses `requests.view`; the Admin
   role keeps `users`, `roles` and `settings` (view and edit), so the system always has an admin; the endorser cannot approve (in code).
@@ -221,6 +221,10 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `api_key` keys, `shpat_…`) and a customer's Shopify id digits are masked (`•••`) before saving, and each side is cut at 4 KB. A failure outside Shopify keeps only the
   exception's class (a message can carry a host). `status_code` is the HTTP status, null for the ERP and email. A row that cannot be written is dropped: logging never
   fails the call.
+- **API logs screen (slice 24b, `api.view`, Admin only by default, user's decisions 2026-12-22).** `/api-logs` lists `api_logs`, newest first; `GET /api/api-logs` takes `?period=1|7|30|all` (24 hours, 7 or 30
+  days, everything; default 7), `?system=shopify|erp|email|err` (`err` = `ok = 0`), `?q=` (call, endpoint, request number, and the JSON that was sent, so a voucher code finds its calls) and `?per=` (100, then
+  50 more at a time, 500 at most). The four totals look back 24 hours whatever the period is; the chip counts follow the search and the period. `GET /api/api-logs/{id}` gives Sent and Received (as saved: already
+  masked) and `user_errors` (a failed 200 whose answer holds `userErrors`). No write route: nobody edits or removes a call, and nothing is pruned. The page only reads; it never calls Shopify or BOS.
 
 ## BOS, the company ERP (read-only, connection `erp`)
 - Never write to BOS. Item names come from the BVAP view `vw_items_dbase` (connection `bvap`, read-only),

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ApiLogController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\InviteController;
@@ -120,6 +121,13 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::view('/logs', 'logs')->name('logs.index');
         Route::get('/api/logs', [LogController::class, 'index']);
         Route::get('/api/logs/people', [LogController::class, 'people']); // the Who picker
+    });
+
+    // API logs (slice 24b, read only: the rows are written by the jobs that make the calls). The page is a shell; the rows come from /api/api-logs.
+    Route::middleware('can:api.view')->group(function () {
+        Route::view('/api-logs', 'api-logs')->name('api.index');
+        Route::get('/api/api-logs', [ApiLogController::class, 'index']);
+        Route::get('/api/api-logs/{id}', [ApiLogController::class, 'show'])->whereNumber('id');
     });
 
     // System configuration (slice 13). The page is a shell; the values come from /api/settings.

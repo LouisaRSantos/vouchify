@@ -42,6 +42,7 @@ class RoleAndPermissionSeeder extends Seeder
         'roles.add' => ['Add roles', 'System'],
         'roles.edit' => ['Change what each role can do', 'System'],
         'logs.view' => ['View audit logs', 'System'],
+        'api.view' => ['View API logs', 'System'],
     ];
 
     /** @var array<string, array{string, list<string>|null, string, bool}> code => [name, default grants; null = all, description, staff?] */
