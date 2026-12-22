@@ -211,6 +211,13 @@ The reveal uses the same pattern, loaded only on the screen that needs it.
 - Customer screens (Home, Orders, Vouchers, the reveal) until customer sign-in is decided.
 - The phone's 3-step filing wizard (progress eggs, Back/Next dock) and the proof photos: slice 4d.
 
+## Scrollbars
+One design everywhere (page, dialogs, drawers, lists), set in `base.css` and `scrollbar.js`. Do not style a scrollbar anywhere else.
+- Mouse only (`pointer: fine`); phones keep their own. 0.6rem wide, thin rounded thumb, clear track, no arrows.
+- The thumb is clear until something scrolls: orange while scrolling, half orange fading out after 0.8 s. The space stays reserved.
+- An open dialog locks the page behind it; `--sb` pads the body so nothing shifts.
+- Hidden on purpose: the side nav and the sideways chip rows.
+
 ## CSS and assets
 - Plain CSS with custom properties, ported from the prototype. Tailwind is not used for pages.
 - Each slice ports only the CSS and components its screens use, into one built file.

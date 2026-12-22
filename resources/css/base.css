@@ -167,6 +167,38 @@ textarea:focus {
     }
 }
 
+/* thin brand scrollbars, mouse only (phones keep their own). The thumb is clear until something scrolls (scrollbar.js adds
+   .scr, then .sc2 as it fades); the space stays, so nothing shifts. Source: docs/design/prototype.html */
+@media (pointer: fine) {
+    ::-webkit-scrollbar { width: 0.6rem; height: 0.6rem; }
+    ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner { background: #0000; }
+    ::-webkit-scrollbar-thumb {
+        min-height: 2.5rem;
+        border: 0.14rem solid #0000;
+        border-radius: 1rem;
+        background: #0000;
+        background-clip: padding-box;
+    }
+    .scr::-webkit-scrollbar-thumb { background-color: #ff9a00; }
+    .sc2::-webkit-scrollbar-thumb { background-color: #ff9a0080; }
+    .scr::-webkit-scrollbar-thumb:hover,
+    ::-webkit-scrollbar-thumb:active { background-color: #e98300; }
+    html::-webkit-scrollbar-track { background: var(--sky); }
+    dialog::-webkit-scrollbar-track { margin-block: 1rem; }
+
+    @supports not selector(::-webkit-scrollbar) {
+        * { scrollbar-width: thin; scrollbar-color: #0000 #0000; }
+        .scr, html:has(> .scr) { scrollbar-color: #ff9a00 #0000; }
+        .sc2, html:has(> .sc2) { scrollbar-color: #ff9a0080 #0000; }
+    }
+}
+
+/* the page stays put behind an open dialog; the padding stops it shifting when its scrollbar goes (--sb is set by scrollbar.js) */
+html:has(dialog[open]) { overflow: hidden; }
+html:has(dialog[open]) body { padding-right: var(--sb, 0); }
+
 /* sign-in flood (prototype #flood): grows from the egg, then slides up off the next page */
 #flood {
     position: fixed;

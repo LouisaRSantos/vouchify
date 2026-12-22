@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { stopPulse } from './pulse.js';
+import './scrollbar.js';
 
 /*
  * The signed-in staff shell. The Blade page carries no data: this reads GET /api/me (name, role, the pages this

@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import './scrollbar.js';
 
 const loadScript = (src) =>
     new Promise((resolve, reject) => {
