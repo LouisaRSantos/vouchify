@@ -34,7 +34,7 @@ class LoginPageTest extends TestCase
         $this->assertMatchesRegularExpression('/<label for="email">\s*Email/', $html);
         $this->assertMatchesRegularExpression('/<input id="email" name="email" type="email"[^>]*required/', $html);
         $this->assertMatchesRegularExpression('/<label for="password">\s*Password/', $html);
-        $this->assertMatchesRegularExpression('/<input id="password" name="password" type="password"[^>]*required/', $html);
+        $this->assertMatchesRegularExpression('/<input id="password" name="password" :type="show[^>]*required/', $html); // type flips for the show/hide toggle
         $this->assertStringContainsString('Sign in', $html);
     }
 
