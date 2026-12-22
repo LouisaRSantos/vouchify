@@ -305,16 +305,22 @@ and Confirm password, "At least 8 characters.", the button "Set password and sig
 before anything is typed: a used, expired or unknown link says "Link not valid", the same message for all, and a "Go to sign in" button. A mismatch or a short
 password shows its message on the error line with red fields. A good submit bursts the egg and slides the flood in, as after a password sign-in. No name or any account detail is on the page.
 
-## Forgot password (slice 21c-2)
-`/forgot`, reached by the small underlined "Forgot password?" link under the password on the sign-in card (right-aligned). The login screen's look (egg, orange, white stub card), title
-"Forgot password". Step 1: "Enter your email and we will send you a 6-digit code.", Email, "Send code". Step 2 (the answer is the same for every email): "If that email has an account, we
-sent a code. It expires in N minutes." (N is the setting), Code (6 digits, spaced, one-time-code autofill), New password (eye) and Confirm password, "At least 8 characters.", "Set new password",
-and under it two small links: "Send a new code" (greyed with "in Ns" until the wait ends) and "Use a different email"; below the tear, "Back to sign in". Wrong, expired and locked codes show the
-same message on the error line with red fields. A good reset goes back to sign-in (no auto sign-in) with a green note on the error line: "Password changed. Sign in with your new password."
-(`/login?e=password_changed`, removed from the address after it is shown). The page holds no data and no account detail.
+## Forgot password (slice 21c-2; redesigned 2026-12-22, user's OK)
+A panel of the sign-in card (see Login), opened by the small underlined "Forgot password?" link under the password (right-aligned); `/forgot` opens the card on it. At the top a
+"‹ Sign in" chip (slides back) and "Step 1 of 2" / "Step 2 of 2"; then a coral round badge with a key and the title "Forgot password". Step 1: "Enter your email and we will send you a
+6-digit code.", Email, "Send code". Step 2 slides in from the right (the answer is the same for every email): a soft orange box "If that email has an account, we sent a code to
+l•••@example.com. It expires in N minutes." (N is the setting) with a "Change" link (back to step 1); Code as six boxes drawn over one real field (paste and one-time-code autofill
+work; the next box is outlined); New password (eye) and Confirm password; two live checks, "8+ characters" and "Passwords match", that turn green with a tick; "Set new password"; and
+centred under it "Send a new code" (greyed with "in Ns" until the wait ends). Wrong, expired and locked codes show the same message on the error line with red fields (the boxes turn
+red and shake). A good reset slides back to sign in (no auto sign-in, no reload) with a green note on the error line: "Password changed. Sign in with your new password." The page holds
+no data and no account detail.
 
 ## Set up your account (slice 30a)
-`/welcome`, for customers; the same page and steps as Forgot password (the Forgot password section above), same look, with these words: title "Set up your account", step 1 "Enter the email on your Shopify account and we will send you a 6-digit code to set your password.", step 2 "If that email is registered, we sent a code. It expires in N minutes." Its own endpoints (`/api/welcome`, `/api/welcome/reset`). It is reached by the small underlined link "New here? Set up your account", on the left of the "Forgot password?" link under the password (one row, space between; both links stay on one line at 390 px). The same page serves a customer who forgot their password.
+For customers; the same panel and steps as Forgot password (the section above), with these words: title "Set up your account" with a small "For Shopify customers" tag under it and
+the Vouchify egg on a cream badge, step 1 "Enter the email on your Shopify account and we will send you a 6-digit code to set your password.", step 2 "If that email is registered, we
+sent a code to …". Its own endpoints (`/api/welcome`, `/api/welcome/reset`); `/welcome` opens the card on it. It is reached by the small underlined link "New here? Set up your
+account", on the left of the "Forgot password?" link under the password (one row, space between; both links stay on one line at 390 px). The same panel serves a customer who forgot
+their password.
 
 The customer's nav (slice 31a, `pages.customer` in `config/pages.php`) is Home, Requests and Vouchers for now (top bar on a desktop, the phone bar with Me); Orders and the File egg join with slices 33 and 34. The customer Home is the egg wallet, below.
 
@@ -335,7 +341,10 @@ Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. 
 once, then stays open and turning. A click closes it into a whole egg; another click opens it again. (The
 prototype loops whole and open every 9 s; changed with the user's OK, 2026-12-21.) A white voucher-stub card on the right: dotted
 perforation with side notches, a white outlined "Continue with Google" pill (inline "G" logo) and an "or" rule above email and password (shown only when Google is set up), error line. On a phone the egg sits on top and the card is a
-compact bottom sheet, only as tall as its content (tighter than the prototype, user's OK 2026-12-21). After sign-in an orange circle floods the screen, then the app appears.
+compact bottom sheet, only as tall as its content (tighter than the prototype, user's OK 2026-12-21). After sign-in an orange circle floods the screen, then the app appears. The card holds three panels side by side: Sign in, Forgot password and Set up your account
+(user's request, 2026-12-22). Their links slide the card without a reload (the egg keeps turning): the new panel comes in from the right, Sign in comes back from the left, and the card's
+height eases to the new panel. The address follows (`/login`, `/forgot`, `/welcome`), so Back and a direct link work, and each opens the card on its panel. The tear and "Trouble
+signing in? Ask your admin." stay at the foot of every panel. Reduced motion: no slide.
 
 ## Components
 Pill button (yolk) and outlined button, 2px inputs, checkbox, switch, segmented control, card, sortable table,

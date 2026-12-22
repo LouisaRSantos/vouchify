@@ -365,6 +365,7 @@ export function startLoginEgg(cv, host, stub, still = false) {
         if (still) frame(last);
     });
     resize.observe(host);
+    resize.observe(stub); // the card changes height when it slides to Forgot password or Set up your account
     size();
     last = performance.now();
     // the first frame is drawn before the caller fades the canvas in

@@ -75,6 +75,11 @@ Alpine.data('signIn', () => ({
     ok: false, // the note is good news (green)
 
     init() {
+        addEventListener('password-changed', () => {
+            this.ok = true;
+            this.bad = false;
+            this.note = 'Password changed. Sign in with your new password.';
+        });
         // errors from /auth/google come back as /login?e=<code>; /login?e=password_changed follows a reset (slice 21c)
         const code = new URLSearchParams(location.search).get('e');
         if (code in googleErrors || code === 'password_changed') {
@@ -161,8 +166,8 @@ Alpine.data('setPassword', () => ({
 
 /*
  * Forgot password (slice 21c-2). Step 1 asks POST /api/forgot (the answer never says whether the email has an account);
- * step 2 sends email + code + new password to POST /api/forgot/reset, then the person goes back to sign in (not signed in
- * here). "Send a new code" waits `wait` seconds, as the server says.
+ * step 2 sends email + code + new password to POST /api/forgot/reset, then the card slides back to sign in (not signed in
+ * here) with a green note. "Send a new code" waits `wait` seconds, as the server says.
  */
 Alpine.data('forgot', (base = '/api/forgot') => ({
     step: 'email', // email | code
@@ -174,6 +179,13 @@ Alpine.data('forgot', (base = '/api/forgot') => ({
     left: 0, // seconds until a new code can be asked for
     minutes: 0,
     timer: null,
+    code: '',
+    pw: '',
+    pw2: '',
+
+    get masked() {
+        return this.email.trim().replace(/^(.)[^@]*(@.*)$/, '$1•••$2');
+    },
 
     async post(url, data) {
         const res = await fetch(url, {
@@ -220,10 +232,15 @@ Alpine.data('forgot', (base = '/api/forgot') => ({
         this.note = '';
         this.bad = false;
         try {
-            const { res, body, msg } = await this.post(base + '/reset', {
-                email: this.email, code: form.code.value.trim(), password: form.password.value, password_confirmation: form.confirm.value,
+            const { res, msg } = await this.post(base + '/reset', {
+                email: this.email, code: this.code, password: this.pw, password_confirmation: this.pw2,
             });
-            if (res.ok) return location.assign(body.redirect);
+            if (res.ok) {
+                this.other();
+                this.code = this.pw = this.pw2 = '';
+                this.busy = false;
+                return this.$dispatch('password-changed'); // the card slides to sign in; signIn shows the note
+            }
             this.bad = res.status === 422;
             this.note = msg;
         } catch {
@@ -237,6 +254,33 @@ Alpine.data('forgot', (base = '/api/forgot') => ({
         this.step = 'email';
         this.note = '';
         this.left = 0;
+    },
+}));
+
+/*
+ * The sign-in card: Sign in, Forgot password and Set up your account side by side. The links slide to a panel without a
+ * reload and put /forgot, /welcome or /login in the address, so Back and a direct link still work (docs/design.md, Login).
+ */
+Alpine.data('card', (start) => ({
+    p: start,
+
+    init() {
+        addEventListener('popstate', () => this.go(location.pathname.match(/\/(forgot|welcome)$/)?.[1] ?? 'login'));
+    },
+
+    go(p, url) {
+        if (p === this.p) return;
+        const track = this.$refs.track;
+        track.style.height = track.offsetHeight + 'px'; // from the old height to the new one, then back to auto
+        this.p = p;
+        if (url) history.pushState(null, '', url);
+        this.$nextTick(() => {
+            const panel = track.querySelector(`[data-p="${p}"]`);
+            document.title = panel.dataset.title;
+            track.style.height = panel.offsetHeight + 'px';
+            setTimeout(() => (track.style.height = ''), 450);
+            panel.querySelector('h2').focus({ preventScroll: true });
+        });
     },
 }));
 

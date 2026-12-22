@@ -46,12 +46,12 @@ Route::middleware('guest:web,customer')->group(function () {
 
 // Forgot password (slice 21c): an emailed code. Public, for people who are not signed in.
 Route::middleware(['guest:web,customer', 'no-store'])->group(function () {
-    Route::view('/forgot', 'auth.forgot')->name('forgot');
+    Route::view('/forgot', 'auth.login', ['panel' => 'forgot'])->name('forgot'); // the sign-in card, slid to Forgot password
     Route::post('/api/forgot', [ForgotPasswordController::class, 'send'])->middleware('throttle:5,1');
     Route::post('/api/forgot/reset', [ForgotPasswordController::class, 'reset'])->middleware('throttle:10,1');
 
     // Set up your account (slice 30a): the same page and code flow for customers, with its own endpoints, mail and table.
-    Route::view('/welcome', 'auth.forgot', ['welcome' => true])->name('welcome');
+    Route::view('/welcome', 'auth.login', ['panel' => 'welcome'])->name('welcome');
     Route::post('/api/welcome', [WelcomeController::class, 'send'])->middleware('throttle:5,1');
     Route::post('/api/welcome/reset', [WelcomeController::class, 'reset'])->middleware('throttle:10,1');
 });

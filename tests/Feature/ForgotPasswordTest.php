@@ -63,8 +63,9 @@ class ForgotPasswordTest extends TestCase
 
     public function test_the_pages_are_shells_with_no_queries_and_sign_in_links_to_forgot(): void
     {
-        $this->assertMaxQueries(0, fn () => $this->get('/forgot')->assertOk()->assertSee('Forgot password')->assertSee('x-data="forgot"', false));
-        $this->get('/login')->assertOk()->assertSee('Forgot password?')->assertSee(url('/forgot'), false);
+        // one page: the sign-in card holds all three panels, and the address says which one is shown first
+        $this->assertMaxQueries(0, fn () => $this->get('/forgot')->assertOk()->assertSee('<title>Forgot password · Vouchify</title>', false)->assertSee("card('forgot')", false)->assertSee('x-data="forgot"', false));
+        $this->assertMaxQueries(0, fn () => $this->get('/login')->assertOk()->assertSee("card('login')", false)->assertSee('Forgot password?')->assertSee(url('/forgot'), false)->assertSee('x-data="forgot"', false));
     }
 
     public function test_someone_signed_in_is_sent_home_from_the_forgot_page(): void

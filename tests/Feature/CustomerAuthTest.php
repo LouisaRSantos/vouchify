@@ -168,8 +168,8 @@ class CustomerAuthTest extends TestCase
 
     public function test_the_page_is_a_shell_and_the_sign_in_card_links_to_it(): void
     {
-        $this->assertMaxQueries(0, fn () => $this->get('/welcome')->assertOk()->assertSee('Set up your account')->assertSee("forgot('/api/welcome')"));
-        $this->get('/forgot')->assertOk()->assertSee('x-data="forgot"', false)->assertDontSee('Set up your account');
+        $this->assertMaxQueries(0, fn () => $this->get('/welcome')->assertOk()->assertSee('<title>Set up your account · Vouchify</title>', false)->assertSee("card('welcome')", false)->assertSee("forgot('/api/welcome')"));
+        $this->get('/forgot')->assertOk()->assertSee("card('forgot')", false)->assertDontSee("card('welcome')", false);
         $this->get('/login')->assertOk()->assertSee(url('/welcome'), false)->assertSee('New here? Set up your account');
     }
 
