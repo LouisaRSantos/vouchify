@@ -210,7 +210,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   Sign-ins are listed but are not changes, so the four totals leave them out. The sentence of an action is in `config/audit.php`; an action not listed there is shown from
   its name. The Before / After table is read from `meta.before` and `meta.after` (a value, or a list of values) and a request event's stage move. **Never put a secret,
   token or password in `meta`**: it is shown to every admin. The list has no write route: no edit and no delete, for anyone.
-- **API log (slice 24a, user's decisions 2026-12-22; the screen is 24b, Retry 24c).** `api_logs` holds one row per call Vouchify makes to Shopify, the ERP or email,
+- **API log (slice 24a, user's decisions 2026-12-22; the screen is 24b; Retry, 24c, is not wanted yet).** `api_logs` holds one row per call Vouchify makes to Shopify, the ERP or email,
   written by `App\Support\ApiLog` from the code that makes the call, in jobs only (a page never calls out, so it never writes one). Never updated or deleted, **not even
   after 90 days** (user's decision: it is history). Shopify: `Shopify::graphql()` writes a row per HTTP attempt (a 401 retry is two rows), the token fetch writes
   "Get access key"; each Shopify method names its call, and a job that knows the request calls `$shopify->about($requestId)`. A 200 whose answer holds `userErrors`
@@ -356,8 +356,8 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
     password is kept until a new one is set.
   - *Audit logs (23), answered 2026-12-22:* merged list, sign-ins under Users, kinds as in Logging above, `sync_runs` left out. Still open (23b): the export size cap and format (proposed: CSV, 5,000 rows of the filtered period, the export itself logged).
   - *API logs (24), answered 2026-12-22:* never deleted (no prune job); ERP: one row per BOS read; the recipient address is stored. Built as 24a (the table and the
-    writers, see Logging), 24b (the screen, `api.view`) and 24c (Retry, `api.retry`). Still open for 24c: which failed calls get a Retry button
-    (proposed: a failed voucher, and the usage, customers and items syncs; Retry means "queue the job again", never a raw replay).
+    writers, see Logging), 24b (the screen, `api.view`); 24c (Retry, `api.retry`) is **not wanted yet** (user, 2026-12-22): the API logs are a log only. If it is asked
+    for, its proposal is in `docs/progress.md`, slice 24c.
 - **Role views (slices 25 to 35, asked 2026-12-22).** Answer the one that touches the slice you start:
   - *RA records (28):* list only RA requests Vouchify made, or also RA returns that made no request (needs RA to send them)?
   - *Customer sign-in (30):* same item as above. Also: the Customer role exists (slice 22a) and its three boxes are editable on the Roles screen.

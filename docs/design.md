@@ -254,7 +254,7 @@ Time ("Today" or "Yesterday" or the date, and the time, in Manila), System (an i
 and email have no HTTP code, so just `OK` or `Error`; a Shopify 200 that failed is `Error`), Took (ms) and the request number (a link that opens the request popup). A failed row has a red edge. 100 rows, then **Show 50 more**
 under "Showing 100 of N calls." (500 at most; the same as Audit logs). A row opens a drawer (a bottom sheet on a phone): the system and time, "Succeeded or Failed in N ms", Endpoint, Result, Request, the note
 "Shopify answered 200 but sent back userErrors, so Vouchify counts it as failed." when it applies, **Sent** and **Received** as pretty JSON, and "Keys, secrets and full customer IDs are masked (•••) before a call is
-logged." No Edit, Delete or Retry (Retry is slice 24c). On a phone a row is two lines (the call and the result, then the time and how long it took) and the chips sit tighter so all five show.
+logged." No Edit, Delete or Retry (Retry, slice 24c, is not wanted yet: the screen is a log only). On a phone a row is two lines (the call and the result, then the time and how long it took) and the chips sit tighter so all five show.
 
 ## The staff Home
 Home for staff without `dashboard.view` (Account Specialist, Logistics; the prototype's `staff()`, slice 25). `home.blade.php` with the same `reqs` component as
