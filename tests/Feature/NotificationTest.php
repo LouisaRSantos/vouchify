@@ -220,13 +220,82 @@ class NotificationTest extends TestCase
 
     public function test_who_has_a_bell(): void
     {
-        $this->assertTrue($this->as($this->user('account_specialist'))->getJson('/api/me')->json('bell'));
-
-        foreach (['logistics', 'admin'] as $role) {
-            $me = $this->as($this->user($role));
-            $this->assertFalse($me->getJson('/api/me')->json('bell'), $role);
-            $me->getJson('/api/notifications')->assertOk()->assertJsonPath('items', [])->assertJsonPath('unread', 0);
+        foreach (['account_specialist', 'logistics'] as $role) {
+            $this->assertTrue($this->as($this->user($role))->getJson('/api/me')->json('bell'), $role);
         }
+
+        // the admin's list is slice 27c
+        $me = $this->as($this->user('admin'));
+        $this->assertFalse($me->getJson('/api/me')->json('bell'));
+        $me->getJson('/api/notifications')->assertOk()->assertJsonPath('items', [])->assertJsonPath('unread', 0);
+    }
+
+    public function test_logistics_hears_an_endorsement_in_words_that_follow_the_stage(): void
+    {
+        $lg = $this->user('logistics');
+        $as = $this->user('account_specialist');
+        $other = $this->user('account_specialist');
+        // every request, not only one account specialist's
+        foreach ([['endorsed', $as], ['approved', $as], ['issued', $other], ['used', $other], ['filed', $as], ['returned', $as]] as [$stage, $owner]) {
+            $this->event($this->make($owner, ['stage' => $stage, 'endorsed_by' => $as->id]), 'endorsed', 'staff', $as->id);
+        }
+        $this->event($this->make($as, ['stage' => 'rejected']), 'endorsed', 'staff', $as->id); // closed: nothing is left to do
+        $this->event($this->make($as, ['stage' => 'covered']), 'endorsed', 'staff', $as->id);
+
+        $me = $this->as($lg);
+        $items = $this->assertMaxQueries(3, fn () => $me->getJson('/api/notifications')->assertOk()->json('items'));
+        $this->assertSame(['RTV-6-6 went back for a fix', 'RTV-5-5 went back for a fix', 'RTV-4-4 is approved', 'RTV-3-3 is approved', 'RTV-2-2 is approved', 'Ready for a DR check'], array_column($items, 'title'));
+        $this->assertSame(['', '', 'g', 'g', 'g', ''], array_column($items, 'tone'));
+        $this->assertSame('RTV-1-1 · MARIA SANTOS · 5 pcs, wrong sku delivered', $items[5]['sub']);
+        $this->assertSame(6, $this->as($lg)->getJson('/api/notifications')->json('unread'));
+    }
+
+    public function test_logistics_hears_only_the_latest_endorsement_of_a_request(): void
+    {
+        $as = $this->user('account_specialist');
+        $r = $this->make($as, ['stage' => 'endorsed']);
+        $this->event($r, 'endorsed', 'staff', $as->id, null, null, now()->subHours(3));
+        $this->event($r, 'sent_back', 'staff', $this->user('logistics')->id, null, null, now()->subHours(2));
+        $newest = $this->event($r, 'endorsed', 'staff', $as->id, null, null, now()->subHour());
+
+        $items = $this->as($this->user('logistics'))->getJson('/api/notifications')->json('items');
+        $this->assertSame([$newest], array_column($items, 'id'));
+    }
+
+    public function test_logistics_does_not_hear_what_the_account_specialist_hears(): void
+    {
+        $as = $this->user('account_specialist');
+        $r = $this->make($as);
+        foreach (['filed', 'fixed', 'sent_back', 'approved'] as $action) {
+            $this->event($r, $action, 'staff', $as->id);
+        }
+        $this->event($this->make(null, ['source' => 'ra']), 'filed', 'system');
+        $lg = $this->user('logistics');
+        $this->event($r, 'endorsed', 'staff', $lg->id); // never one it did itself
+
+        $this->as($lg)->getJson('/api/notifications')->assertOk()->assertJsonPath('items', [])->assertJsonPath('unread', 0);
+    }
+
+    public function test_the_account_specialist_does_not_hear_endorsements(): void
+    {
+        $as = $this->user('account_specialist');
+        $this->event($this->make($as, ['stage' => 'endorsed']), 'endorsed', 'staff', $this->user('account_specialist')->id);
+
+        $this->as($as)->getJson('/api/notifications')->assertOk()->assertJsonPath('items', []);
+    }
+
+    public function test_a_custom_role_gets_the_list_its_permissions_describe(): void
+    {
+        $role = Role::create(['code' => 'checker', 'name' => 'Checker', 'is_system' => false]);
+        $perm = fn (string $code) => DB::table('permissions')->where('code', $code)->value('id');
+        foreach (['requests.view', 'requests.every', 'requests.approve'] as $code) {
+            DB::table('role_permissions')->insert(['role_id' => $role->id, 'permission_id' => $perm($code)]);
+        }
+        $user = User::factory()->create(['role_id' => $role->id]);
+        Role::forgetCache($role->id);
+        Role::cached($role->id);
+
+        $this->assertTrue($this->as($user)->getJson('/api/me')->json('bell'));
     }
 
     public function test_a_signed_out_person_is_refused(): void

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vouchify: notifications on a phone (sample, slice 27a)</title>
+<style>
+@font-face { font-family: Anybody; font-weight: 100 900; font-stretch: 50% 150%; src: url(../../node_modules/@fontsource-variable/anybody/files/anybody-latin-wdth-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 200 800; src: url(../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2) format('woff2'); }
+:root {
+    color-scheme: light dark;
+    --sky: light-dark(#f6f3ef, #1b1410); --sheet: light-dark(#fff, #2a2019); --soft: light-dark(#fbf2e5, #3a2c21);
+    --ink: light-dark(#2b1a0d, #f8f1ea); --mute: light-dark(#6f5d50, #cbbbad); --line: light-dark(#2b1a0d24, #f8f1ea2b);
+    --yolk: #ff9a00; --rim: light-dark(#ebe2d8, #ffffff14);
+    --sh: 0 1px 2px light-dark(#3b28150f, #0006), 0 12px 28px -16px light-dark(#6b431847, #000c);
+    --disp: Anybody, 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+:root[data-theme='light'] { color-scheme: light; } :root[data-theme='dark'] { color-scheme: dark; }
+* { box-sizing: border-box; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+body { margin: 0; font: 16px/1.4 'Plus Jakarta Sans', system-ui, sans-serif; background: light-dark(#e8e0d6, #0d0907); color: var(--ink); }
+.ic { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* the phone: a 390 x 800 frame on a wide screen, the whole screen on a real phone */
+.wrap { display: flex; flex-wrap: wrap; gap: 2rem; justify-content: center; align-items: flex-start; padding: 1.5rem; }
+.phone { position: relative; width: 390px; height: 800px; overflow: hidden; border-radius: 2.2rem; background: var(--sky); box-shadow: 0 0 0 10px #151110, 0 30px 60px -20px #000a; contain: layout paint; }
+@media (max-width: 440px) { .wrap { padding: 0; } .phone { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; } .side { display: none; } }
+
+/* top bar */
+.top { display: flex; align-items: center; gap: .6rem; height: 3.9rem; padding: .5rem 1rem; background: var(--sheet); border-bottom: 1px solid var(--rim); }
+.top b { font: 900 1.25rem/1 var(--disp); font-stretch: 140%; }
+.top .sp { flex: 1; }
+.bell { position: relative; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; }
+.bell:active, .bell.open { background: var(--soft); }
+.bell .cnt { position: absolute; top: .15rem; right: .05rem; min-width: 1.2rem; height: 1.2rem; padding: 0 .3rem; border-radius: 1rem; background: var(--yolk); box-shadow: 0 0 0 2px var(--sheet); color: #2b1a0d; font: 800 .72rem/1.2rem 'Plus Jakarta Sans'; font-style: normal; text-align: center; }
+.bell .cnt[hidden] { display: none; }
+.bell.ring .ic { animation: ring .9s cubic-bezier(.36,.07,.19,.97); transform-origin: 50% 12%; }
+.bell.ring .cnt { animation: pop .45s cubic-bezier(.34,1.56,.64,1); }
+@keyframes ring { 0%,100% { rotate: 0deg } 15% { rotate: 14deg } 30% { rotate: -12deg } 45% { rotate: 8deg } 60% { rotate: -5deg } 75% { rotate: 2deg } }
+@keyframes pop { from { scale: .4 } }
+.av { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 50%; background: #ffcf8a; color: #2b1a0d; font: 700 .875rem 'Plus Jakarta Sans'; }
+
+/* a little page behind, so the toast has something to float over */
+.page { padding: 1rem; }
+.page h1 { margin: 0 0 .8rem; font: 900 1.7rem/1.1 var(--disp); font-stretch: 140%; }
+.chips { display: flex; gap: .5rem; margin-bottom: 1rem; overflow: hidden; }
+.chips span { padding: .5rem .8rem; border-radius: 1rem; background: var(--sheet); font-weight: 600; font-size: .9rem; white-space: nowrap; box-shadow: var(--sh); }
+.row { display: flex; gap: .8rem; align-items: center; padding: .9rem; margin-bottom: .6rem; border-radius: 1rem; background: var(--sheet); box-shadow: var(--sh); }
+.row i { width: 2.4rem; height: 2.4rem; border-radius: 50%; background: #ffcf8a; flex: none; }
+.row div { flex: 1; } .row b { display: block; font-size: .9rem; } .row small { color: var(--mute); font-size: .78rem; }
+
+/* bottom bar with the egg */
+.bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5.2rem; display: flex; justify-content: space-around; align-items: flex-end; padding: 0 .4rem .7rem; background: var(--sheet); border-top: 1px solid var(--rim); }
+.bar span { display: grid; justify-items: center; gap: .15rem; width: 4.4rem; font-size: .75rem; font-weight: 600; color: var(--mute); }
+.bar span.on { color: var(--ink); font-weight: 800; }
+.bar .egg { display: grid; place-items: center; width: 3.6rem; height: 3.6rem; margin-bottom: 1.1rem; border-radius: 50%; background: var(--yolk); color: #2b1a0d; box-shadow: 0 0 0 .5rem var(--sheet); }
+
+/* ---------- the toast, as the approved sample ---------- */
+#notes { position: absolute; top: 4.4rem; left: 50%; translate: -50% 0; z-index: 30; width: min(21rem, calc(100% - 1.5rem)); pointer-events: none; }
+.nt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .55rem; align-items: center; margin-bottom: .45rem; padding: .5rem .35rem .5rem .5rem; border: 1px solid var(--rim); border-radius: .75rem; background: var(--sheet); box-shadow: var(--sh); cursor: pointer; pointer-events: auto; animation: nt-in .35s cubic-bezier(.22,1,.36,1) both, nt-life 3s .35s cubic-bezier(.55,0,.85,.45) forwards; }
+.nt:active { animation: none; opacity: 1; }
+@keyframes nt-in { from { opacity: 0; translate: 0 -.5rem; scale: .96 } }
+@keyframes nt-life { 0%, 30% { opacity: 1 } 100% { opacity: 0 } }
+.pic { display: grid; place-items: center; flex: none; width: 2.1rem; height: 2.1rem; border-radius: .65rem; background: var(--soft); color: #c96f00; }
+.pic .ic { width: 1.1rem; height: 1.1rem; }
+.pic.w { background: light-dark(#ffe7ea, #4a2328); color: light-dark(#c2304a, #ff9fab); }
+.pic.g { background: light-dark(#e3f4e8, #1d3a26); color: light-dark(#1f7a3f, #7fd69b); }
+.nt .pic { width: 1.75rem; height: 1.75rem; border-radius: .55rem; } .nt .pic .ic { width: 1rem; height: 1rem; }
+.nt b, .nt small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt b { font-size: .8rem; font-weight: 700; line-height: 1.3; } .nt small { color: var(--mute); font-size: .72rem; line-height: 1.3; }
+.nt .x { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; color: var(--mute); opacity: .6; }
+.nt .x .ic { width: .85rem; height: .85rem; stroke-width: 2.2; }
+
+/* ---------- the bell's bottom sheet ---------- */
+.shade { position: absolute; inset: 0; z-index: 40; background: #2b1a0d4d; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 88%; display: flex; flex-direction: column; border-radius: 1.5rem 1.5rem 0 0; background: var(--sheet); box-shadow: 0 -1rem 3rem #2b1a0d40, 0 0 0 1px var(--line); transform: translateY(100%); transition: transform .32s cubic-bezier(.22,1,.36,1); }
+.open-sheet .shade { opacity: 1; pointer-events: auto; } .open-sheet .sheet { transform: none; }
+.nh { display: flex; align-items: center; justify-content: space-between; padding: .85rem 1rem .6rem; border-bottom: 1px solid var(--rim); }
+.nh h2 { margin: 0; font: 900 1rem/1.2 var(--disp); font-stretch: 130%; }
+.nh button { color: #c96f00; font-size: .8125rem; font-weight: 700; }
+.nl { margin: 0; padding: .3rem .4rem .8rem; overflow-y: auto; list-style: none; }
+.nl h3 { margin: .5rem .6rem .2rem; color: var(--mute); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
+.nl ul { margin: 0; padding: 0; list-style: none; }
+.nl li > button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .7rem; align-items: center; width: 100%; padding: .6rem; border-radius: .8rem; text-align: left; }
+.nl li > button:active { background: var(--soft); }
+.nl b { display: block; font-size: .875rem; font-weight: 700; line-height: 1.3; } .nl li:not(.un) b { font-weight: 600; }
+.nl small { display: block; color: var(--mute); font-size: .78rem; line-height: 1.35; }
+.nl .dot { width: .55rem; height: .55rem; border-radius: 50%; } .nl .un .dot { background: var(--yolk); }
+.blank { display: grid; justify-items: center; gap: .2rem; padding: 1.6rem 1rem 2rem; text-align: center; } .blank svg { width: 3.2rem; margin-bottom: .4rem; } .blank h2 { margin: 0; font-size: 1rem; } .blank p { margin: 0; color: var(--mute); font-size: .875rem; }
+[hidden] { display: none !important; }
+
+/* ---------- demo controls (not part of the proposal) ---------- */
+.side { width: min(24rem, 100%); }
+.side h1 { margin: 0 0 .4rem; font: 900 1.4rem/1.15 var(--disp); font-stretch: 140%; }
+.side p { margin: 0 0 1rem; color: var(--mute); font-size: .95rem; }
+.card { margin-bottom: 1rem; padding: 1rem 1.1rem; border-radius: 1rem; background: var(--sheet); box-shadow: var(--sh); }
+.card h2 { margin: 0 0 .6rem; color: var(--mute); font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; }
+.btns { display: flex; flex-wrap: wrap; gap: .5rem; }
+.btn { padding: .6rem .85rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--sheet); font-weight: 600; font-size: .85rem; }
+.btn.on { background: var(--yolk); border-color: var(--yolk); color: #2b1a0d; }
+.card ul { margin: 0; padding-left: 1.1rem; color: var(--mute); font-size: .88rem; } .card li + li { margin-top: .3rem; }
+@media (prefers-reduced-motion: reduce) { .nt { animation: nt-life 3s linear forwards; } .bell.ring .ic, .bell.ring .cnt { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="phone" id="phone">
+    <div class="top">
+        <b>Vouchify</b><span class="sp"></span>
+        <button class="bell" id="bell" type="button" aria-label="Notifications"><svg class="ic" viewBox="0 0 24 24"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21.300h4"/></svg><i class="cnt" id="cnt" hidden></i></button>
+        <span class="av">AS</span>
+    </div>
+
+    <div class="page">
+        <h1>2 requests waiting for you</h1>
+        <div class="chips"><span>2 Needs you</span><span>2 To verify</span><span>0 Logistics</span></div>
+        <div class="row"><i></i><div><b>MARIA SANTOS</b><small>RTV-45502-37692 · 12 pcs</small></div></div>
+        <div class="row"><i></i><div><b>JUAN DELA CRUZ</b><small>RTV-45501-37691 · 6 pcs</small></div></div>
+        <div class="row"><i></i><div><b>ANA REYES</b><small>RTV-45498-37650 · 4 pcs</small></div></div>
+    </div>
+
+    <div class="bar">
+        <span class="on">Home</span><span>Requests</span>
+        <b class="egg"><svg class="ic" viewBox="0 0 24 24"><path d="M11 4a7 7 0 1 0 .01 0M16 16l5 5"/></svg></b>
+        <span>Vouchers</span><span>More</span>
+    </div>
+
+    <div id="notes" role="status" aria-live="polite"></div>
+    <div class="shade" id="shade"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-label="Notifications">
+        <div class="nh"><h2>Notifications</h2><button type="button" id="readall">Mark all as read</button></div>
+        <ul class="nl" id="list"></ul>
+        <div class="blank" id="blank" hidden>
+            <svg viewBox="0 0 60 72"><circle cx="30" cy="36" r="26" fill="#ff9a00"/><path d="M56 36A26 26 0 0 1 10 52.600 26 26 0 0 0 51.500 21.500 26 26 0 0 1 56 36Z" fill="#e98300"/><ellipse cx="19" cy="25" rx="3.200" ry="6" transform="rotate(40 19 25)" fill="#ffc877"/></svg>
+            <h2>Nothing yet</h2><p>Updates on your requests show up here.</p>
+        </div>
+    </div>
+</div>
+
+<div class="side">
+    <h1>Notifications on a phone</h1>
+    <p>This is how the bell, the toast and the list look on a phone screen (390 px wide). Tap the buttons, then tap the bell in the phone.</p>
+    <div class="card">
+        <h2>Send a notification</h2>
+        <div class="btns">
+            <button class="btn" data-k="filed">New request</button>
+            <button class="btn" data-k="ra">New from RA</button>
+            <button class="btn" data-k="fixed">Customer fixed</button>
+            <button class="btn" data-k="back">Logistics returned</button>
+            <button class="btn" data-k="ok">Approved</button>
+            <button class="btn" data-k="auto">Auto validated</button>
+            <button class="btn" data-k="many">Five at once</button>
+        </div>
+    </div>
+    <div class="card">
+        <h2>View</h2>
+        <div class="btns">
+            <button class="btn on" id="snd">Sound on</button>
+            <button class="btn" data-theme="light">Light</button><button class="btn" data-theme="dark">Dark</button><button class="btn" data-theme="auto">Auto</button>
+        </div>
+    </div>
+    <div class="card">
+        <h2>On a phone</h2>
+        <ul>
+            <li>The bell sits in the top bar, beside the avatar. There is no Alerts tab: the bottom bar is full.</li>
+            <li>The toast drops in centred under the top bar, stays full for about a second and fades away in 3 seconds. Tap it to open the request, × to close it.</li>
+            <li>Tapping the bell opens a bottom sheet: New and Earlier, an orange dot for unread, <b>Mark all as read</b>. Tap outside to close.</li>
+            <li>The chime plays once per check. A phone allows sound only after you have tapped something on the page, which always happens after sign-in.</li>
+            <li>Toasts and sound only happen while the app is open on the screen. Closed or in the background, nothing reaches the phone (that would be push notifications, a separate slice).</li>
+        </ul>
+    </div>
+</div>
+</div>
+
+<script>
+const IC = {
+    requests: 'M7 3.500h7l5 5V18.500a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM14 3.500v5h5M9 13h6M9 16.500h4',
+    ras: 'M3.500 8 12 4l8.500 4v8.500L12 20.500l-8.500-4zM3.500 8l8.500 4 8.500-4M12 12v8.500',
+    reasons: 'M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3', peso: 'M8 20V5h5a4 4 0 0 1 0 8H8M5 7.800h14M5 10.500h14',
+    bolt: 'M13 3 5 13.500h6L10 21l8.500-10.500H12z', bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21.300h4', x: 'M6 6l12 12M18 6 6 18',
+};
+const SAMPLES = {
+    filed: ['', 'requests', 'New request from JUAN DELA CRUZ', 'RTV-45500-37690 · 12 pcs, returned breakages'],
+    ra: ['', 'ras', 'New from RA: BF MARIKINA', 'RTV-45512-37711-RA · 30 pcs'],
+    fixed: ['', 'requests', 'ANA REYES fixed RTV-45498-37650', '6 pcs, un-served'],
+    back: ['w', 'reasons', 'Logistics returned RTV-45490-37602', 'Pieces do not match the DR.'],
+    ok: ['g', 'peso', 'RTV-45488-37590 was approved', 'MARIA SANTOS · ₱1,240.00'],
+    auto: ['', 'bolt', 'RTV-45485-37577 was auto validated', 'BF CAINTA · ₱360.00'],
+};
+const $ = (s) => document.querySelector(s), phone = $('#phone');
+const svg = (d) => `<svg class="ic" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let items = [{ id: 1, s: SAMPLES.filed, ago: 'Yesterday', un: false }, { id: 2, s: SAMPLES.ok, ago: '2 days ago', un: false }], nid = 2, sound = true, ctx;
+
+function draw() {
+    const un = items.filter((i) => i.un).length, c = $('#cnt');
+    c.hidden = !un; c.textContent = un > 9 ? '9+' : un;
+    const row = (i) => `<li class="${i.un ? 'un' : ''}"><button type="button" data-id="${i.id}"><span class="pic ${i.s[0]}">${svg(IC[i.s[1]])}</span><span><b>${esc(i.s[2])}</b><small>${esc(i.s[3])}</small><small>${i.ago}</small></span><i class="dot"></i></button></li>`;
+    const g = (h, l) => (l.length ? `<li><h3>${h}</h3><ul>${l.map(row).join('')}</ul></li>` : '');
+    $('#list').innerHTML = g('New', items.filter((i) => i.un)) + g('Earlier', items.filter((i) => !i.un));
+    $('#list').hidden = !items.length; $('#blank').hidden = !!items.length;
+    $('#readall').hidden = !un;
+}
+function chime() {
+    if (!sound) return;
+    ctx ??= new AudioContext(); ctx.resume?.();
+    const t = ctx.currentTime;
+    [[1318.5, 0], [1760, .09]].forEach(([f, d]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.08, t + d + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d + .32);
+        o.connect(g).connect(ctx.destination); o.start(t + d); o.stop(t + d + .34);
+    });
+}
+function drop(el) {
+    if (el.dataset.gone) return; el.dataset.gone = 1;
+    const h = el.offsetHeight; el.style.cssText += ';opacity:0;animation:none;overflow:hidden';
+    el.animate([{ height: h + 'px' }, { height: '0px', marginBottom: '-.45rem', paddingTop: 0, paddingBottom: 0, borderWidth: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
+    setTimeout(() => el.remove(), 200);
+}
+function toast(s, id) {
+    const el = document.createElement('div'); el.className = 'nt'; el.tabIndex = 0;
+    el.innerHTML = `<span class="pic ${s[0]}">${svg(IC[s[1]])}</span><span><b>${esc(s[2])}</b><small>${esc(s[3])}</small></span><button class="x" type="button" aria-label="Close">${svg(IC.x)}</button>`;
+    el.querySelector('.x').onclick = (e) => { e.stopPropagation(); drop(el); };
+    el.onclick = () => { drop(el); if (id) { read(id); openSheet(); } else openSheet(); };
+    while ($('#notes').children.length >= 3) $('#notes').firstElementChild.remove();
+    $('#notes').append(el);
+    setTimeout(() => drop(el), 3350);
+}
+function send(k) {
+    const n = k === 'many' ? 5 : 1, made = [];
+    for (let i = 0; i < n; i++) { const s = k === 'many' ? Object.values(SAMPLES)[i] : SAMPLES[k]; items.unshift({ id: ++nid, s, ago: 'Just now', un: true }); made.push(items[0]); }
+    draw();
+    if (n > 3) toast(['', 'bell', `${n} new notifications`, `${made[n - 1].s[2]}, and ${n - 1} more`]); else made.forEach((m) => toast(m.s, m.id));
+    chime();
+    const b = $('#bell'); b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring');
+}
+function read(id) { const i = items.find((x) => x.id === id); if (i) i.un = false; draw(); }
+function openSheet() { phone.classList.add('open-sheet'); $('#bell').classList.add('open'); }
+function closeSheet() { phone.classList.remove('open-sheet'); $('#bell').classList.remove('open'); }
+
+$('#bell').onclick = () => (phone.classList.contains('open-sheet') ? closeSheet() : openSheet());
+$('#shade').onclick = closeSheet;
+$('#readall').onclick = () => { items.forEach((i) => (i.un = false)); draw(); };
+$('#list').onclick = (e) => { const b = e.target.closest('button[data-id]'); if (b) { read(+b.dataset.id); closeSheet(); } };
+document.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => send(b.dataset.k)));
+$('#snd').onclick = (e) => { sound = !sound; e.target.classList.toggle('on', sound); e.target.textContent = sound ? 'Sound on' : 'Sound off'; if (sound) chime(); };
+document.querySelectorAll('[data-theme]').forEach((b) => (b.onclick = () => { const v = b.dataset.theme; v === 'auto' ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = v); }));
+draw();
+</script>
+</body>
+</html>

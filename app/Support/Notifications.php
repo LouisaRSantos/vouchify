@@ -21,14 +21,24 @@ class Notifications
     private const KEEP_IDS = 50;
 
     /**
-     * The event actions this person hears, or [] when they have no bell. An account specialist: can endorse, sees only their own.
+     * The event actions this person hears, or [] when they have no bell. By permission, never by role name:
+     *  - endorse, not every: an account specialist (27a), who sees only their own requests;
+     *  - approve and every, not endorse: Logistics (27b), who hears what is endorsed to it;
+     *  - endorse and every: the admin (27c, not built yet, so no bell).
      *
      * @return list<string>
      */
     public static function kinds(User $user): array
     {
-        if ($user->hasPermission('requests.view') && $user->hasPermission('requests.endorse') && ! $user->hasPermission('requests.every')) {
+        $can = fn (string $code) => $user->hasPermission($code);
+        if (! $can('requests.view')) {
+            return [];
+        }
+        if ($can('requests.endorse') && ! $can('requests.every')) {
             return ['filed', 'fixed', 'sent_back', 'approved'];
+        }
+        if ($can('requests.approve') && $can('requests.every') && ! $can('requests.endorse')) {
+            return ['endorsed'];
         }
 
         return [];
@@ -63,10 +73,16 @@ class Notifications
             ->where('e.created_at', '>=', $cutoff)
             ->whereIn('e.action', $kinds)
             ->whereRaw("not (e.actor_type = 'staff' and e.actor_id = ?)", [$user->id])
-            ->where(VoucherRequest::mine($user->id, 'r.'))
+            // whoever sees every request hears every request; anyone else only their own (and the unassigned RA ones)
+            ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id, 'r.')))
+            // an endorsement: only the latest one of a request (a request sent back and endorsed again is one notice), and
+            // none once the request is closed (rejected, covered): nothing is left for the person to do
+            ->when(in_array('endorsed', $kinds, true), fn ($q) => $q
+                ->whereRaw("(e.action != 'endorsed' or e.id = (select max(x.id) from request_events x where x.request_id = e.request_id and x.action = 'endorsed'))")
+                ->whereRaw("not (e.action = 'endorsed' and r.stage in ('rejected', 'covered'))"))
             ->orderByDesc('e.id')
             ->limit(self::LIMIT)
-            ->get(['e.id', 'e.action', 'e.actor_type', 'e.note', 'e.meta', 'e.created_at', 'r.id as request_id', 'r.ticket_no', 'r.pcs_claimed', 'r.source', 'c.name as customer', 'it.name as issue']);
+            ->get(['e.id', 'e.action', 'e.actor_type', 'e.note', 'e.meta', 'e.created_at', 'r.id as request_id', 'r.ticket_no', 'r.pcs_claimed', 'r.source', 'r.stage', 'c.name as customer', 'it.name as issue']);
 
         $items = [];
         foreach ($rows as $e) {
@@ -106,6 +122,10 @@ class Notifications
         $peso = $amount !== null ? ' · ₱'.number_format((float) $amount, 2) : ''; // display only; the amount stays a string everywhere else
 
         return match (true) {
+            // Logistics (27b): the words follow where the request is now
+            $e->action === 'endorsed' && $e->stage === 'endorsed' => ['tone' => '', 'icon' => 'logistics', 'title' => 'Ready for a DR check', 'sub' => "{$ticket} · {$e->customer} · {$what}"],
+            $e->action === 'endorsed' && in_array($e->stage, ['approved', 'issued', 'used'], true) => ['tone' => 'g', 'icon' => 'peso', 'title' => "{$ticket} is approved", 'sub' => "{$e->customer} · {$what}"],
+            $e->action === 'endorsed' => ['tone' => '', 'icon' => 'reasons', 'title' => "{$ticket} went back for a fix", 'sub' => "{$e->customer} · {$what}"],
             $e->action === 'filed' && $e->source === 'ra' => ['tone' => '', 'icon' => 'ras', 'title' => "New from RA: {$e->customer}", 'sub' => "{$ticket} · {$e->pcs_claimed} pcs"],
             $e->action === 'filed' => ['tone' => '', 'icon' => 'requests', 'title' => "New request from {$e->customer}", 'sub' => "{$ticket} · {$what}"],
             $e->action === 'fixed' => ['tone' => '', 'icon' => 'requests', 'title' => "{$e->customer} fixed {$ticket}", 'sub' => $what],

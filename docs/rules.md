@@ -202,11 +202,15 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - A notification is never stored as its own row: it is a `request_events` row, read through the person's own view of requests (`VoucherRequest::mine`, so an
   Account Specialist hears only their own requests and the unassigned RA ones). Never one about the person's own action (`actor_type = staff` and `actor_id` = them),
   newest 20, from the last 6 days (`App\Support\Notifications`). Who hears what is decided there by permission, never by role name: the **Account Specialist list**
-  is for someone who holds `requests.view` and `requests.endorse` but not `requests.every`. Logistics (27b), Admin (27c) and customers (35) have no bell until
-  their lists are added; `/api/me` `bell` says whether a person has one.
+  is for someone who holds `requests.view` and `requests.endorse` but not `requests.every`; the **Logistics list** (27b) is for `requests.view`, `requests.approve` and `requests.every` but not
+  `requests.endorse`; a person with `endorse` and `every` (the admin, 27c) and customers (35) have no bell until their lists are added. `/api/me` `bell` says whether a person has one.
+  Someone who holds `requests.every` hears every request; anyone else only their own.
 - The Account Specialist hears: `filed` ("New request from NAME", or "New from RA: NAME" for an RA request), `fixed` ("NAME fixed RTV-..."), `sent_back` ("Logistics
   returned RTV-...", with the remarks), `approved` by a person ("RTV-... was approved", with the amount) and `approved` by the system ("was auto validated"). Not endorsements,
   covers, voucher codes, emails or imports.
+- Logistics (27b, user's decisions 2026-12-22) hears only `endorsed`, and the words follow where the request is now: still `endorsed` = **Ready for a DR check**; `approved`, `issued` or `used` = "RTV-... is approved";
+  `filed` (sent back) or `returned` = "RTV-... went back for a fix"; `rejected` or `covered` = not shown (nothing is left to do). Only the latest endorsement of a request counts, so a request sent back and
+  endorsed again is one notice. It does not hear filings, RA starts, fixes or approvals.
 - Stored: only what a person has read, on their `users` row (`notes_read_at`: everything up to then; `notes_read_ids`: single ones opened, the newest 50). A person who
   never read anything has the last 6 days unread. `POST /api/notifications/read` takes `{all: true}` or `{id}`; the id is only an event number in that person's own marker,
   so it is not checked against the events (it costs nothing and can only change their own bell).

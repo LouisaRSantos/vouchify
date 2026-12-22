@@ -18,6 +18,7 @@ const EVENTS = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
 export const ICONS = {
     bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21.300h4',
     requests: 'M7 3.500h7l5 5V18.500a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM14 3.500v5h5M9 13h6M9 16.500h4',
+    logistics: 'M2 6h12v11H2zM14 10h4l4 4v3h-8M7 15.500a2 2 0 1 0 .01 0M18 15.500a2 2 0 1 0 .01 0',
     ras: 'M3.500 8 12 4l8.500 4v8.500L12 20.500l-8.500-4zM3.500 8l8.500 4 8.500-4M12 12v8.500',
     reasons: 'M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3',
     peso: 'M8 20V5h5a4 4 0 0 1 0 8H8M5 7.800h14M5 10.500h14',
