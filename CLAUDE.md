@@ -43,7 +43,7 @@ Details: `docs/optimization.md`.
 - Never make bulk or looped Shopify writes without the user's explicit OK.
 - Never call Shopify or BOS inside a page or JSON request. Use a job.
 - Never let tests reach Shopify: use `Http::fake`.
-- Never read or edit `.env`. Ask the user. Config comes through `config/*.php`.
+- Never read or edit `.env`. Ask the user. If the user allows you, then you should read/edit. Config comes through `config/*.php`.
 - Never git push, and never run `db:wipe`.
 - Never build customer sign-in until asked. Never decide an item in `docs/rules.md` "Open" silently.
 - Never change the look or UX of `docs/design/prototype.html` without the user's OK.
