@@ -203,7 +203,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   Account Specialist hears only their own requests and the unassigned RA ones). Never one about the person's own action (`actor_type = staff` and `actor_id` = them),
   newest 20, from the last 6 days (`App\Support\Notifications`). Who hears what is decided there by permission, never by role name: the **Account Specialist list**
   is for someone who holds `requests.view` and `requests.endorse` but not `requests.every`; the **Logistics list** (27b) is for `requests.view`, `requests.approve` and `requests.every` but not
-  `requests.endorse`; a person with `endorse` and `every` (the admin, 27c) and customers (35) have no bell until their lists are added. `/api/me` `bell` says whether a person has one.
+  `requests.endorse`; the **Admin list** (27c) is for `endorse` and `every`; customers (35) have no bell until their list is added. `/api/me` `bell` says whether a person has one.
   Someone who holds `requests.every` hears every request; anyone else only their own.
 - The Account Specialist hears: `filed` ("New request from NAME", or "New from RA: NAME" for an RA request), `fixed` ("NAME fixed RTV-..."), `sent_back` ("Logistics
   returned RTV-...", with the remarks), `approved` by a person ("RTV-... was approved", with the amount) and `approved` by the system ("was auto validated"). Not endorsements,
@@ -211,6 +211,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Logistics (27b, user's decisions 2026-12-22) hears only `endorsed`, and the words follow where the request is now: still `endorsed` = **Ready for a DR check**; `approved`, `issued` or `used` = "RTV-... is approved";
   `filed` (sent back) or `returned` = "RTV-... went back for a fix"; `rejected` or `covered` = not shown (nothing is left to do). Only the latest endorsement of a request counts, so a request sent back and
   endorsed again is one notice. It does not hear filings, RA starts, fixes or approvals.
+- The Admin (27c, user's decisions 2026-12-22) hears the union of the two lists over every request: `filed` (not RA), `fixed`, `sent_back`, and `endorsed` while the request is still endorsed ("Ready for a DR check") or was sent back ("went back for a fix"). Not RA starts, not `approved` (a person's or the system's), not an endorsement approved since (the Dashboard shows approvals), not a closed request, not its own actions; latest endorsement per request. The first build is as `progress.md` proposed; if real traffic makes it too noisy, ask the user before narrowing it.
 - Stored: only what a person has read, on their `users` row (`notes_read_at`: everything up to then; `notes_read_ids`: single ones opened, the newest 50). A person who
   never read anything has the last 6 days unread. `POST /api/notifications/read` takes `{all: true}` or `{id}`; the id is only an event number in that person's own marker,
   so it is not checked against the events (it costs nothing and can only change their own bell).

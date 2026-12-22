@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * The bell (slice 27a, docs/rules.md, Notifications). A notification is never stored: it is a `request_events` row, read
  * through the person's own view of requests. Only the read marker is stored (users.notes_read_at, notes_read_ids).
- * Who hears what is decided here, by permission, never by role name; 27b and 27c add their lists to `kinds()`.
+ * Who hears what is decided here, by permission, never by role name: the three lists are in `kinds()`.
  */
 class Notifications
 {
@@ -24,7 +24,7 @@ class Notifications
      * The event actions this person hears, or [] when they have no bell. By permission, never by role name:
      *  - endorse, not every: an account specialist (27a), who sees only their own requests;
      *  - approve and every, not endorse: Logistics (27b), who hears what is endorsed to it;
-     *  - endorse and every: the admin (27c, not built yet, so no bell).
+     *  - endorse and every: the admin (27c), who hears the union of the two without RA starts and approvals (the Dashboard shows those).
      *
      * @return list<string>
      */
@@ -39,6 +39,9 @@ class Notifications
         }
         if ($can('requests.approve') && $can('requests.every') && ! $can('requests.endorse')) {
             return ['endorsed'];
+        }
+        if ($can('requests.endorse') && $can('requests.every')) {
+            return ['filed', 'fixed', 'endorsed', 'sent_back'];
         }
 
         return [];
@@ -80,6 +83,10 @@ class Notifications
             ->when(in_array('endorsed', $kinds, true), fn ($q) => $q
                 ->whereRaw("(e.action != 'endorsed' or e.id = (select max(x.id) from request_events x where x.request_id = e.request_id and x.action = 'endorsed'))")
                 ->whereRaw("not (e.action = 'endorsed' and r.stage in ('rejected', 'covered'))"))
+            // the admin's list holds both the filings and the endorsements: it leaves out RA starts and an endorsement that has been approved since
+            ->when(in_array('filed', $kinds, true) && in_array('endorsed', $kinds, true), fn ($q) => $q
+                ->whereRaw("not (e.action = 'filed' and r.source = 'ra')")
+                ->whereRaw("not (e.action = 'endorsed' and r.stage in ('approved', 'issued', 'used'))"))
             ->orderByDesc('e.id')
             ->limit(self::LIMIT)
             ->get(['e.id', 'e.action', 'e.actor_type', 'e.note', 'e.meta', 'e.created_at', 'r.id as request_id', 'r.ticket_no', 'r.pcs_claimed', 'r.source', 'r.stage', 'c.name as customer', 'it.name as issue']);

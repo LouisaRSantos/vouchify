@@ -220,14 +220,52 @@ class NotificationTest extends TestCase
 
     public function test_who_has_a_bell(): void
     {
-        foreach (['account_specialist', 'logistics'] as $role) {
+        foreach (['account_specialist', 'logistics', 'admin'] as $role) {
             $this->assertTrue($this->as($this->user($role))->getJson('/api/me')->json('bell'), $role);
         }
+    }
 
-        // the admin's list is slice 27c
-        $me = $this->as($this->user('admin'));
-        $this->assertFalse($me->getJson('/api/me')->json('bell'));
-        $me->getJson('/api/notifications')->assertOk()->assertJsonPath('items', [])->assertJsonPath('unread', 0);
+    public function test_the_admin_hears_the_union_without_ra_starts_and_approvals(): void
+    {
+        $admin = $this->user('admin');
+        $as = $this->user('account_specialist');
+        $lg = $this->user('logistics')->id;
+        $a = $this->make($as);                                              // any request: the admin sees every one
+        $this->event($a, 'filed', 'staff', $as->id);                        // new request
+        $this->event($a, 'fixed', 'staff', $as->id);
+        $this->event($a, 'sent_back', 'staff', $lg, 'Pieces do not match.');
+        $b = $this->make($this->user('account_specialist'), ['stage' => 'endorsed']);
+        $this->event($b, 'endorsed', 'staff', $as->id);                     // waiting for a DR check
+        $c = $this->make($as, ['stage' => 'filed']);
+        $this->event($c, 'endorsed', 'staff', $as->id);                     // sent back since: went back for a fix
+
+        // not heard
+        $this->event($this->make(null, ['source' => 'ra']), 'filed', 'system');                        // an RA start
+        $this->event($a, 'approved', 'staff', $lg, null, ['amount' => '100.00']);                       // an approval
+        $this->event($a, 'approved', 'system', null, 'Auto validated', ['amount' => '100.00']);         // auto validated
+        $this->event($this->make($as, ['stage' => 'issued']), 'endorsed', 'staff', $as->id);          // endorsed, approved since
+        $this->event($this->make($as, ['stage' => 'rejected']), 'endorsed', 'staff', $as->id);         // closed
+        $this->event($a, 'code_created', 'system');
+        $this->event($a, 'filed', 'staff', $admin->id);                                                 // its own action
+        $this->event($a, 'fixed', 'staff', $admin->id);
+
+        $me = $this->as($admin);
+        $items = $this->assertMaxQueries(3, fn () => $me->getJson('/api/notifications')->assertOk()->json('items'));
+        $this->assertSame(
+            ['RTV-3-3 went back for a fix', 'Ready for a DR check', 'Logistics returned RTV-1-1', 'MARIA SANTOS fixed RTV-1-1', 'New request from MARIA SANTOS'],
+            array_column($items, 'title'),
+        );
+        $this->assertSame(5, $this->as($admin)->getJson('/api/notifications')->json('unread'));
+    }
+
+    public function test_the_admin_hears_only_the_latest_endorsement_of_a_request(): void
+    {
+        $as = $this->user('account_specialist');
+        $r = $this->make($as, ['stage' => 'endorsed']);
+        $this->event($r, 'endorsed', 'staff', $as->id, null, null, now()->subHours(2));
+        $newest = $this->event($r, 'endorsed', 'staff', $as->id, null, null, now()->subHour());
+
+        $this->assertSame([$newest], array_column($this->as($this->user('admin'))->getJson('/api/notifications')->json('items'), 'id'));
     }
 
     public function test_logistics_hears_an_endorsement_in_words_that_follow_the_stage(): void
