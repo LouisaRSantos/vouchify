@@ -14,17 +14,18 @@ const sections = [
     { key: 'jobs', label: 'Background jobs', icon: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4' },
 ];
 
-// the values that can change, in the order they show under Approvals
+// the values that can change, in the order they show; `sec` is the section (Approvals unless it says otherwise)
 const fields = [
     { key: 'auto_approve_limit', type: 'peso', label: 'Auto-approve up to', help: 'A claim over this amount goes to a person. Enter 0 for no limit.' },
     { key: 'bos_price_check_on', type: 'switch', label: 'Flag a price that looks too high', help: 'A matching claim whose price per piece is over the limit waits for a person.' },
     { key: 'bos_max_price_per_pc', type: 'peso', label: 'Highest price per piece', help: 'In pesos, above 0.' },
     { key: 'bos_recheck_times', type: 'times', label: 'Check again at', help: 'Claims still waiting for delivery data are checked after each of these times (up to 6).' },
     { key: 'bos_recheck_days', type: 'days', label: 'Keep checking for', help: 'A waiting claim older than this many days is left alone (1 to 60).' },
+    { key: 'invite_valid_days', sec: 'general', type: 'days', label: 'Invite link is valid for', help: 'How long an emailed invite or password reset link works, in days (1 to 60). A link already sent keeps its date.' },
 ];
 
 // which section a changed value belongs to (for the dot on the section list)
-const home = { sheet_sync_on: 'jobs' };
+const home = { sheet_sync_on: 'jobs', invite_valid_days: 'general' };
 
 // a plain copy: the page's reactive objects cannot go through structuredClone
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -56,6 +57,11 @@ Alpine.data('settings', () => ({
         this.can = r.data.can;
         this.jobs = r.data.jobs;
         this.conn = r.data.connections;
+    },
+
+    /** The editable rows of one section. */
+    fieldsFor(sec) {
+        return fields.filter((f) => (f.sec ?? 'approvals') === sec);
     },
 
     get changed() {

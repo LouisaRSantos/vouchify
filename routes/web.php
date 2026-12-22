@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\GoogleController;
+use App\Http\Controllers\Auth\InviteController;
 use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\CustomerCodeController;
 use App\Http\Controllers\CustomerController;
@@ -28,6 +29,15 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [SessionController::class, 'store']);
     Route::get('/auth/google', [GoogleController::class, 'redirect']);
     Route::get('/auth/google/callback', [GoogleController::class, 'callback']);
+});
+
+// The emailed set-password link (slice 21b). Public: the person has no password yet, or is replacing it. The token is 64 hex characters.
+Route::middleware('no-store')->where(['token' => '[a-f0-9]{64}'])->group(function () {
+    Route::view('/invite/{token}', 'auth.invite')->name('invite');
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::get('/api/invite/{token}', [InviteController::class, 'check']);
+        Route::post('/api/invite/{token}', [InviteController::class, 'store']);
+    });
 });
 
 // no-store: the Back button after logging out must not show a cached signed-in page
@@ -70,13 +80,16 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::patch('/{id}', 'update');
     });
 
-    // People and roles (slice 14a). The page is a shell; the people come from /api/team.
+    // Users (slice 21). The page is a shell; the people come from /api/users.
     Route::middleware('can:users.view')->group(function () {
-        Route::view('/team', 'team')->name('team.index');
-        Route::get('/api/team', [TeamController::class, 'index']);
+        Route::view('/users', 'users')->name('users.index');
+        Route::get('/api/users', [TeamController::class, 'index']);
     });
-    Route::post('/api/team', [TeamController::class, 'store'])->middleware('can:users.add');
-    Route::patch('/api/team/{id}', [TeamController::class, 'update'])->whereNumber('id')->middleware('can:users.edit');
+    Route::post('/api/users', [TeamController::class, 'store'])->middleware('can:users.add');
+    Route::patch('/api/users/{id}', [TeamController::class, 'update'])->whereNumber('id')->middleware('can:users.edit');
+
+    // Roles (slice 14b; the roles card alone until slice 22 gives it its own screen).
+    Route::view('/team', 'team')->middleware('can:roles.view')->name('team.index');
     Route::get('/api/team/roles', [TeamController::class, 'roles'])->middleware('can:roles.view');
     Route::put('/api/team/roles/{role}/permissions/{code}', [TeamController::class, 'setPermission'])->whereNumber('role')->middleware('can:roles.edit');
 

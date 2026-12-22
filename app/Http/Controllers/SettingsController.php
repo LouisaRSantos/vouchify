@@ -147,7 +147,7 @@ class SettingsController extends Controller
             'auto_approve_limit' => 'Enter pesos, 0 or more (0 means no cap).',
             'bos_max_price_per_pc' => 'Enter pesos above 0.',
             'bos_recheck_times' => 'Enter 1 to 6 times like 08:00.',
-            'bos_recheck_days' => 'Enter a whole number of days, 1 to 60.',
+            'bos_recheck_days', 'invite_valid_days' => 'Enter a whole number of days, 1 to 60.',
             default => 'Choose on or off.',
         };
     }

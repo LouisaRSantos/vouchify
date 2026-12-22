@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 class SetSetting extends Command
 {
-    protected $signature = 'vouchify:set-setting {key : auto_approve_limit, bos_price_check_on, bos_max_price_per_pc, bos_recheck_times, bos_recheck_days or sheet_sync_on} {value : on|off, pesos, 08:00,13:00, or days}';
+    protected $signature = 'vouchify:set-setting {key : auto_approve_limit, bos_price_check_on, bos_max_price_per_pc, bos_recheck_times, bos_recheck_days, invite_valid_days or sheet_sync_on} {value : on|off, pesos, 08:00,13:00, or days}';
 
     protected $description = 'Change a setting from the command line (the Settings screen does the same)';
 
@@ -22,7 +22,7 @@ class SetSetting extends Command
         $value = SettingRules::clean($key, $raw);
 
         if ($value === null) {
-            $this->error("Cannot set '{$key}' to '{$raw}'. Keys: auto_approve_limit (pesos, 0 = no cap), bos_price_check_on (on|off), bos_max_price_per_pc (pesos above 0), bos_recheck_times (up to 6 times like 08:00,13:00), bos_recheck_days (1 to 60), sheet_sync_on (on|off).");
+            $this->error("Cannot set '{$key}' to '{$raw}'. Keys: auto_approve_limit (pesos, 0 = no cap), bos_price_check_on (on|off), bos_max_price_per_pc (pesos above 0), bos_recheck_times (up to 6 times like 08:00,13:00), bos_recheck_days (1 to 60), invite_valid_days (1 to 60), sheet_sync_on (on|off).");
 
             return self::FAILURE;
         }

@@ -30,6 +30,8 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
+            'invite_requested_at' => 'datetime',
+            'invite_expires_at' => 'datetime',
         ];
     }
 

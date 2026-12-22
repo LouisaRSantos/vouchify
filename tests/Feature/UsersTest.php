@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
-/** People and roles (slice 14a): GET/POST /api/team, PATCH /api/team/{id}. */
-class TeamTest extends TestCase
+/** Users (slice 21, was People of slice 14a): GET/POST /api/users, PATCH /api/users/{id}. */
+class UsersTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -40,14 +40,16 @@ class TeamTest extends TestCase
         return $this->withSession(['login_web_'.sha1(SessionGuard::class) => $who->id]);
     }
 
-    public function test_lists_people_with_their_roles_in_3_queries(): void
+    public function test_lists_people_with_their_roles_and_what_i_may_change_in_3_queries(): void
     {
         User::factory()->create(['name' => 'Ana', 'role_id' => $this->roleId('logistics'), 'is_active' => false]);
-        $admin = $this->as('admin');
+        $admin = $this->as('admin', $me);
 
-        $r = $this->assertMaxQueries(3, fn () => $admin->getJson('/api/team')->assertOk());
+        $r = $this->assertMaxQueries(3, fn () => $admin->getJson('/api/users')->assertOk());
 
-        $r->assertJsonCount(3, 'roles')->assertJsonPath('items.0.name', 'Ana')->assertJsonPath('items.0.is_active', false);
+        $r->assertJsonCount(3, 'roles')->assertJsonPath('items.0.name', 'Ana')->assertJsonPath('items.0.is_active', false)
+            ->assertJsonPath('roles.0.code', 'admin')->assertJsonPath('can', ['add' => true, 'edit' => true]);
+        $r->assertJsonPath('me', $me->id);
         $this->assertArrayNotHasKey('password', $r->json('items.0'));
     }
 
@@ -56,7 +58,7 @@ class TeamTest extends TestCase
         $admin = $this->as('admin');
         $as = $this->roleId('account_specialist');
 
-        $this->assertMaxQueries(3, fn () => $admin->postJson('/api/team', [
+        $this->assertMaxQueries(3, fn () => $admin->postJson('/api/users', [
             'name' => ' Ben Cruz ', 'email' => 'Ben@Example.com', 'role_id' => $as, 'password' => 'secret-pass',
         ])->assertCreated());
 
@@ -72,9 +74,9 @@ class TeamTest extends TestCase
         $admin = $this->as('admin', $me);
         $ok = ['name' => 'X', 'email' => 'x@example.com', 'role_id' => $this->roleId('logistics'), 'password' => 'secret-pass'];
 
-        $admin->postJson('/api/team', ['email' => $me->email] + $ok)->assertStatus(422)->assertJsonPath('message', 'That email already has an account.');
-        $admin->postJson('/api/team', ['role_id' => 9999] + $ok)->assertStatus(422)->assertJsonPath('message', 'Pick a role.');
-        $admin->postJson('/api/team', ['password' => 'short'] + $ok)->assertStatus(422);
+        $admin->postJson('/api/users', ['email' => $me->email] + $ok)->assertStatus(422)->assertJsonPath('message', 'That email already has an account.');
+        $admin->postJson('/api/users', ['role_id' => 9999] + $ok)->assertStatus(422)->assertJsonPath('message', 'Pick a role.');
+        $admin->postJson('/api/users', ['password' => 'short'] + $ok)->assertStatus(422);
         $this->assertDatabaseMissing('users', ['email' => 'x@example.com']);
     }
 
@@ -84,7 +86,7 @@ class TeamTest extends TestCase
         $p = User::factory()->create(['name' => 'Ana', 'role_id' => $this->roleId('logistics')]);
         $as = $this->roleId('account_specialist');
 
-        $this->assertMaxQueries(3, fn () => $admin->patchJson("/api/team/{$p->id}", ['role_id' => $as, 'is_active' => false, 'password' => 'brand-new-pass'])->assertOk());
+        $this->assertMaxQueries(3, fn () => $admin->patchJson("/api/users/{$p->id}", ['role_id' => $as, 'is_active' => false, 'password' => 'brand-new-pass'])->assertOk());
 
         $p->refresh();
         $this->assertSame($as, (int) $p->role_id);
@@ -104,11 +106,11 @@ class TeamTest extends TestCase
         $admin = $this->as('admin');
         $p = User::factory()->create(['role_id' => $this->roleId('logistics')]);
 
-        $admin->patchJson("/api/team/{$p->id}", ['name' => 'New Name'])->assertOk();
+        $admin->patchJson("/api/users/{$p->id}", ['name' => 'New Name'])->assertOk();
         $this->assertSame($this->roleId('logistics'), (int) $p->fresh()->role_id);
 
         $before = ActivityLog::count();
-        $admin->patchJson('/api/team/99999', ['name' => 'Nobody'])->assertNotFound();
+        $admin->patchJson('/api/users/99999', ['name' => 'Nobody'])->assertNotFound();
         $this->assertSame($before, ActivityLog::count());
     }
 
@@ -116,9 +118,9 @@ class TeamTest extends TestCase
     {
         $admin = $this->as('admin', $me);
 
-        $admin->patchJson("/api/team/{$me->id}", ['is_active' => false])->assertStatus(422);
-        $admin->patchJson("/api/team/{$me->id}", ['role_id' => $this->roleId('logistics')])->assertStatus(422);
-        $admin->patchJson("/api/team/{$me->id}", ['name' => 'Renamed'])->assertOk(); // the name is fine
+        $admin->patchJson("/api/users/{$me->id}", ['is_active' => false])->assertStatus(422);
+        $admin->patchJson("/api/users/{$me->id}", ['role_id' => $this->roleId('logistics')])->assertStatus(422);
+        $admin->patchJson("/api/users/{$me->id}", ['name' => 'Renamed'])->assertOk(); // the name is fine
         $this->assertTrue($me->fresh()->is_active);
     }
 
@@ -126,22 +128,22 @@ class TeamTest extends TestCase
     {
         $admin = $this->as('admin');
         $p = User::factory()->create(['role_id' => $this->roleId('logistics')]);
-        $admin->patchJson("/api/team/{$p->id}", ['is_active' => false])->assertOk();
+        $admin->patchJson("/api/users/{$p->id}", ['is_active' => false])->assertOk();
 
         $this->assertFalse($p->fresh()->is_active);
     }
 
     public function test_only_users_manage_may_open_it(): void
     {
-        $this->as('account_specialist')->getJson('/api/team')->assertForbidden();
-        $this->as('logistics')->postJson('/api/team', [])->assertForbidden();
-        $this->as('account_specialist')->patchJson('/api/team/1', [])->assertForbidden();
+        $this->as('account_specialist')->getJson('/api/users')->assertForbidden();
+        $this->as('logistics')->postJson('/api/users', [])->assertForbidden();
+        $this->as('account_specialist')->patchJson('/api/users/1', [])->assertForbidden();
         $this->as('logistics')->get('/team')->assertForbidden();
     }
 
     public function test_a_signed_out_visitor_gets_a_401(): void
     {
-        $this->getJson('/api/team')->assertUnauthorized();
+        $this->getJson('/api/users')->assertUnauthorized();
     }
 
     public function test_the_page_is_a_shell_with_one_query_and_the_nav_lists_it(): void
@@ -149,9 +151,19 @@ class TeamTest extends TestCase
         User::factory()->create(['name' => 'Zed Unique', 'role_id' => $this->roleId('logistics')]);
         $admin = $this->as('admin');
 
-        $html = $this->assertMaxQueries(1, fn () => $admin->get('/team')->assertOk()->assertSee('x-data="team"', false)->getContent());
+        $html = $this->assertMaxQueries(1, fn () => $admin->get('/users?role=logistics')->assertOk()->assertSee('x-data="users"', false)->getContent());
 
         $this->assertStringNotContainsString('Zed Unique', $html);
-        $admin->getJson('/api/me')->assertJsonFragment(['key' => 'team']);
+        $admin->getJson('/api/me')->assertJsonFragment(['key' => 'users']);
+    }
+
+    public function test_the_old_people_routes_are_gone_and_team_keeps_only_the_roles(): void
+    {
+        $admin = $this->as('admin');
+
+        $admin->getJson('/api/team')->assertNotFound();
+        $admin->postJson('/api/team', [])->assertNotFound();
+        $admin->patchJson('/api/team/1', [])->assertNotFound();
+        $this->assertMaxQueries(1, fn () => $admin->get('/team')->assertOk()->assertDontSee('Add person'));
     }
 }

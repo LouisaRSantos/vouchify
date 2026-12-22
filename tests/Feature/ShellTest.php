@@ -177,7 +177,8 @@ class ShellTest extends TestCase
         $pages = $this->signedIn($admin)->getJson('/api/me')->json('pages');
 
         $this->assertSame(['key' => 'home', 'label' => 'Dashboard', 'group' => 'Work', 'icon' => 'dash', 'url' => '/home'], $pages[0]);
-        $this->assertSame(['key' => 'team', 'label' => 'People and roles', 'group' => 'System', 'icon' => 'team', 'url' => '/team'], collect($pages)->firstWhere('key', 'team'));
+        $this->assertSame(['key' => 'users', 'label' => 'Users', 'group' => 'System', 'icon' => 'users', 'url' => '/users'], collect($pages)->firstWhere('key', 'users'));
+        $this->assertSame(['key' => 'team', 'label' => 'Roles', 'group' => 'System', 'icon' => 'team', 'url' => '/team'], collect($pages)->firstWhere('key', 'team'));
     }
 
     public function test_the_find_egg_needs_a_built_request_list_and_the_permission(): void

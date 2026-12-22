@@ -130,6 +130,9 @@
     letter-spacing: -0.02em;
 }
 
+/* a link styled as the button (the set-password page's "Go to sign in") */
+#stub a.btn { text-align: center; text-decoration: none; }
+
 /* Continue with Google: white outlined pill with Google's own logo, then an "or" rule */
 #stub .gbtn {
     display: flex;

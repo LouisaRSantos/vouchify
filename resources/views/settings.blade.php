@@ -37,12 +37,13 @@
                     </p>
 
                     <fieldset class="bare" :disabled="!can.edit">
-                        {{-- General: facts, nothing to change --}}
+                        {{-- General: facts, and the one value that can change (how long an invite link works) --}}
                         <section class="card ss" x-show="sec === 'general'" aria-labelledby="sh-general">
-                            <div class="shd"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="sections[0].icon"/></svg></span><div><h2 id="sh-general">General</h2><p>How the system names itself and tells time.</p></div></div>
+                            <div class="shd"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="sections[0].icon"/></svg></span><div><h2 id="sh-general">General</h2><p>How the system names itself and tells time, and how long invite links last.</p></div></div>
                             <div class="srow"><div><span class="sl">System name</span><small>Shown on the sign-in page and in emails.</small></div><div class="sc2"><span class="ro">Vouchify</span></div></div>
                             <div class="srow"><div><span class="sl">Time zone</span><small>Used for every date in the app and the logs.</small></div><div class="sc2"><span class="ro">Asia/Manila (UTC+8)</span></div></div>
                             <div class="srow"><div><span class="sl">Currency</span><small>Comes from the Shopify store.</small></div><div class="sc2"><span class="ro">Philippine peso (₱), 2 decimals</span></div></div>
+                            @include('partials.setting-fields', ['sec' => 'general'])
                         </section>
 
                         {{-- Vouchers: how codes behave today, nothing to change --}}
@@ -57,32 +58,7 @@
                         {{-- Approvals: the five values that can change --}}
                         <section class="card ss" x-show="sec === 'approvals'" x-cloak aria-labelledby="sh-approvals">
                             <div class="shd"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="sections[2].icon"/></svg></span><div><h2 id="sh-approvals">Approvals</h2><p>When a claim is approved on its own, and how it is checked against BOS.</p></div></div>
-                            <template x-for="f in fields" :key="f.key">
-                                <div class="srow" :class="{ sk: !draft }">
-                                    <div>
-                                        <label :for="'s-' + f.key" x-text="f.label"></label>
-                                        <small x-text="f.help"></small>
-                                        <small class="err" role="alert" x-text="errs[f.key]"></small>
-                                    </div>
-                                    <div class="sc2" x-show="draft">
-                                        <template x-if="f.type === 'switch'">
-                                            <input class="sw" type="checkbox" role="switch" :id="'s-' + f.key" :checked="draft?.[f.key]" @change="draft[f.key] = $event.target.checked">
-                                        </template>
-                                        <template x-if="f.type === 'peso'">
-                                            <span class="fx"><i>₱</i><input :id="'s-' + f.key" type="text" inputmode="decimal" autocomplete="off" :value="draft?.[f.key]" @input="draft[f.key] = $event.target.value.trim()"></span>
-                                        </template>
-                                        <template x-if="f.type === 'days'">
-                                            <span class="fx sf"><input :id="'s-' + f.key" type="text" inputmode="numeric" autocomplete="off" :value="draft?.[f.key]" @input="draft[f.key] = $event.target.value.trim()"><i>days</i></span>
-                                        </template>
-                                        <template x-if="f.type === 'times'">
-                                            <span class="tchips" :id="'s-' + f.key">
-                                                <template x-for="t in draft?.[f.key] ?? []" :key="t"><span class="chip"><span x-text="t"></span><button type="button" :aria-label="'Remove ' + t" @click="dropTime(f, t)">×</button></span></template>
-                                                <input type="time" aria-label="Add a time" x-model="newTime" @change="addTime(f)">
-                                            </span>
-                                        </template>
-                                    </div>
-                                </div>
-                            </template>
+                            @include('partials.setting-fields', ['sec' => 'approvals'])
                             <div class="srow"><div><span class="sl">Confirmed BOS code needed to auto-approve</span><small>Always on. Stops a voucher going to the wrong account.</small></div><div class="sc2"><span class="lk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z"/></svg>Always on</span></div></div>
                         </section>
 

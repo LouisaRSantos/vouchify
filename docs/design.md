@@ -212,13 +212,15 @@ customer, "Issued: last 30 days" and the search text in quotes, each with a cros
 ticket opens the same drawer) and says "Showing the latest 50 of 163" when there are more. On a phone the group row drops the bar, the two pickers share a row and the tickets stack. An empty
 result says "No vouchers match these filters." with **Clear all filters**. Left out on purpose: "Simulate a checkout" (Shopify reports use). The drawer's label and value pairs (`.kv`) are shared with Items, in `lists.css`.
 
-## People and roles
-`/team`, the prototype's `team()` (slice 14a): one card, Name (avatar, name, email), Role, an Active switch and a pencil; the row opens a
-drawer (name, email on add only, role, password). Search is in the browser (the list is short). Off people are dimmed. On a phone the
-role moves under the email and the Role column goes. Under it, "What each role can do" (14b): permissions down in the seeder's order, roles across, one switch each, a "Role updated" toast; on a phone an Admin / Specialist / Logistics picker shows one role at a time. Your own role's "Manage users and roles" switch is disabled.
+## Users
+`/users` (slice 21a, the prototype-v2 `usersPage`, `userRows`, `userForm`): a card with a search box and chips (All, Admin, Specialist, Logistics, Turned off, each with its count; Customer is left out, customers are not users), then Name (avatar, name, a "You" tag, email), Role (icon and name), Status (Active or Turned off chip), Last sign-in ("Today, 3:04 PM", "Dec 20, 3:04 PM", with the year when not this year, "Never signed in") and an arrow. Search and chips run in the browser (at most 500 people). Turned-off people are dimmed. `?role=<code>` opens the list on that role's chip (for slice 22's "N people" button); picking a chip updates the address. On a phone a row is name over email on the left, role over status on the right.
+The row opens a drawer (a bottom sheet on a phone): the email and last sign-in on top, Full name, Role as cards (icon, name, one line about the role), "Can sign in" switch, and the typed password (**Add**: Password; **Edit**: "New password (leave empty to keep it)"). Your own row shows the lock note and disables your role and sign-in switch. `users.view` without `users.edit` sees "Your role can view users but not change them", disabled fields and only Close; without `users.add` there is no Add user button. Toasts: "User added", "User updated". **Invites (slice 21b-2):** the Add drawer asks "How will they sign in?" with two cards in the Role cards' style, **Email them an invite** (the default, with the line about the link working once and expiring after the days set in Settings) and **Type a password** (the Password field shows only for this one); an invite saves with the toast "Invite queued. The email goes out within a minute." The Edit drawer, for `users.edit` and never on your own row, ends with a status line (waiting to be sent, "sent, valid until <date>", "expired on <date>", or "could not be sent") and an outline mail button: **Send a password reset link** for someone with a password, **Send the invite again** for someone invited; it shows "Queued…" and is off while a link waits, and is off with "Turn sign-in on, save, then send the link." for a turned-off person. In the list, someone with no password who never signed in has an amber **Invited** status (a turned-off person still shows Turned off) and there is an **Invited** filter chip with its count (not in the address; only roles are).
+
+## Roles (until slice 22)
+`/team` keeps only the card "What each role can do" (14b): permissions down in the seeder's order, roles across, one switch each, a "Role updated" toast; on a phone an Admin / Specialist / Logistics picker shows one role at a time. Your own role's "Manage users and roles" switch is disabled. Slice 22 replaces it with `/roles`.
 
 ## Settings
-`/settings` (slice 20, the prototype-v2 `setPage`): a section list on the left (General, Vouchers, Approvals, Connections, Background jobs; a sticky chip row
+`/settings` (slice 20, the prototype-v2 `setPage`; General also holds the row **Invite link is valid for** N days, slice 21b-2, shown below the read-only facts): a section list on the left (General, Vouchers, Approvals, Connections, Background jobs; a sticky chip row
 on a phone), one card at a time, each row a label with one line of help and its control (`.srow`: a peso field, a switch, time chips with an add-time field, a days
 field; read-only facts as plain text, a lock for "Always on"). Edits stay in the page; a dot on the section and a sticky save bar ("N unsaved changes",
 Discard, Save changes; above the phone bar on a phone) show what differs. A refused value shows its message under the label and in the bar, and the page opens
@@ -252,6 +254,12 @@ the 3 that waited longest (open the popup); why customers claimed and which eggs
 Differences from the prototype: no bell (no notifications yet); "Which eggs" counts BOS's returned lines per item and a claim BOS does not know yet under
 "DR not on record"; "Vouchers used" counts vouchers the hourly usage sync saw used (`vouchers.used_at`), and the Used line of the chart follows them (`/api/dashboard/vouchers` is 3 queries); an empty chart says "No vouchers approved yet"; "needs you" counts what
 the person can act on (filed ones for a verifier, endorsed ones for an approver who did not endorse them).
+
+## Set your password (slice 21b)
+`/invite/{token}`, the page the invite email opens: the login screen's look (egg, orange, the white stub card) with the title "Set your password", New password (show/hide eye)
+and Confirm password, "At least 8 characters.", the button "Set password and sign in", and "Trouble? Ask your admin." The page asks the server whether the link is good
+before anything is typed: a used, expired or unknown link says "Link not valid", the same message for all, and a "Go to sign in" button. A mismatch or a short
+password shows its message on the error line with red fields. A good submit bursts the egg and slides the flood in, as after a password sign-in. No name or any account detail is on the page.
 
 ## Login
 Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open

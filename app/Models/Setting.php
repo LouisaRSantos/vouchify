@@ -27,6 +27,8 @@ class Setting extends Model
         'bos_max_price_per_pc' => '50.00',
         'bos_recheck_times' => ['08:00', '13:00'],
         'bos_recheck_days' => 7,
+        // how long an emailed invite or password-reset link works (docs/rules.md, Users)
+        'invite_valid_days' => 7,
         // Old Google Sheet sync (docs/rules.md, Old data import): off until the user turns it on
         'sheet_sync_on' => false,
     ];

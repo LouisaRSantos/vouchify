@@ -18,15 +18,25 @@ Business rules, one place each. Tables, columns, the stage table, background job
   unassigned one, except an unassigned RA request, which every AS sees until customers are mapped to an AS (slice 10a; `VoucherRequest::mine`). Customers will see only their own (waits for customer sign-in). The list and the request screen both follow this.
 - Customers never see the words BOS or ERP, anywhere (screens, emails). They see the system's result in general
   terms, like "Checked by the system" or "Auto validated". Staff screens may say BOS.
-- People and roles (slice 14a, user's decisions 2026-12-21): admins (`users.add`, `users.edit`) add staff with a name, email, role and an initial
+- Users (slice 14a, user's decisions 2026-12-21; screen `/users` since slice 21a): admins (`users.add`, `users.edit`) add staff with a name, email, role and an initial
   password they hand over, change a person's name, role or password (reissue), and turn people on or off. No delete. Nobody can switch
   themselves off or change their own role (so there is always an active admin). An imported inactive person is activated here and given a
   password. Changing a role does not move the requests an AS owns. Customers are not users. Every change is in `activity_logs`
   (`user.created`, `user.updated` with before and after; a password is logged only as changed). Role permissions (slice 14b): the card "What each role can do" switches one permission for one role, at once, with a
-  `role.permission_changed` log row (before and after, and `rows` when one switch moved more than one; a switch already in that state changes and logs nothing). `users.view` opens `/team`; `roles.view` and `roles.edit` guard its switches card. A person cannot
+  `role.permission_changed` log row (before and after, and `rows` when one switch moved more than one; a switch already in that state changes and logs nothing). `users.view` opens `/users` and `GET /api/users`; `users.add` and `users.edit` guard `POST /api/users` and `PATCH /api/users/{id}`; `roles.view` opens `/team` and `roles.view` and `roles.edit` guard its switches card (`/api/team/roles`). A person cannot
   switch off a code the rules above keep. The three roles are fixed: creating roles waits for the Open item "Extra staff roles".
   "The endorser cannot approve" is a rule in code, not a switch.
-- Settings screen (slices 13 and 20, `settings.view` to open, `settings.edit` to change, Admin only by default; user's decisions 2026-12-22): six values:
+- Invite by email and reset links (slice 21b-1 and 21b-2, user's decisions 2026-12-22; the Users screen sends them, the Settings screen sets how long they last): `POST /api/users` with `invite: true`
+  saves a person with no password and queues a link; `PATCH /api/users/{id}` with `invite: true` queues a reset link or a re-send and replaces the old link
+  at once, and the old password keeps working until a new one is set. Only the job `SendInvites` mails (every minute, 10 a run; a failure is tried again
+  after 15 minutes, 5 attempts, then `user.invite_failed`): it makes the token when it sends, stores only its SHA-256 (`invite_token_hash`), and the link
+  (`APP_URL` + `/invite/<64 hex>`) works once and until `invite_expires_at` = send time + the setting `invite_valid_days` (1 to 60, default 7; a link
+  already sent keeps its expiry). The page `/invite/{token}` (public, shell) asks `GET /api/invite/{token}`, then `POST` sets the password (min 8,
+  confirmed), clears the token, signs the person in and logs `user.password_set`. A used, expired, unknown or turned-off link all get the same 410
+  message. 10 tries a minute per IP. Someone with no password cannot sign in with one; Continue with Google works for them. "Invited" = no password and
+  never signed in. Logged: `user.created` / `user.updated` (with `invite`), `user.invite_sent`, `user.invite_failed`, `user.password_set`; never the token.
+- Settings screen (slices 13 and 20, `settings.view` to open, `settings.edit` to change, Admin only by default; user's decisions 2026-12-22): six values
+  (a seventh, `invite_valid_days`, 1 to 60 days, default 7, sits in the General section; slice 21b-2):
   `auto_approve_limit` (pesos, 0 = no cap), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
   `bos_recheck_days` (1 to 60), `sheet_sync_on` (turning it on asks to confirm). The screen keeps edits in the page until the save bar's Save,
   which sends one `PUT` per changed value; each change writes `setting.changed` with before and after; the same value writes nothing; a refused
@@ -303,8 +313,10 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
 - **System modules (slices 18 to 24, asked 2026-12-22).** Answer the one that touches the slice you start:
   - *Settings (20), answered 2026-12-22:* none of the extra fields are real yet (see Roles, Settings screen); the save bar replaces save on blur;
     Test and Run now queue a job (slice 20b, built). Still open: the returned-request reminder (item above).
-  - *Users (21):* keep the admin typing the initial password (decided in slice 14a), or switch to the prototype's email link
-    ("Send a password reset link")? The link needs a token table, a public set-password page and a mail.
+  - *Users (21), answered 2026-12-22:* both ways. 21a keeps the admin typing the initial password. 21b adds "Email an invite" and
+    "Send a password reset link" (token table or columns, public set-password page, mail job) and needs its own plan. Link lifetime
+    (user's decision, 2026-12-22): 7 days by default, an admin setting `invite_valid_days` in Settings. Still to confirm: the old
+    password is kept until a new one is set.
   - *Audit logs (23):* merge `request_events` into the list with `activity_logs` (the prototype shows both, kinds Request and Voucher) or
     show only `activity_logs`? Export size cap and format.
   - *API logs (24):* may calls be deleted after 90 days (the prototype's footnote) when other logs never are? Which calls are logged:

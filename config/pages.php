@@ -23,7 +23,9 @@ return [
         ['key' => 'items', 'label' => 'Items', 'group' => 'Reference data', 'permission' => 'items.view', 'route' => 'items.index'],
         ['key' => 'issues', 'label' => 'Issue types', 'group' => 'Reference data', 'permission' => 'issues.view', 'route' => 'issues.index'],
         ['key' => 'reasons', 'label' => 'Return reasons', 'group' => 'Reference data', 'permission' => 'reasons.view', 'route' => 'reasons.index'],
-        ['key' => 'team', 'label' => 'People and roles', 'group' => 'System', 'permission' => 'users.view', 'route' => 'team.index'],
+        ['key' => 'users', 'label' => 'Users', 'group' => 'System', 'permission' => 'users.view', 'route' => 'users.index'],
+        // the roles card of slice 14b, until slice 22 builds the Roles screen
+        ['key' => 'team', 'label' => 'Roles', 'group' => 'System', 'permission' => 'roles.view', 'route' => 'team.index'],
         ['key' => 'settings', 'label' => 'Settings', 'group' => 'System', 'permission' => 'settings.view', 'route' => 'settings.index'],
         ['key' => 'logs', 'label' => 'Activity', 'group' => 'System', 'permission' => 'logs.view', 'route' => 'logs.index'],
     ],

@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * People and roles (slice 14a; `users.view`, `users.add`, `users.edit`, and `roles.view`, `roles.edit` for the switches). Staff only: customers are not users. No delete: a person is turned off.
+ * Users (slice 21, was the people half of People and roles, slice 14a; `users.view`, `users.add`, `users.edit`, and `roles.view`, `roles.edit` for the switches). Staff only: customers are not users. No delete: a person is turned off.
  * Queries: list 3 (auth, people joined to their role, roles), add 3 (auth, insert, log), change 3 (auth, log, update).
  * The change writes its log row first with INSERT ... SELECT, so "before" is read in the same query (a read first
  * would be a 4th). Both run in one transaction: a refused update takes the log row back.
@@ -29,32 +29,44 @@ class TeamController extends Controller
 
     private const MIN_PASSWORD = 8;
 
-    public function index(): JsonResponse
+    /** GET /api/users (slice 21): everyone, the roles with their code (icon, chip), and what this person may change. */
+    public function index(Request $request): JsonResponse
     {
         $people = DB::table('users')
             ->join('roles', 'roles.id', '=', 'users.role_id')
             ->orderBy('users.name')
             ->limit(500) // staff is a short list: the screen searches it in the browser
-            ->get(['users.id', 'users.name', 'users.email', 'users.role_id', 'users.is_active', 'users.last_login_at']);
+            ->get(['users.id', 'users.name', 'users.email', 'users.role_id', 'users.is_active', 'users.last_login_at', 'users.invite_expires_at',
+                DB::raw('(users.password is null) as no_password'), DB::raw('(users.invite_requested_at is not null) as invite_queued')]); // never the hash or the token
 
         return response()->json([
             'items' => $people->map(fn ($u) => [
                 'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'role_id' => $u->role_id,
                 'is_active' => (bool) $u->is_active, 'last_login_at' => $u->last_login_at,
+                // invited: no password yet and never signed in (Google sign-in also counts as signed in); queued: the link is waiting to be mailed
+                'invited' => (bool) $u->no_password && $u->last_login_at === null, 'invite_queued' => (bool) $u->invite_queued, 'invite_expires_at' => $u->invite_expires_at,
             ])->values(),
-            'roles' => DB::table('roles')->orderBy('id')->get(['id', 'name']),
+            'roles' => DB::table('roles')->orderBy('id')->get(['id', 'code', 'name']),
+            'me' => $request->user()->id,
+            // cached permissions: no query
+            'can' => ['add' => $request->user()->can('users.add'), 'edit' => $request->user()->can('users.edit')],
         ]);
     }
 
     public function store(Request $request): JsonResponse
     {
-        $request->attributes->set(QueryBudget::SLOW_MS_ATTRIBUTE, self::SLOW_MS);
+        // an invite has no password to hash, so it stays fast; a typed password is hashed (600 ms exception)
+        $invite = $request->boolean('invite');
+        if (! $invite) {
+            $request->attributes->set(QueryBudget::SLOW_MS_ATTRIBUTE, self::SLOW_MS);
+        }
 
         $data = $request->validate([
             'name' => 'required|string|max:120',
             'email' => 'required|email|max:190',
             'role_id' => 'required|integer',
-            'password' => 'required|string|min:'.self::MIN_PASSWORD.'|max:255',
+            'invite' => 'sometimes|boolean',
+            'password' => ($invite ? 'nullable' : 'required').'|string|min:'.self::MIN_PASSWORD.'|max:255',
         ], $this->messages());
 
         $email = mb_strtolower(trim($data['email']));
@@ -63,8 +75,10 @@ class TeamController extends Controller
         try {
             $user = (new User)->forceFill([
                 'name' => trim($data['name']), 'email' => $email, 'role_id' => $data['role_id'],
-                'is_active' => true, 'password' => $data['password'], // the model hashes it
-            ]);
+                'is_active' => true,
+            ] + ($invite
+                ? ['invite_requested_at' => now()] // no password: the SendInvites job mails the link
+                : ['password' => $data['password']])); // the model hashes it
             $user->save();
         } catch (UniqueConstraintViolationException) {
             return $this->refuse('That email already has an account.', 'email');
@@ -72,12 +86,16 @@ class TeamController extends Controller
             return $this->roleOrThrow($e);
         }
 
-        ActivityLog::record('user.created', 'user', $request->user()->id, $user, ['after' => ['name' => $user->name, 'email' => $email, 'role_id' => (int) $data['role_id']]], $request->ip());
+        ActivityLog::record('user.created', 'user', $request->user()->id, $user, ['after' => ['name' => $user->name, 'email' => $email, 'role_id' => (int) $data['role_id']]] + ($invite ? ['invite' => true] : []), $request->ip());
 
         return response()->json(['item' => $this->row($user)], 201);
     }
 
-    /** name, role_id, is_active and a new password: send any of them. You cannot switch yourself off or change your own role. */
+    /**
+     * name, role_id, is_active, a new password and `invite: true` (mail a set-password link, slice 21b): send any of them.
+     * An invite replaces the old link at once and leaves the old password working until a new one is set.
+     * You cannot switch yourself off or change your own role.
+     */
     public function update(Request $request, int $id): JsonResponse
     {
         $data = $request->validate([
@@ -85,7 +103,9 @@ class TeamController extends Controller
             'role_id' => 'sometimes|required|integer',
             'is_active' => 'sometimes|required|boolean',
             'password' => 'sometimes|required|string|min:'.self::MIN_PASSWORD.'|max:255',
+            'invite' => 'sometimes|boolean',
         ], $this->messages());
+        $invite = $request->boolean('invite');
 
         $me = $request->user();
         if ($id === $me->id && (isset($data['role_id']) || (isset($data['is_active']) && ! $data['is_active']))) {
@@ -101,22 +121,23 @@ class TeamController extends Controller
                 $set[$field] = $field === 'name' ? trim($data[$field]) : (int) $data[$field];
             }
         }
-        if (! $set && ! isset($data['password'])) {
+        if (! $set && ! isset($data['password']) && ! $invite) {
             return $this->refuse('Nothing to change.');
         }
 
         // "after" holds the sent value, or the column itself when it was not sent; a password is only logged as changed
         $after = collect(['name', 'role_id', 'is_active'])->map(fn ($f) => "'{$f}', ".(array_key_exists($f, $set) ? '?' : $f))->implode(', ');
-        $meta = "json_object('before', json_object('name', name, 'role_id', role_id, 'is_active', is_active), 'after', json_object({$after}), 'password_changed', ?)";
+        $meta = "json_object('before', json_object('name', name, 'role_id', role_id, 'is_active', is_active), 'after', json_object({$after}), 'password_changed', ?, 'invite_requested', ?)";
 
         try {
-            $changed = DB::transaction(function () use ($id, $set, $data, $meta, $me, $request) {
+            $changed = DB::transaction(function () use ($id, $set, $data, $meta, $me, $request, $invite) {
                 DB::insert(
                     "insert into activity_logs (actor_type, actor_id, action, subject_type, subject_id, meta, ip, created_at) select 'user', ?, 'user.updated', 'user', id, {$meta}, ?, ? from users where id = ?",
-                    [$me->id, ...array_values($set), isset($data['password']) ? 1 : 0, $request->ip(), now(), $id],
+                    [$me->id, ...array_values($set), isset($data['password']) ? 1 : 0, $invite ? 1 : 0, $request->ip(), now(), $id],
                 );
 
-                $update = $set + (isset($data['password']) ? ['password' => Hash::make($data['password'])] : []);
+                $update = $set + (isset($data['password']) ? ['password' => Hash::make($data['password'])] : [])
+                    + ($invite ? ['invite_requested_at' => now(), 'invite_token_hash' => null, 'invite_expires_at' => null, 'invite_attempts' => 0] : []);
 
                 return DB::table('users')->where('id', $id)->update($update + ['updated_at' => now()]);
             });
@@ -238,6 +259,7 @@ class TeamController extends Controller
     /** @return array<string, mixed> */
     private function row(User $u): array
     {
-        return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'role_id' => (int) $u->role_id, 'is_active' => (bool) $u->is_active, 'last_login_at' => null];
+        return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'role_id' => (int) $u->role_id, 'is_active' => (bool) $u->is_active, 'last_login_at' => null,
+            'invited' => $u->password === null, 'invite_queued' => $u->invite_requested_at !== null, 'invite_expires_at' => null];
     }
 }

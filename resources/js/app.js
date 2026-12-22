@@ -108,6 +108,54 @@ Alpine.data('signIn', () => ({
     },
 }));
 
+/*
+ * The emailed set-password page (slice 21b). The token is the last part of the address. The page asks GET /api/invite/{token}
+ * first, so an expired link says so before anything is typed; then POST sets the password, and the person is signed in
+ * like after a password sign-in (the egg bursts, the flood slides in).
+ */
+Alpine.data('setPassword', () => ({
+    state: 'checking', // checking | ready | gone
+    note: '',
+    busy: false,
+    show: false,
+    bad: false,
+    url: '/api/invite/' + location.pathname.split('/').pop(),
+
+    async init() {
+        try {
+            const res = await fetch(this.url, { headers: { Accept: 'application/json' } });
+            const body = await res.json().catch(() => ({}));
+            this.state = res.ok ? 'ready' : 'gone';
+            if (!res.ok) this.note = res.status === 429 ? 'Too many tries. Wait a minute and reload.' : body.message || 'This link has expired or was already used. Ask an admin for a new one.';
+        } catch {
+            this.state = 'gone';
+            this.note = 'No connection. Reload the page.';
+        }
+    },
+
+    async submit(form) {
+        if (this.busy) return;
+        this.busy = true;
+        this.note = '';
+        this.bad = false;
+        try {
+            const res = await fetch(this.url, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+                body: JSON.stringify({ password: form.password.value, password_confirmation: form.confirm.value }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (res.ok) return await enter(body.redirect);
+            if (res.status === 410) this.state = 'gone';
+            this.bad = res.status === 422;
+            this.note = res.status === 419 ? 'This page expired. Reload it and try again.' : res.status === 429 ? 'Too many tries. Wait a minute.' : Object.values(body.errors ?? {})[0]?.[0] || body.message || 'Something went wrong. Try again.';
+        } catch {
+            this.note = 'No connection. Try again.';
+        }
+        this.busy = false;
+    },
+}));
+
 async function enter(url) {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const egg = Alpine.$data(document.getElementById('login')).egg;

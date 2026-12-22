@@ -162,14 +162,16 @@ class DetailedPermissionsTest extends TestCase
     public function test_users_view_lists_add_and_edit_are_separate_and_roles_have_their_own_pair(): void
     {
         $viewer = $this->holding('users.view');
-        $viewer->get('/team')->assertOk();
-        $viewer->getJson('/api/team')->assertOk();
-        $viewer->postJson('/api/team', [])->assertForbidden();
-        $viewer->patchJson('/api/team/1', [])->assertForbidden();
+        $viewer->get('/users')->assertOk();
+        $viewer->getJson('/api/users')->assertOk()->assertJsonPath('can', ['add' => false, 'edit' => false]);
+        $viewer->postJson('/api/users', [])->assertForbidden();
+        $viewer->patchJson('/api/users/1', [])->assertForbidden();
+        $viewer->get('/team')->assertForbidden(); // the roles page needs roles.view
         $viewer->getJson('/api/team/roles')->assertForbidden();
 
-        $this->holding('users.view', 'users.add')->postJson('/api/team', [])->assertStatus(422); // allowed in, then validated
-        $this->holding('users.view', 'users.edit')->patchJson('/api/team/9999', ['name' => 'X'])->assertNotFound();
+        $this->holding('users.view', 'users.add')->postJson('/api/users', [])->assertStatus(422); // allowed in, then validated
+        $this->holding('users.view', 'users.edit')->patchJson('/api/users/9999', ['name' => 'X'])->assertNotFound();
+        $this->holding('roles.view')->get('/team')->assertOk();
         $this->holding('roles.view')->getJson('/api/team/roles')->assertOk();
         $this->holding('roles.view')->putJson('/api/team/roles/1/permissions/logs.view', ['allowed' => true])->assertForbidden();
     }

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cache;
  */
 class SettingRules
 {
-    public const KEYS = ['auto_approve_limit', 'bos_price_check_on', 'bos_max_price_per_pc', 'bos_recheck_times', 'bos_recheck_days', 'sheet_sync_on'];
+    public const KEYS = ['auto_approve_limit', 'bos_price_check_on', 'bos_max_price_per_pc', 'bos_recheck_times', 'bos_recheck_days', 'sheet_sync_on', 'invite_valid_days'];
 
     private const CACHE = 'settings:editable';
 
@@ -25,7 +25,7 @@ class SettingRules
             'auto_approve_limit' => preg_match('/^\d{1,8}(\.\d{1,2})?$/', $text) ? bcadd($text, '0', 2) : null,
             'bos_max_price_per_pc' => preg_match('/^\d{1,6}(\.\d{1,2})?$/', $text) && bccomp($text, '0', 2) > 0 ? bcadd($text, '0', 2) : null,
             'bos_recheck_times' => self::times(is_array($raw) ? $raw : explode(',', $text)),
-            'bos_recheck_days' => ctype_digit($text) && $text >= 1 && $text <= 60 ? (int) $text : null,
+            'bos_recheck_days', 'invite_valid_days' => ctype_digit($text) && $text >= 1 && $text <= 60 ? (int) $text : null,
             default => null,
         };
     }

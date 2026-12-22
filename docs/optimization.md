@@ -7,7 +7,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - Max 200 ms server time per request on localhost.
   One exception: sign-in (`POST /login`) may take 600 ms, because the bcrypt check (cost 12) alone takes about
   300 ms. Security wins over speed there (user's decision, 2026-12-21). Its 3-query limit stays.
-  `POST /api/team` and a `PATCH /api/team/{id}` that sets a password may take 600 ms for the same reason (user's OK, 2026-12-21).
+  `POST /api/users` and a `PATCH /api/users/{id}` that sets a password may take 600 ms for the same reason (user's OK, 2026-12-21).
+  `POST /api/invite/{token}` (a person sets their password from the emailed link) too (slice 21b).
   The Google callback (`GET /auth/google/callback`) may take 1500 ms: it makes two calls to Google that we do not
   control (user's OK, 2026-12-21). Its 3-query limit stays. No other route gets an exception without the user's OK.
 - A module and its data on screen in under 1 second on localhost.
@@ -50,9 +51,12 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/dashboard` (`dashboard.view`) | 1 | requests grouped by period, stage, issue 1, the 20 open ones that waited longest 1 | 3 |
 | `GET /api/dashboard/eggs` | 1 | pcs per item (BOS lines) 1 | 2 |
 | `GET /api/dashboard/vouchers` | 1 | approvals grouped by day 1 | 2 |
-| `/team` shell, `GET /api/team` (`users.view`) | 1 | shell 0; list: people joined to roles 1, roles 1 | 1, 3 |
-| `POST /api/team`, `PATCH /api/team/{id}` | 1 | add: insert 1, log 1. Change: log row first with INSERT ... SELECT (reads "before" in the same query) 1, update 1, in one transaction | 3 |
+| `/users` shell, `GET /api/users` (`users.view`) | 1 | shell 0; list: people joined to roles 1, roles with their code 1 (`me` and `can` come from the cached permissions, 0) | 1, 3 |
+| `/team` shell (`roles.view`, roles card only until slice 22) | 1 | 0 | 1 |
+| `POST /api/users`, `PATCH /api/users/{id}` | 1 | add: insert 1, log 1. Change: log row first with INSERT ... SELECT (reads "before" in the same query) 1, update 1, in one transaction | 3 |
 | `GET /api/team/roles`, `PUT /api/team/roles/{role}/permissions/{code}` | 1 | matrix: permissions 1, roles with their codes 1. Switch: one write (INSERT ... SELECT or DELETE) 1, log 1 (none when nothing changed) | 3 |
+| `/invite/{token}` shell, `GET /api/invite/{token}`, `POST /api/invite/{token}` (public, 10 a minute per IP) | 0 | shell 0; check: find by token hash 1; set: find 1, one guarded update 1, log 1 (a refused or invalid one stops earlier) | 0, 1, 3 (2 once signed in: auth) |
+| `POST /api/users` and `PATCH /api/users/{id}` with `invite: true` | 1 | as above, no password to hash. The mail is sent by the job `SendInvites`, never in the request (job: 1 to find the work, then 1 update and 1 log per mail; setting read from the file cache) | 3 |
 | `POST /api/ra/requests` (RA key, no session) | 0 | customer insert-or-ignore 1, request `INSERT ... SELECT` 1, event `INSERT ... SELECT` 1. A repeat: customer 1, failed insert, 1 read | 3 (2 counted on a repeat) |
 | `POST /api/requests/{id}/resend` (`vouchers.resend`) | 1 | one guarded `INSERT ... SELECT` into `request_events` 1. Refused: 0 rows, then one read says why (404 or 409) | 2 (3 refused) |
 | `POST /api/requests/{id}/cover` | 1 | one guarded update 1, event 1. Refused: 0 rows (409) | 3 (2 refused) |

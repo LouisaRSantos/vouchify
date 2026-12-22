@@ -77,7 +77,7 @@ class QueryBudget
         if ($totalMs > $request->attributes->get(self::SLOW_MS_ATTRIBUTE, self::SLOW_MS)) {
             Log::channel('budget')->warning('Slow request', [
                 'method' => $request->method(),
-                'path' => '/'.ltrim($request->path(), '/'),
+                'path' => preg_replace('#/invite/[a-f0-9]{64}#', '/invite/{token}', '/'.ltrim($request->path(), '/')), // an invite token is a secret: never in a log
                 'ms' => round($totalMs, 1),
                 'queries' => $queries,
             ]);

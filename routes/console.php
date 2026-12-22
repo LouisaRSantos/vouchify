@@ -4,6 +4,7 @@ use App\Jobs\CheckDrInErp;
 use App\Jobs\CoverRaRequests;
 use App\Jobs\CreateShopifyVoucher;
 use App\Jobs\RefreshShopifyCustomers;
+use App\Jobs\SendInvites;
 use App\Jobs\SendRequestEmails;
 use App\Jobs\SyncItems;
 use App\Jobs\SyncSheetRequests;
@@ -24,6 +25,9 @@ Schedule::job(new CreateShopifyVoucher)->name('create-shopify-voucher')->everyMi
 
 // Customer emails (docs/rules.md, Customer emails): received, returned, rejected, voucher. At most 10 a run, retries failures.
 Schedule::job(new SendRequestEmails)->name('send-request-emails')->everyMinute()->withoutOverlapping(10);
+
+// Staff invites and password-reset links (docs/rules.md, Users): mails the link for people an admin invited, inline like the line above.
+Schedule::job(new SendInvites)->name('send-invites')->everyMinute()->withoutOverlapping(10);
 
 // Usage sync (docs/shopify.md, Used or not): reads which active codes were used. Only reads Shopify; 500 codes a run at most.
 Schedule::job(new SyncVoucherUsage)->name('sync-voucher-usage')->hourly()->withoutOverlapping(10);
