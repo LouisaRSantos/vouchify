@@ -163,12 +163,14 @@ class ShellTest extends TestCase
             ->assertJsonPath('pages.4', ['key' => 'file', 'label' => 'File a request', 'group' => 'Work', 'icon' => 'file', 'url' => '/requests/new']);
         $this->assertSame(['home', 'requests', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
 
-        // a screen appears in the nav as soon as its route exists, for the roles that hold its permission (Audit logs is not built yet)
+        // a screen appears in the nav as soon as its route exists, for the roles that hold its permission (every page is built now, so
+        // this adds a pretend one: API logs, slice 24)
         $admin = $this->userWithRole('admin');
-        $this->assertNotContains('logs', $this->signedIn($admin)->getJson('/api/me')->json('pages.*.key'));
-        $this->screen('/logs', 'logs.index');
+        config(['pages.pages' => [...config('pages.pages'), ['key' => 'api', 'label' => 'API logs', 'group' => 'System', 'permission' => 'logs.view', 'route' => 'api.index']]]);
+        $this->assertNotContains('api', $this->signedIn($admin)->getJson('/api/me')->json('pages.*.key'));
+        $this->screen('/api-logs', 'api.index');
 
-        $this->assertContains('logs', $this->signedIn($admin)->getJson('/api/me')->json('pages.*.key'));
+        $this->assertContains('api', $this->signedIn($admin)->getJson('/api/me')->json('pages.*.key'));
         $this->assertSame(['home', 'requests', 'vouchers', 'ras', 'file'], $this->signedIn($as)->getJson('/api/me')->json('pages.*.key'));
         $this->assertSame(['home', 'requests', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
     }
@@ -181,7 +183,7 @@ class ShellTest extends TestCase
 
         $this->assertSame(['key' => 'home', 'label' => 'Dashboard', 'group' => 'Work', 'icon' => 'dash', 'url' => '/home'], $pages[0]);
         $this->assertSame(['key' => 'users', 'label' => 'Users', 'group' => 'System', 'icon' => 'users', 'url' => '/users'], collect($pages)->firstWhere('key', 'users'));
-        $this->assertSame(['key' => 'team', 'label' => 'Roles', 'group' => 'System', 'icon' => 'team', 'url' => '/team'], collect($pages)->firstWhere('key', 'team'));
+        $this->assertSame(['key' => 'roles', 'label' => 'Roles', 'group' => 'System', 'icon' => 'roles', 'url' => '/roles'], collect($pages)->firstWhere('key', 'roles'));
     }
 
     public function test_the_find_egg_needs_a_built_request_list_and_the_permission(): void

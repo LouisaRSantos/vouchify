@@ -4,10 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\QueryBudget;
 use App\Models\ActivityLog;
-use App\Models\Role;
 use App\Models\User;
-use App\Support\PermissionRules;
-use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -46,7 +43,8 @@ class TeamController extends Controller
                 // invited: no password yet and never signed in (Google sign-in also counts as signed in); queued: the link is waiting to be mailed
                 'invited' => (bool) $u->no_password && $u->last_login_at === null, 'invite_queued' => (bool) $u->invite_queued, 'invite_expires_at' => $u->invite_expires_at,
             ])->values(),
-            'roles' => DB::table('roles')->orderBy('id')->get(['id', 'code', 'name']),
+            // staff roles only: the Customer role belongs to customers, who are not users (slice 22a)
+            'roles' => DB::table('roles')->where('is_staff', true)->orderBy('id')->get(['id', 'code', 'name', 'description', 'is_active as active']),
             'me' => $request->user()->id,
             // cached permissions: no query
             'can' => ['add' => $request->user()->can('users.add'), 'edit' => $request->user()->can('users.edit')],
@@ -71,24 +69,25 @@ class TeamController extends Controller
 
         $email = mb_strtolower(trim($data['email']));
 
-        // no check first: the unique email index and the role foreign key decide
+        // one insert that also checks the role: only a staff role that is on is taken (the Customer role is not a user role, slice 22a; a role turned off cannot be given, slice 22b), so no extra query.
+        // The unique email index decides a clash.
         try {
-            $user = (new User)->forceFill([
-                'name' => trim($data['name']), 'email' => $email, 'role_id' => $data['role_id'],
-                'is_active' => true,
-            ] + ($invite
-                ? ['invite_requested_at' => now()] // no password: the SendInvites job mails the link
-                : ['password' => $data['password']])); // the model hashes it
-            $user->save();
+            $made = DB::affectingStatement(
+                'insert into users (name, email, password, role_id, is_active, invite_requested_at, created_at, updated_at) select ?, ?, ?, id, 1, ?, ?, ? from roles where id = ? and is_staff = 1 and is_active = 1',
+                [trim($data['name']), $email, $invite ? null : Hash::make($data['password']), $invite ? now() : null, now(), now(), $data['role_id']],
+            );
         } catch (UniqueConstraintViolationException) {
             return $this->refuse('That email already has an account.', 'email');
-        } catch (QueryException $e) {
-            return $this->roleOrThrow($e);
+        }
+        if (! $made) {
+            return $this->refuse('Pick a role.', 'role_id');
         }
 
-        ActivityLog::record('user.created', 'user', $request->user()->id, $user, ['after' => ['name' => $user->name, 'email' => $email, 'role_id' => (int) $data['role_id']]] + ($invite ? ['invite' => true] : []), $request->ip());
+        $user = (new User)->forceFill(['id' => (int) DB::getPdo()->lastInsertId()]);
 
-        return response()->json(['item' => $this->row($user)], 201);
+        ActivityLog::record('user.created', 'user', $request->user()->id, $user, ['after' => ['name' => trim($data['name']), 'email' => $email, 'role_id' => (int) $data['role_id']]] + ($invite ? ['invite' => true] : []), $request->ip());
+
+        return response()->json(['item' => $this->row($user->id, trim($data['name']), $email, (int) $data['role_id'], $invite)], 201);
     }
 
     /**
@@ -131,10 +130,16 @@ class TeamController extends Controller
 
         try {
             $changed = DB::transaction(function () use ($id, $set, $data, $meta, $me, $request, $invite) {
-                DB::insert(
-                    "insert into activity_logs (actor_type, actor_id, action, subject_type, subject_id, meta, ip, created_at) select 'user', ?, 'user.updated', 'user', id, {$meta}, ?, ? from users where id = ?",
-                    [$me->id, ...array_values($set), isset($data['password']) ? 1 : 0, $invite ? 1 : 0, $request->ip(), now(), $id],
+                // a new role must be a staff role that is on (the Customer role is not a user role, slice 22a; slice 22b): the same select checks it, so no extra query.
+                // Nothing logged means nothing to update: the person, or the role, was not found.
+                $roleOk = isset($set['role_id']) ? ' and exists (select 1 from roles where id = ? and is_staff = 1 and is_active = 1)' : '';
+                $logged = DB::affectingStatement(
+                    "insert into activity_logs (actor_type, actor_id, action, subject_type, subject_id, meta, ip, created_at) select 'user', ?, 'user.updated', 'user', id, {$meta}, ?, ? from users where id = ?{$roleOk}",
+                    [$me->id, ...array_values($set), isset($data['password']) ? 1 : 0, $invite ? 1 : 0, $request->ip(), now(), $id, ...(isset($set['role_id']) ? [$set['role_id']] : [])],
                 );
+                if (! $logged) {
+                    return 0;
+                }
 
                 $update = $set + (isset($data['password']) ? ['password' => Hash::make($data['password'])] : [])
                     + ($invite ? ['invite_requested_at' => now(), 'invite_token_hash' => null, 'invite_expires_at' => null, 'invite_attempts' => 0] : []);
@@ -146,89 +151,12 @@ class TeamController extends Controller
         }
 
         if (! $changed) {
-            return response()->json(['message' => 'That person was not found.'], 404);
+            return isset($set['role_id'])
+                ? $this->refuse('Pick a role.', 'role_id')
+                : response()->json(['message' => 'That person was not found.'], 404);
         }
 
         return response()->json(['ok' => true]);
-    }
-
-    /**
-     * GET /api/team/roles (3 queries: auth, permissions, roles with what they hold): the matrix of slice 14b.
-     */
-    public function roles(Request $request): JsonResponse
-    {
-        // the seeder's order (Work, Reference data, System), not the order they were created in
-        $order = array_flip(array_keys(RoleAndPermissionSeeder::PERMISSIONS));
-        $permissions = DB::table('permissions')->get(['code', 'name', 'group'])->sortBy(fn ($p) => $order[$p->code] ?? 99)->values();
-        $rows = DB::table('roles')
-            ->leftJoin('role_permissions', 'role_permissions.role_id', '=', 'roles.id')
-            ->leftJoin('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
-            ->orderBy('roles.id')
-            ->get(['roles.id', 'roles.name', 'roles.code as role', 'permissions.code']);
-
-        return response()->json([
-            'permissions' => $permissions,
-            // `locked`: the switches the rules keep on for this role (PermissionRules)
-            'roles' => $rows->groupBy('id')->map(fn ($r) => [
-                'id' => $r[0]->id, 'name' => $r[0]->name, 'grants' => $r->pluck('code')->filter()->values(),
-                'locked' => PermissionRules::locked($r[0]->role === 'admin'),
-            ])->values(),
-        ]);
-    }
-
-    /**
-     * PUT /api/team/roles/{role}/permissions/{code} with {allowed: bool} (3 queries: auth, one write, log).
-     * The rules of PermissionRules apply here, in the server: granting an action also grants its page's View, revoking
-     * View revokes the whole page, requests.view is never lost and the Admin role keeps users, roles and settings.
-     * `also` lists the other codes the same call moved (the page flips them too). Asking for the state it is already in
-     * changes nothing and writes no log. The role's cached permissions are cleared.
-     */
-    public function setPermission(Request $request, int $role, string $code): JsonResponse
-    {
-        $allowed = $request->validate(['allowed' => 'required|boolean'], ['allowed.required' => 'Say whether it is allowed.'])['allowed'];
-
-        $known = RoleAndPermissionSeeder::PERMISSIONS;
-        if (! array_key_exists($code, $known)) {
-            return $this->refuse('Unknown permission.');
-        }
-        if (! $allowed && in_array($code, PermissionRules::LOCKED, true)) {
-            return $this->refuse('Everyone keeps seeing their own requests.');
-        }
-        if (! $allowed && in_array($code, PermissionRules::LOCKED_ADMIN, true) && $role === Role::adminId()) {
-            return $this->refuse('The Admin role keeps this one, so the system always has an admin.');
-        }
-
-        $page = PermissionRules::page($code);
-        $pageWide = ! $allowed && PermissionRules::revokesPage($code);
-        $also = $allowed
-            ? array_values(array_diff(PermissionRules::toGrant($code), [$code]))
-            : ($pageWide ? array_values(array_filter(array_keys($known), fn ($c) => str_starts_with($c, $page.'.') && $c !== $code)) : []);
-
-        try {
-            if ($allowed) {
-                $codes = PermissionRules::toGrant($code);
-                $in = implode(',', array_fill(0, count($codes), '?'));
-                $changed = DB::affectingStatement("insert into role_permissions (role_id, permission_id) select ?, id from permissions where code in ({$in}) and not exists (select 1 from role_permissions rp where rp.role_id = ? and rp.permission_id = permissions.id)", [$role, ...$codes, $role]);
-            } else {
-                $changed = DB::affectingStatement(
-                    'delete from role_permissions where role_id = ? and permission_id in (select id from permissions where code '.($pageWide ? 'like ?' : '= ?').')',
-                    [$role, $pageWide ? $page.'.%' : $code],
-                );
-            }
-        } catch (QueryException $e) {
-            if (str_contains(strtolower($e->getMessage()), 'foreign key')) {
-                return response()->json(['message' => 'That role was not found.'], 404);
-            }
-            throw $e;
-        }
-
-        if ($changed) {
-            Role::forgetCache($role);
-            ActivityLog::record('role.permission_changed', 'user', $request->user()->id, (new Role)->forceFill(['id' => $role]),
-                ['permission' => $code, 'before' => ! $allowed, 'after' => $allowed] + ($changed > 1 ? ['rows' => $changed] : []), $request->ip());
-        }
-
-        return response()->json(['ok' => true, 'changed' => $changed > 0, 'also' => $also]);
     }
 
     /** A role id that does not exist trips the foreign key; anything else is a real error. */
@@ -257,9 +185,9 @@ class TeamController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function row(User $u): array
+    private function row(int $id, string $name, string $email, int $roleId, bool $invite): array
     {
-        return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'role_id' => (int) $u->role_id, 'is_active' => (bool) $u->is_active, 'last_login_at' => null,
-            'invited' => $u->password === null, 'invite_queued' => $u->invite_requested_at !== null, 'invite_expires_at' => null];
+        return ['id' => $id, 'name' => $name, 'email' => $email, 'role_id' => $roleId, 'is_active' => true, 'last_login_at' => null,
+            'invited' => $invite, 'invite_queued' => $invite, 'invite_expires_at' => null];
     }
 }

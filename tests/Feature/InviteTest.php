@@ -134,7 +134,7 @@ class InviteTest extends TestCase
         $logistics = $this->roleId('logistics');
         $body = ['name' => 'Nia New', 'email' => 'nia@example.com', 'role_id' => $logistics, 'invite' => true];
         $holding = function (string ...$codes) {
-            $role = Role::create(['code' => 'r'.count(Role::all()).implode('', $codes), 'name' => 'Custom '.implode(',', $codes), 'is_system' => false]);
+            $role = Role::create(['code' => 'r'.count(Role::all()).implode('', $codes), 'name' => 'Custom '.implode(',', $codes).uniqid(), 'is_system' => false]);
             $ids = DB::table('permissions')->whereIn('code', $codes)->pluck('id');
             DB::table('role_permissions')->insert($ids->map(fn ($id) => ['role_id' => $role->id, 'permission_id' => $id])->all());
             $who = User::factory()->create(['role_id' => $role->id]);

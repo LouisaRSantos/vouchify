@@ -11,7 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
-/** What each role can do (slice 14b): GET /api/team/roles, PUT /api/team/roles/{role}/permissions/{code}. */
+/** What each role can do (slice 14b, moved to /api/roles in 22a): PUT /api/roles/{role}/permissions/{code}. The list and the screen are in RolesScreenTest. */
 class RolePermissionsTest extends TestCase
 {
     use RefreshDatabase;
@@ -44,22 +44,7 @@ class RolePermissionsTest extends TestCase
         $id = $this->roleId($role);
         $admin = $this->as('admin');
 
-        return $this->assertMaxQueries($max, fn () => $admin->putJson("/api/team/roles/{$id}/permissions/{$code}", ['allowed' => $allowed]));
-    }
-
-    public function test_the_matrix_lists_every_role_and_permission_in_3_queries(): void
-    {
-        $admin = $this->as('admin');
-
-        $r = $this->assertMaxQueries(3, fn () => $admin->getJson('/api/team/roles')->assertOk());
-
-        $r->assertJsonCount(3, 'roles')->assertJsonCount(count(RoleAndPermissionSeeder::PERMISSIONS), 'permissions');
-        $logistics = collect($r->json('roles'))->firstWhere('name', 'Logistics');
-        $this->assertContains('requests.approve', $logistics['grants']);
-        $this->assertNotContains('requests.add', $logistics['grants']);
-        $this->assertContains('requests.view', $logistics['locked']);
-        $this->assertNotContains('users.edit', $logistics['locked']);
-        $this->assertContains('users.edit', collect($r->json('roles'))->firstWhere('name', 'Admin')['locked']);
+        return $this->assertMaxQueries($max, fn () => $admin->putJson("/api/roles/{$id}/permissions/{$code}", ['allowed' => $allowed]));
     }
 
     public function test_switching_on_and_off_changes_the_role_clears_its_cache_and_logs_it(): void
@@ -124,21 +109,21 @@ class RolePermissionsTest extends TestCase
         $this->setGrant('logistics', 'made.up', true, 1)->assertStatus(422);
 
         $admin = $this->as('admin');
-        $admin->putJson('/api/team/roles/9999/permissions/requests.add', ['allowed' => true])->assertNotFound();
-        $admin->putJson('/api/team/roles/'.$this->roleId('logistics').'/permissions/requests.add', [])->assertStatus(422);
+        $admin->putJson('/api/roles/9999/permissions/requests.add', ['allowed' => true])->assertNotFound();
+        $admin->putJson('/api/roles/'.$this->roleId('logistics').'/permissions/requests.add', [])->assertStatus(422);
     }
 
     public function test_only_roles_view_and_roles_edit_may_use_it(): void
     {
         $id = $this->roleId('logistics');
 
-        $this->as('account_specialist')->getJson('/api/team/roles')->assertForbidden();
-        $this->as('logistics')->putJson("/api/team/roles/{$id}/permissions/requests.add", ['allowed' => true])->assertForbidden();
+        $this->as('account_specialist')->getJson('/api/roles')->assertForbidden();
+        $this->as('logistics')->putJson("/api/roles/{$id}/permissions/requests.add", ['allowed' => true])->assertForbidden();
         $this->assertSame(0, ActivityLog::where('action', 'role.permission_changed')->count());
     }
 
     public function test_a_signed_out_visitor_gets_a_401(): void
     {
-        $this->getJson('/api/team/roles')->assertUnauthorized();
+        $this->getJson('/api/roles')->assertUnauthorized();
     }
 }

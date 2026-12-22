@@ -46,7 +46,7 @@ class DetailedPermissionsTest extends TestCase
     /** A person whose role holds exactly these codes, signed in with the cache warm. */
     private function holding(string ...$codes): static
     {
-        $role = Role::create(['code' => 'r'.uniqid(), 'name' => 'Custom', 'is_system' => false]);
+        $role = Role::create(['code' => 'r'.uniqid(), 'name' => 'Custom '.uniqid(), 'is_system' => false]);
         $role->permissions()->attach(DB::table('permissions')->whereIn('code', $codes)->pluck('id'));
         $user = User::factory()->create(['role_id' => $role->id]);
         Role::cached($role->id);
@@ -85,7 +85,7 @@ class DetailedPermissionsTest extends TestCase
         $this->migrate(); // safe twice
 
         // vouchers.resend (18b) and items.view, items.sync (19a, 19c) have their own migrations, not this one
-        $codes = array_values(array_diff(array_keys(RoleAndPermissionSeeder::PERMISSIONS), ['vouchers.resend', 'items.view', 'items.sync', 'settings.run']));
+        $codes = array_values(array_diff(array_keys(RoleAndPermissionSeeder::PERMISSIONS), ['vouchers.resend', 'items.view', 'items.sync', 'settings.run', 'roles.add']));
         $this->assertEqualsCanonicalizing($codes, $this->grants('admin'));
         $this->assertSame(
             ['ras.edit', 'ras.view', 'requests.add', 'requests.approve', 'requests.edit', 'requests.endorse', 'requests.view', 'vouchers.view'],
@@ -103,7 +103,7 @@ class DetailedPermissionsTest extends TestCase
         $this->migrate();
 
         foreach ($fresh as $role => $codes) {
-            $this->assertEqualsCanonicalizing(array_values(array_diff($codes, ['vouchers.resend', 'items.view', 'items.sync', 'settings.run'])), $this->grants($role), $role);
+            $this->assertEqualsCanonicalizing(array_values(array_diff($codes, ['vouchers.resend', 'items.view', 'items.sync', 'settings.run', 'roles.add'])), $this->grants($role), $role);
         }
     }
 
@@ -166,14 +166,14 @@ class DetailedPermissionsTest extends TestCase
         $viewer->getJson('/api/users')->assertOk()->assertJsonPath('can', ['add' => false, 'edit' => false]);
         $viewer->postJson('/api/users', [])->assertForbidden();
         $viewer->patchJson('/api/users/1', [])->assertForbidden();
-        $viewer->get('/team')->assertForbidden(); // the roles page needs roles.view
-        $viewer->getJson('/api/team/roles')->assertForbidden();
+        $viewer->get('/roles')->assertForbidden(); // the roles page needs roles.view
+        $viewer->getJson('/api/roles')->assertForbidden();
 
         $this->holding('users.view', 'users.add')->postJson('/api/users', [])->assertStatus(422); // allowed in, then validated
         $this->holding('users.view', 'users.edit')->patchJson('/api/users/9999', ['name' => 'X'])->assertNotFound();
-        $this->holding('roles.view')->get('/team')->assertOk();
-        $this->holding('roles.view')->getJson('/api/team/roles')->assertOk();
-        $this->holding('roles.view')->putJson('/api/team/roles/1/permissions/logs.view', ['allowed' => true])->assertForbidden();
+        $this->holding('roles.view')->get('/roles')->assertOk();
+        $this->holding('roles.view')->getJson('/api/roles')->assertOk();
+        $this->holding('roles.view')->putJson('/api/roles/1/permissions/logs.view', ['allowed' => true])->assertForbidden();
     }
 
     public function test_settings_view_reads_and_settings_edit_writes(): void
@@ -226,7 +226,7 @@ class DetailedPermissionsTest extends TestCase
         $this->assertContains('requests', $me->json('pages.*.key'));
         $this->assertContains('customers', $me->json('pages.*.key'));
         $this->assertNotContains('settings', $me->json('pages.*.key'));
-        $this->assertNotContains('team', $me->json('pages.*.key'));
+        $this->assertNotContains('roles', $me->json('pages.*.key'));
         $this->assertTrue($me->json('find'));
 
         $plain = $this->holding('requests.view')->getJson('/api/me');

@@ -89,7 +89,7 @@
                                         <label>
                                             <input type="radio" name="u-role" :value="r.id" :checked="form.role_id === r.id" @change="form.role_id = r.id">
                                             <span class="pic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path :d="roleIcon(r.id)"/></svg></span>
-                                            <span><span x-text="r.name"></span><small x-text="about(r.code)"></small></span>
+                                            <span><span x-text="r.name"></span><small x-text="r.description"></small></span>
                                         </label>
                                     </template>
                                 </fieldset>

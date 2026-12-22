@@ -10,6 +10,7 @@ namespace App\Support;
  *  2. Revoking a page's View revokes every other action of that page.
  *  3. Nobody loses `requests.view` (everyone keeps their own requests).
  *  4. The Admin role keeps users, roles and settings (view and edit), so the system always has an admin.
+ *  5. The Customer role (not staff) can only hold CUSTOMER (slice 22a); the server refuses any other grant.
  */
 final class PermissionRules
 {
@@ -18,6 +19,9 @@ final class PermissionRules
 
     /** The Admin role cannot lose these. */
     public const LOCKED_ADMIN = ['users.view', 'users.edit', 'roles.view', 'roles.edit', 'settings.view', 'settings.edit'];
+
+    /** The only codes the Customer role may hold: file and fix their own requests, see their own vouchers. */
+    public const CUSTOMER = ['requests.view', 'requests.add', 'requests.edit', 'vouchers.view'];
 
     public static function page(string $code): string
     {

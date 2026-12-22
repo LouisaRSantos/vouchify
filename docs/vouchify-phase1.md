@@ -53,9 +53,12 @@ Vouchify’s own database holds 17 tables in four groups: access, master data, r
 | Column | Type | Note |
 | --- | --- | --- |
 | id | int, PK |  |
-| code | varchar(40), unique | admin, account\_specialist, logistics |
-| name | varchar(60) | As shown on People and roles |
-| is\_system | boolean | Built-in roles cannot be deleted |
+| code | varchar(40), unique | admin, account\_specialist, logistics, customer; a role made on the Roles screen gets a code from its name |
+| name | varchar(60), unique | As shown on the Roles screen |
+| description | varchar(200), null | One line about the role (slice 22a) |
+| is\_system | boolean | Built-in roles cannot be deleted or turned off |
+| is\_active | boolean, default 1 | A role can be turned off, never deleted; a turned-off role cannot be given to a person (slice 22b) |
+| is\_staff | boolean, default 1 | 0 for the Customer role: customers are not users (`docs/rules.md`, Roles) |
 
 ### permissions
 

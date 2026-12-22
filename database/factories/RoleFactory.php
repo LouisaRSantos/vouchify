@@ -17,7 +17,7 @@ class RoleFactory extends Factory
     {
         return [
             'code' => fake()->unique()->lexify('role_????????'),
-            'name' => fake()->jobTitle(),
+            'name' => fake()->unique()->jobTitle(),
             'is_system' => false,
         ];
     }

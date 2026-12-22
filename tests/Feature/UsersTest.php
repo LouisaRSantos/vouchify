@@ -138,7 +138,7 @@ class UsersTest extends TestCase
         $this->as('account_specialist')->getJson('/api/users')->assertForbidden();
         $this->as('logistics')->postJson('/api/users', [])->assertForbidden();
         $this->as('account_specialist')->patchJson('/api/users/1', [])->assertForbidden();
-        $this->as('logistics')->get('/team')->assertForbidden();
+        $this->as('logistics')->get('/roles')->assertForbidden();
     }
 
     public function test_a_signed_out_visitor_gets_a_401(): void
@@ -157,13 +157,14 @@ class UsersTest extends TestCase
         $admin->getJson('/api/me')->assertJsonFragment(['key' => 'users']);
     }
 
-    public function test_the_old_people_routes_are_gone_and_team_keeps_only_the_roles(): void
+    public function test_the_old_people_and_team_routes_are_gone(): void
     {
         $admin = $this->as('admin');
 
         $admin->getJson('/api/team')->assertNotFound();
         $admin->postJson('/api/team', [])->assertNotFound();
         $admin->patchJson('/api/team/1', [])->assertNotFound();
-        $this->assertMaxQueries(1, fn () => $admin->get('/team')->assertOk()->assertDontSee('Add person'));
+        $admin->get('/team')->assertNotFound(); // the roles card moved to /roles (slice 22a)
+        $admin->getJson('/api/team/roles')->assertNotFound();
     }
 }

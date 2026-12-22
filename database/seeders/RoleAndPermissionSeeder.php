@@ -39,17 +39,20 @@ class RoleAndPermissionSeeder extends Seeder
         'users.add' => ['Add users', 'System'],
         'users.edit' => ['Edit users', 'System'],
         'roles.view' => ['View roles and permissions', 'System'],
+        'roles.add' => ['Add roles', 'System'],
         'roles.edit' => ['Change what each role can do', 'System'],
         'logs.view' => ['View audit logs', 'System'],
     ];
 
-    /** @var array<string, array{string, list<string>|null}> code => [name, default grants; null = all] */
+    /** @var array<string, array{string, list<string>|null, string, bool}> code => [name, default grants; null = all, description, staff?] */
     private const ROLES = [
-        'admin' => ['Admin', null],
+        'admin' => ['Admin', null, 'Runs the system: settings, users, roles and reference data.', true],
         'account_specialist' => ['Account Specialist', [
             'requests.view', 'requests.add', 'requests.edit', 'requests.endorse', 'requests.approve', 'vouchers.view', 'vouchers.resend', 'ras.view', 'ras.edit',
-        ]],
-        'logistics' => ['Logistics', ['requests.view', 'requests.every', 'requests.approve', 'vouchers.view']],
+        ], 'Checks each claim and its proof, then endorses it or sends it back.', true],
+        'logistics' => ['Logistics', ['requests.view', 'requests.every', 'requests.approve', 'vouchers.view'], 'Checks the DR against the ERP and approves the voucher amount.', true],
+        // customers are not users (own table and sign-in, slice 30): this role only holds what they may do (PermissionRules::CUSTOMER)
+        'customer' => ['Customer', ['requests.view', 'requests.add', 'requests.edit', 'vouchers.view'], 'Files claims and sees only their own orders and vouchers.', false],
     ];
 
     /**
@@ -69,8 +72,8 @@ class RoleAndPermissionSeeder extends Seeder
             }
         }
 
-        foreach (self::ROLES as $code => [$name, $grants]) {
-            $role = Role::firstOrCreate(['code' => $code], ['name' => $name, 'is_system' => true]);
+        foreach (self::ROLES as $code => [$name, $grants, $description, $staff]) {
+            $role = Role::firstOrCreate(['code' => $code], ['name' => $name, 'description' => $description, 'is_system' => true, 'is_staff' => $staff]);
 
             if ($role->wasRecentlyCreated) {
                 $role->permissions()->sync($grants === null ? array_values($ids) : array_map(fn (string $c) => $ids[$c], $grants));

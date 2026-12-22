@@ -18,6 +18,7 @@ use App\Http\Controllers\RequestFixController;
 use App\Http\Controllers\RequestPhotoController;
 use App\Http\Controllers\RequestResendController;
 use App\Http\Controllers\RequestReviewController;
+use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StaffHomeController;
 use App\Http\Controllers\TeamController;
@@ -103,10 +104,14 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
     Route::post('/api/users', [TeamController::class, 'store'])->middleware('can:users.add');
     Route::patch('/api/users/{id}', [TeamController::class, 'update'])->whereNumber('id')->middleware('can:users.edit');
 
-    // Roles (slice 14b; the roles card alone until slice 22 gives it its own screen).
-    Route::view('/team', 'team')->middleware('can:roles.view')->name('team.index');
-    Route::get('/api/team/roles', [TeamController::class, 'roles'])->middleware('can:roles.view');
-    Route::put('/api/team/roles/{role}/permissions/{code}', [TeamController::class, 'setPermission'])->whereNumber('role')->middleware('can:roles.edit');
+    // Roles (slice 22a, was /team). The page is a shell; the roles come from /api/roles.
+    Route::middleware('can:roles.view')->group(function () {
+        Route::view('/roles', 'roles')->name('roles.index');
+        Route::get('/api/roles', [RoleController::class, 'index']);
+    });
+    Route::post('/api/roles', [RoleController::class, 'store'])->middleware('can:roles.add');
+    Route::patch('/api/roles/{id}', [RoleController::class, 'update'])->whereNumber('id')->middleware('can:roles.edit');
+    Route::put('/api/roles/{role}/permissions/{code}', [RoleController::class, 'setPermission'])->whereNumber('role')->middleware('can:roles.edit');
 
     // System configuration (slice 13). The page is a shell; the values come from /api/settings.
     Route::middleware('can:settings.view')->group(function () {

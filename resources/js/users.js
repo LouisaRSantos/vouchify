@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { call, say } from './http.js';
+import { ICONS, PERSON } from './roleicons.js';
 
 /*
  * Users (slice 21; prototype-v2 usersPage, userRows, userForm). The Blade page carries no data: this reads GET /api/users
@@ -9,18 +10,7 @@ import { call, say } from './http.js';
  * (PATCH {invite: true}; the job SendInvites mails it within a minute), and "Invited" is a status and a chip.
  * Loaded before shell.js (see the @push in users.blade.php).
  */
-const ICONS = {
-    account_specialist: 'M12 3l7 3v6c0 5-4 8-7 9-3-1-7-4-7-9V6zM9 12l2 2 4-4',
-    logistics: 'M2 6h12v11H2zM14 10h4l4 4v3h-8M7 15.500a2 2 0 1 0 .01 0M18 15.500a2 2 0 1 0 .01 0',
-    admin: 'M15.500 4a4.500 4.500 0 1 0 .01 0M12 12l-8 8M7 17l2 2',
-};
-const ABOUT = {
-    account_specialist: 'Checks each claim and its proof, then endorses it or sends it back.',
-    logistics: 'Checks the DR against the ERP and approves the voucher amount.',
-    admin: 'Runs the system: settings, users, roles and reference data.',
-};
 const SHORT = { account_specialist: 'Specialist' };
-const PERSON = 'M12 4a4 4 0 1 0 .01 0M4 21c0-5 4-7 8-7s8 2 8 7';
 
 Alpine.data('users', () => ({
     items: null, // null while loading (skeleton rows)
@@ -80,8 +70,6 @@ Alpine.data('users', () => ({
     roleIcon(id) {
         return ICONS[this.role(id)?.code] ?? PERSON;
     },
-
-    about: (code) => ABOUT[code] ?? '',
 
     // the drawer can change nothing: viewing someone without users.edit
     get locked() {

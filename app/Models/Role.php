@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-#[Fillable(['code', 'name', 'is_system'])]
+#[Fillable(['code', 'name', 'description', 'is_system', 'is_active', 'is_staff'])]
 class Role extends Model
 {
     /** @use HasFactory<RoleFactory> */
@@ -23,7 +23,7 @@ class Role extends Model
      */
     protected function casts(): array
     {
-        return ['is_system' => 'boolean'];
+        return ['is_system' => 'boolean', 'is_active' => 'boolean', 'is_staff' => 'boolean'];
     }
 
     public function permissions(): BelongsToMany

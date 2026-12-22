@@ -52,9 +52,10 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/dashboard/eggs` | 1 | pcs per item (BOS lines) 1 | 2 |
 | `GET /api/dashboard/vouchers` | 1 | approvals grouped by day 1 | 2 |
 | `/users` shell, `GET /api/users` (`users.view`) | 1 | shell 0; list: people joined to roles 1, roles with their code 1 (`me` and `can` come from the cached permissions, 0) | 1, 3 |
-| `/team` shell (`roles.view`, roles card only until slice 22) | 1 | 0 | 1 |
-| `POST /api/users`, `PATCH /api/users/{id}` | 1 | add: insert 1, log 1. Change: log row first with INSERT ... SELECT (reads "before" in the same query) 1, update 1, in one transaction | 3 |
-| `GET /api/team/roles`, `PUT /api/team/roles/{role}/permissions/{code}` | 1 | matrix: permissions 1, roles with their codes 1. Switch: one write (INSERT ... SELECT or DELETE) 1, log 1 (none when nothing changed) | 3 |
+| `/roles` shell (`roles.view`) | 1 | 0 | 1 |
+| `POST /api/users`, `PATCH /api/users/{id}` | 1 | add: insert (INSERT ... SELECT from `roles`, so only a staff role is taken) 1, log 1. Change: log row first with INSERT ... SELECT (reads "before" and checks a new role in the same query) 1, update 1, in one transaction | 3 |
+| `POST /api/roles`, `PATCH /api/roles/{id}` | 1 | add: insert 1, log 1. Change: log row first with INSERT ... SELECT (reads "before"; the turn-off rule is in that select) 1, update 1, in one transaction; a refused change: the select finds nothing, then one read names the reason | 3 |
+| `GET /api/roles`, `PUT /api/roles/{role}/permissions/{code}` | 1 | list: roles with their grants and people count (subselect) 1; the permission names come from the seeder constant and `config/roles.php`. Box: one write (INSERT ... SELECT or DELETE; the Customer rule is inside the INSERT) 1, log 1 (none when nothing changed) | 2, 3 |
 | `POST /api/forgot` (public, 5 a minute per IP; the mail goes after the response) | 0 | send: guarded update 1, log 1 (an unknown email stops after the update); +1 on a cold settings cache | 3 |
 | `POST /api/forgot/reset` (public, 10 a minute per IP; 600 ms like sign-in, the new password is hashed even for a wrong code) | 0 | guarded update 1, then log 1 (right code) or a try added 1 (wrong code); +1 on a cold settings cache | 3 |
 | `/invite/{token}` shell, `GET /api/invite/{token}`, `POST /api/invite/{token}` (public, 10 a minute per IP) | 0 | shell 0; check: find by token hash 1; set: find 1, one guarded update 1, log 1 (a refused or invalid one stops earlier) | 0, 1, 3 (2 once signed in: auth) |
