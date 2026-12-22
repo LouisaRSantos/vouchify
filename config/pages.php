@@ -30,10 +30,11 @@ return [
         ['key' => 'api', 'label' => 'API logs', 'group' => 'System', 'permission' => 'api.view', 'route' => 'api.index'],
     ],
 
-    // The customer pages (slice 31a), same fields, checked against the Customer role's permissions. Vouchers, Orders and the File
-    // egg join as their slices are built (32 to 34).
+    // The customer pages (slice 31a), same fields, checked against the Customer role's permissions. Vouchers joined in slice 32a; Orders and the File
+    // egg join as their slices are built (33, 34).
     'customer' => [
         ['key' => 'home', 'label' => 'Home', 'group' => 'Work', 'permission' => null, 'route' => 'home'],
         ['key' => 'requests', 'label' => 'Requests', 'group' => 'Work', 'permission' => 'requests.view', 'route' => 'my.requests'],
+        ['key' => 'vouchers', 'label' => 'Vouchers', 'group' => 'Work', 'permission' => 'vouchers.view', 'route' => 'my.vouchers'],
     ],
 ];

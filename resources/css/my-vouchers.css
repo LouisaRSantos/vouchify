@@ -1,0 +1,66 @@
+/*
+ * The customer's Vouchers (slice 32a), final cascade of the prototype: the summary card (.sum, .big), the copy ticket (.tk.cp), the Used
+ * list (.usd, .hmh) and the blank state. The coral ticket, the bar and the ticket grid come from vouchers.css; the card, search and toast
+ * from lists.css.
+ */
+.cvs { display: grid; gap: 1.6rem; }
+.cvs > section > h2 { margin-bottom: 0.8rem; }
+
+.big { font-size: 2.5rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em; margin: 0 0 0.35rem; }
+
+.sum {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1.2rem 3rem;
+    align-items: center;
+    padding: 1.25rem;
+}
+
+.sum .bar { margin-bottom: 0.5rem; }
+.sum .row.sp { display: flex; justify-content: space-between; gap: 1rem; margin: 0; }
+
+/* the ticket with a Copy code stub (the prototype's .tk.cp) */
+.tk.cp { --s: 7.2rem; min-height: 8rem; }
+.cp > button:hover { background: #ff6f7f; }
+.cp > button:focus-visible { outline: 3px solid #2b1a0d; outline-offset: -6px; border-radius: 0.7rem; }
+.cp > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; text-align: center; transition: background-color 0.2s ease-in-out; }
+.cp .ic { width: 1.5rem; height: 1.5rem; }
+.tk.sk { min-height: 7.6rem; background: var(--soft); animation: pulse 1.2s ease-in-out infinite alternate; -webkit-mask: none; mask: none; }
+
+/* a ticket's top line ("5 pcs, returned breakages") */
+.tk.cp small { color: #2b1a0dcc; }
+
+/* the Used list */
+.hmh { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.7rem 1.4rem 0.2rem; min-height: 4rem; }
+.hmh h2 { margin: 0; }
+.usd { list-style: none; margin: 0; padding: 0 0 0.5rem; }
+.usd li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-inline: 1.4rem; padding-block: 0.75rem; }
+.usd li + li { border-top: 1px solid var(--line); }
+.usd small { display: block; color: var(--mute); font-size: 0.875rem; }
+.usd b { font-variant-numeric: tabular-nums; }
+
+/* "Showing 50 of 163" and the button that asks for more */
+.more { display: flex; align-items: center; gap: 1rem; margin: 1rem 0 0; color: var(--mute); }
+.more.pad { margin: 0; padding: 0.4rem 1.4rem 1.2rem; }
+.more .btn { min-height: 2.75rem; }
+
+.blank { display: grid; justify-items: center; text-align: center; gap: 0.7rem; padding: 2rem 1.2rem 2.4rem; }
+.blank p { max-width: 26rem; margin: 0 0 0.5rem; }
+
+@container (max-width: 760px) {
+    .sum { grid-template-columns: minmax(0, 1fr); padding: 1rem; }
+}
+
+@container (max-width: 560px) {
+    .hmh { padding-inline: 1.1rem; }
+    .usd li { margin-inline: 1.1rem; }
+}
+
+@media (max-width: 820px) {
+    .big { font-size: 2rem; }
+    .more.pad { padding-inline: 1.1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tk.sk { animation: none; }
+}

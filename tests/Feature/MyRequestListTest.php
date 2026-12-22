@@ -83,7 +83,7 @@ class MyRequestListTest extends TestCase
         $me = $this->assertMaxQueries(1, fn () => $this->acting($c)->getJson('/api/me')->assertOk());
 
         $me->assertJsonPath('role', 'Customer')->assertJsonPath('find', false);
-        $this->assertSame(['home' => '/home', 'requests' => '/my-requests'], array_column($me->json('pages'), 'url', 'key'));
+        $this->assertSame(['home' => '/home', 'requests' => '/my-requests', 'vouchers' => '/my-vouchers'], array_column($me->json('pages'), 'url', 'key'));
     }
 
     public function test_a_customer_sees_only_their_own_requests_newest_first(): void
@@ -202,7 +202,7 @@ class MyRequestListTest extends TestCase
         CacheWarmer::run();
 
         $this->acting($c)->getJson('/api/my/requests')->assertForbidden();
-        $this->acting($c)->getJson('/api/me')->assertOk()->assertJsonPath('pages.0.key', 'home')->assertJsonCount(1, 'pages');
+        $this->acting($c)->getJson('/api/me')->assertOk()->assertJsonPath('pages.0.key', 'home')->assertJsonCount(2, 'pages'); // Home and Vouchers: only Requests went
     }
 
     public function test_after_a_cache_clear_the_warm_up_keeps_the_customer_routes_within_budget(): void

@@ -15,6 +15,7 @@ use App\Http\Controllers\LogController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\MyRequestController;
 use App\Http\Controllers\MyRequestDetailController;
+use App\Http\Controllers\MyVoucherController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PulseController;
 use App\Http\Controllers\RaController;
@@ -83,6 +84,12 @@ Route::middleware(['auth:customer', 'active', 'no-store', 'can:requests.view'])-
         Route::get('/api/my/requests/{id}/photos', 'photos');
         Route::get('/api/my/photos/{id}', 'photo');
     });
+});
+
+// The customer's own vouchers (slice 32a): its own group, because it needs vouchers.view, not requests.view.
+Route::middleware(['auth:customer', 'active', 'no-store', 'can:vouchers.view'])->group(function () {
+    Route::view('/my-vouchers', 'my-vouchers')->name('my.vouchers');
+    Route::get('/api/my/vouchers', [MyVoucherController::class, 'index']);
 });
 
 // no-store: the Back button after logging out must not show a cached signed-in page
