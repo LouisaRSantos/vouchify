@@ -32,8 +32,9 @@ Route::middleware('guest')->group(function () {
     Route::get('/auth/google/callback', [GoogleController::class, 'callback']);
 });
 
-// Forgot password (slice 21c): an emailed code. Public, for people who are not signed in. The page itself comes with 21c-2.
+// Forgot password (slice 21c): an emailed code. Public, for people who are not signed in.
 Route::middleware(['guest', 'no-store'])->group(function () {
+    Route::view('/forgot', 'auth.forgot')->name('forgot');
     Route::post('/api/forgot', [ForgotPasswordController::class, 'send'])->middleware('throttle:5,1');
     Route::post('/api/forgot/reset', [ForgotPasswordController::class, 'reset'])->middleware('throttle:10,1');
 });

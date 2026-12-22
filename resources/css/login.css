@@ -130,6 +130,29 @@
     letter-spacing: -0.02em;
 }
 
+/* the small text links: "Forgot password?" under the password, "Use a different email" on the forgot page */
+#stub .lnk {
+    justify-self: end;
+    margin-top: -0.4rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    background: none;
+    padding: 0;
+}
+#stub .lnk:hover { color: #2b1a0dcc; }
+#stub .lnk:disabled { color: var(--mute); text-decoration: none; cursor: default; }
+#stub .fgrid { display: grid; gap: 1rem; }
+#stub .hint .lnk { margin: 0; font-size: inherit; }
+#stub .links { display: flex; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
+#stub .links .lnk { margin: 0; }
+
+/* good news on the note line (after a password reset) */
+#stub .err.ok { color: light-dark(#1d6b34, #7fd99a); }
+#stub .code { letter-spacing: 0.35em; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+
 /* a link styled as the button (the set-password page's "Go to sign in") */
 #stub a.btn { text-align: center; text-decoration: none; }
 

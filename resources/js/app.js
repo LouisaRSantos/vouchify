@@ -72,12 +72,14 @@ Alpine.data('signIn', () => ({
     busy: false,
     show: false, // password visible
     bad: false, // wrong sign-in: red borders + shake
+    ok: false, // the note is good news (green)
 
     init() {
-        // errors from /auth/google come back as /login?e=<code>
+        // errors from /auth/google come back as /login?e=<code>; /login?e=password_changed follows a reset (slice 21c)
         const code = new URLSearchParams(location.search).get('e');
-        if (code in googleErrors) {
-            this.note = googleErrors[code];
+        if (code in googleErrors || code === 'password_changed') {
+            this.ok = code === 'password_changed';
+            this.note = this.ok ? 'Password changed. Sign in with your new password.' : googleErrors[code];
             history.replaceState(null, '', location.pathname);
         }
     },
@@ -86,6 +88,7 @@ Alpine.data('signIn', () => ({
         if (this.busy) return;
         this.busy = true;
         this.note = '';
+        this.ok = false;
         this.bad = false; // cleared first so the shake restarts on every wrong try
         try {
             const res = await fetch(form.action, {
@@ -153,6 +156,87 @@ Alpine.data('setPassword', () => ({
             this.note = 'No connection. Try again.';
         }
         this.busy = false;
+    },
+}));
+
+/*
+ * Forgot password (slice 21c-2). Step 1 asks POST /api/forgot (the answer never says whether the email has an account);
+ * step 2 sends email + code + new password to POST /api/forgot/reset, then the person goes back to sign in (not signed in
+ * here). "Send a new code" waits `wait` seconds, as the server says.
+ */
+Alpine.data('forgot', () => ({
+    step: 'email', // email | code
+    email: '',
+    note: '',
+    busy: false,
+    show: false,
+    bad: false,
+    left: 0, // seconds until a new code can be asked for
+    minutes: 0,
+    timer: null,
+
+    async post(url, data) {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+            body: JSON.stringify(data),
+        });
+        const body = await res.json().catch(() => ({}));
+        const msg = res.status === 419 ? 'This page expired. Reload it and try again.' : res.status === 429 ? 'Too many tries. Wait a minute.' : Object.values(body.errors ?? {})[0]?.[0] || body.message || 'Something went wrong. Try again.';
+        return { res, body, msg };
+    },
+
+    async send(again = false) {
+        if (this.busy || (again && this.left > 0)) return;
+        this.busy = true;
+        this.note = '';
+        this.bad = false;
+        try {
+            const { res, body, msg } = await this.post('/api/forgot', { email: this.email });
+            if (res.ok) {
+                this.step = 'code';
+                this.minutes = body.minutes;
+                this.countdown(body.wait);
+                this.note = again ? 'We sent a new code if that email has an account.' : '';
+            } else {
+                this.bad = res.status === 422;
+                this.note = msg;
+            }
+        } catch {
+            this.note = 'No connection. Try again.';
+        }
+        this.busy = false;
+    },
+
+    countdown(seconds) {
+        clearInterval(this.timer);
+        this.left = seconds;
+        if (seconds > 0) this.timer = setInterval(() => { if (--this.left <= 0) clearInterval(this.timer); }, 1000);
+    },
+
+    async reset(form) {
+        if (this.busy) return;
+        this.busy = true;
+        this.note = '';
+        this.bad = false;
+        try {
+            const { res, body, msg } = await this.post('/api/forgot/reset', {
+                email: this.email, code: form.code.value.trim(), password: form.password.value, password_confirmation: form.confirm.value,
+            });
+            if (res.ok) return location.assign(body.redirect);
+            this.bad = res.status === 422;
+            this.note = msg;
+        } catch {
+            this.note = 'No connection. Try again.';
+        }
+        this.busy = false;
+    },
+
+    other() {
+        clearInterval(this.timer);
+        this.step = 'email';
+        this.note = '';
+        this.left = 0;
     },
 }));
 

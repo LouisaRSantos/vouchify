@@ -37,7 +37,8 @@
                     </button>
                 </span>
             </label>
-            <p class="err" role="alert" :hidden="!note" x-text="note" hidden></p>
+            <a class="lnk" href="{{ url('/forgot') }}">Forgot password?</a>
+            <p :class="ok ? 'err ok' : 'err'" role="alert" :hidden="!note" x-text="note" hidden></p>
             <button class="btn" :disabled="busy" x-text="busy ? 'Signing in…' : 'Sign in'">Sign in</button>
             <div class="tear"></div>
             <p class="hint">Trouble signing in? Ask your admin.</p>

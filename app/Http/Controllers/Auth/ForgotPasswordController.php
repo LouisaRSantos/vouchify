@@ -35,7 +35,7 @@ class ForgotPasswordController extends Controller
         $data = $request->validate(['email' => 'required|email|max:190'], ['email.required' => 'Enter your email.', 'email.email' => 'Enter a valid email.']);
         $email = Str::lower(trim($data['email']));
         $s = SettingRules::all();
-        $answer = response()->json(['ok' => true, 'wait' => (int) $s['reset_resend_seconds']]);
+        $answer = response()->json(['ok' => true, 'wait' => (int) $s['reset_resend_seconds'], 'minutes' => (int) $s['reset_code_minutes']]);
 
         // per email, in the file cache (no query). An unknown email is counted too, and the answer is the same when a limit stops the mail.
         $key = sha1($email);

@@ -261,6 +261,14 @@ and Confirm password, "At least 8 characters.", the button "Set password and sig
 before anything is typed: a used, expired or unknown link says "Link not valid", the same message for all, and a "Go to sign in" button. A mismatch or a short
 password shows its message on the error line with red fields. A good submit bursts the egg and slides the flood in, as after a password sign-in. No name or any account detail is on the page.
 
+## Forgot password (slice 21c-2)
+`/forgot`, reached by the small underlined "Forgot password?" link under the password on the sign-in card (right-aligned). The login screen's look (egg, orange, white stub card), title
+"Forgot password". Step 1: "Enter your email and we will send you a 6-digit code.", Email, "Send code". Step 2 (the answer is the same for every email): "If that email has an account, we
+sent a code. It expires in N minutes." (N is the setting), Code (6 digits, spaced, one-time-code autofill), New password (eye) and Confirm password, "At least 8 characters.", "Set new password",
+and under it two small links: "Send a new code" (greyed with "in Ns" until the wait ends) and "Use a different email"; below the tear, "Back to sign in". Wrong, expired and locked codes show the
+same message on the error line with red fields. A good reset goes back to sign-in (no auto sign-in) with a green note on the error line: "Password changed. Sign in with your new password."
+(`/login?e=password_changed`, removed from the address after it is shown). The page holds no data and no account detail.
+
 ## Login
 Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open
 once, then stays open and turning. A click closes it into a whole egg; another click opens it again. (The

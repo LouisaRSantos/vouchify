@@ -61,12 +61,25 @@ class ForgotPasswordTest extends TestCase
         return $this->postJson('/api/forgot/reset', ['email' => 'nia@example.com', 'code' => $code, 'password' => self::NEW_PASSWORD, 'password_confirmation' => self::NEW_PASSWORD, ...$with]);
     }
 
+    public function test_the_pages_are_shells_with_no_queries_and_sign_in_links_to_forgot(): void
+    {
+        $this->assertMaxQueries(0, fn () => $this->get('/forgot')->assertOk()->assertSee('Forgot password')->assertSee('x-data="forgot"', false));
+        $this->get('/login')->assertOk()->assertSee('Forgot password?')->assertSee(url('/forgot'), false);
+    }
+
+    public function test_someone_signed_in_is_sent_home_from_the_forgot_page(): void
+    {
+        $u = $this->person();
+
+        $this->actingAs($u)->get('/forgot')->assertRedirect();
+    }
+
     public function test_a_known_email_gets_one_mail_and_the_code_is_stored_only_as_a_hash(): void
     {
         $this->person();
 
         $r = $this->assertMaxQueries(3, fn () => $this->postJson('/api/forgot', ['email' => 'Nia@Example.com ']));
-        $r->assertOk()->assertJson(['ok' => true, 'wait' => 60]);
+        $r->assertOk()->assertJson(['ok' => true, 'wait' => 60, 'minutes' => 10]);
 
         Mail::assertSent(PasswordCodeMail::class, 1);
         $mail = Mail::sent(PasswordCodeMail::class)->first();
@@ -89,8 +102,8 @@ class ForgotPasswordTest extends TestCase
         $known = $this->postJson('/api/forgot', ['email' => 'nobody@example.com']);
         $off = $this->assertMaxQueries(3, fn () => $this->postJson('/api/forgot', ['email' => 'off@example.com']));
 
-        $known->assertOk()->assertExactJson(['ok' => true, 'wait' => 60]);
-        $off->assertOk()->assertExactJson(['ok' => true, 'wait' => 60]);
+        $known->assertOk()->assertExactJson(['ok' => true, 'wait' => 60, 'minutes' => 10]);
+        $off->assertOk()->assertExactJson(['ok' => true, 'wait' => 60, 'minutes' => 10]);
         Mail::assertNothingSent();
         $this->assertSame(0, ActivityLog::where('action', 'like', 'password.%')->count());
     }
