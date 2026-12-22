@@ -449,3 +449,76 @@ dialog.pop::backdrop { background: #2b1a0d66; }
     .pkd { grid-template-columns: 2.4rem minmax(0, 1fr); }
     .pkd .btn { grid-column: 1 / -1; width: 100%; }
 }
+
+/*
+ * The egg tray beside the form (prototype .two, .tray, .cup, #ptray). Hidden when the content is under 861 px:
+ * the prototype only shows it on step 2 of the phone wizard, which is not built (slice 33).
+ */
+.fw { container-type: inline-size; }
+
+.ftwo {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: clamp(1.25rem, 3vw, 3rem);
+    align-items: start;
+    max-width: 84rem;
+}
+
+.ftwo .sheet { max-width: none; }
+
+.fside { position: sticky; top: 1rem; }
+
+@container (max-width: 860px) {
+    .ftwo { grid-template-columns: minmax(0, 1fr); }
+
+    .ftwo .sheet { max-width: 46rem; }
+
+    .fside { display: none; }
+}
+
+#ptray { display: grid; gap: 0.8rem; }
+
+#ptray h2 { margin: 0; font-size: 1.25rem; }
+
+#ptray p { margin: 0; font-weight: 600; }
+
+#ptray .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; }
+
+.tray {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.45rem;
+    padding: 0.8rem;
+    border-radius: 1.2rem;
+    background: var(--tray);
+}
+
+.cup {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1.08;
+    padding: 0;
+    border: 0;
+    border-radius: 38%;
+    background: var(--cup);
+    color: #fff;
+    cursor: pointer;
+}
+
+.cup svg {
+    position: absolute;
+    inset: 4% 8% 8%;
+    width: 84%;
+    height: 88%;
+    overflow: visible;
+    transition: opacity 0.2s ease-in-out;
+}
+
+.cup.gone svg { opacity: 0; }
+
+.cup:focus-visible { outline-color: var(--yolk); }
+
+@media (hover: hover) {
+    .cup.gone:hover svg { opacity: 0.25; }
+}

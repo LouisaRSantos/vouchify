@@ -28,6 +28,8 @@
                 </div>
             </div>
 
+            {{-- The form, and beside it on a wide screen the prototype's egg tray (#ptray): tapping eggs sets the pcs, typing marks them --}}
+            <div class="fw"><div class="ftwo">
             <form class="sheet" novalidate @submit.prevent="send()" @input="err = ''" :aria-busy="!opts">
                 <p class="err" role="alert" x-show="!opts && err" x-text="err"></p>
                 <div class="form" :class="{ sk: !opts }">
@@ -148,6 +150,21 @@
                 <p class="err" role="alert" x-show="opts && err" x-text="err"></p>
                 <button class="btn wide" type="submit" :disabled="busy || !opts || locked">{{ $fix ? 'Resend request' : 'Send request' }}</button>
             </form>
+            <aside class="fside" x-show="opts" x-cloak>
+                <div id="ptray">
+                    <h2 x-text="'Tap the ' + trayWord + ' eggs'"></h2>
+                    <div class="tray" role="group" aria-label="Tray of 30 eggs">
+                        <template x-for="i in 30" :key="i">
+                            <button type="button" class="cup" tabindex="-1" :aria-label="'Egg ' + i" :aria-pressed="String(hit.includes(i - 1))"
+                                    :class="{ gone: hit.includes(i - 1) && trayKind === 'missing' }" @click="tap(i - 1, $el)">
+                                <svg viewBox="0 0 60 72" aria-hidden="true"><use :href="hit.includes(i - 1) && trayKind !== 'missing' ? '#e-broken' : '#e-ok'"/></svg>
+                            </button>
+                        </template>
+                    </div>
+                    <div class="row sp"><p x-text="trayNote"></p><button type="button" class="btn alt" x-show="hit.length >= 30" @click="nextTray()">Next tray</button></div>
+                </div>
+            </aside>
+            </div></div>
 
             {{-- Sending, then the result. It can't be closed while sending. --}}
             <dialog class="pop" x-ref="pop" :class="pop" aria-labelledby="pop-h" aria-describedby="pop-p"

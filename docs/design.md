@@ -103,7 +103,10 @@ prototype, until the slice that needs them:
   spinning ring while it sends (at least 0.7 s, so it reads), then either pops with a green check and the ticket
   ("See requests", "File another") or shakes with a red cross and the reason ("Fix it" back to the form, the
   message stays under the form too). It can't be closed while sending. Reduced motion: no animation. Differences from the prototype for now: one scrolling form on a phone (no
-  3-step wizard), no egg tray beside the form, and the order reference field. **Proof** (slice 4d-1, the prototype's drop area and picture
+  3-step wizard, so no egg tray on a phone), and the order reference field. **Egg tray** (slice 4f, desktop: content 861 px and wider): the
+  prototype's `#ptray` beside the form. Tapping eggs sets the pcs and typing marks them (pcs = full trays x 30 + eggs marked); "Next tray"
+  once all 30 are marked. Its word comes from `tray` on each issue type in `/api/requests/options`: `returned_breakages` broken (cracked),
+  `un_served` missing (the egg goes), every other code affected (cracked). The eggs are not in the Tab order: type the number instead. **Proof** (slice 4d-1, the prototype's drop area and picture
   grid, 2 columns on a phone): a dashed "Add photos or a PDF" area (tap or drag), a card per file with a round ✕, at least one required; a
   PDF shows a "PDF" tile. While sending, the modal says "Sending photo 2 of 3". If some photos fail: "Filed, but not all photos went" with
   "Try again" and "Carry on without". Not shown when fixing a returned request. Rules in `docs/rules.md`, Proof photos.
@@ -268,7 +271,7 @@ The reveal uses the same pattern, loaded only on the screen that needs it.
 - The demo account picker on the login screen.
 - The "Products and prices" reference page. Price per piece comes from the ERP lines (`docs/rules.md`).
 - Customer screens (Home, Orders, Vouchers, the reveal) until customer sign-in is decided.
-- The phone's 3-step filing wizard (progress eggs, Back/Next dock), the egg tray beside the form, and arrows between photos in the viewer.
+- The phone's 3-step filing wizard (progress eggs, Back/Next dock, the egg tray on step 2), and arrows between photos in the viewer.
 
 ## Scrollbars
 One design everywhere (page, dialogs, drawers, lists), set in `base.css` and `scrollbar.js`. Do not style a scrollbar anywhere else.

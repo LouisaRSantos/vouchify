@@ -12,6 +12,8 @@ import { call, say } from './http.js';
  */
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const blank = () => ({ order: '', dr: '', date: '', pcs: '', name: '', email: '', issue: null, as: '', notes: '' });
+// the order a typed count marks the eggs in, spread over the tray (the prototype's HITS)
+const HITS = Array.from({ length: 30 }, (_, i) => i).sort((a, b) => ((a * 7) % 30) - ((b * 7) % 30));
 const MAX_FILES = 6; // the same as RequestPhotoController::MAX
 const MAX_BYTES = 2 * 1024 * 1024;
 
@@ -54,8 +56,11 @@ Alpine.data('filing', (opt = {}) => ({
     filedId: null, // the request once it is filed, so a retry only sends the photos that did not go
     up: '', // "Sending photo 2 of 3"
     failed: 0, // photos that did not upload
+    full: 0, // egg tray: full trays before the one in view
+    hit: [], // egg tray: the eggs marked on the one in view (0 to 29)
 
     async init() {
+        this.$watch('f.pcs', () => this.sync());
         const [r, q] = await Promise.all([call('GET', '/api/requests/options'), this.fix ? call('GET', `/api/requests/${this.id}`) : null]);
         if (!r || (this.fix && !q)) return;
         if (!r.ok) return (this.err = 'Could not load the form. Reload the page.');
@@ -223,6 +228,48 @@ Alpine.data('filing', (opt = {}) => ({
 
     get needsNotes() {
         return !!this.opts?.issue_types.find((t) => t.id === this.f.issue)?.needs_notes;
+    },
+
+    // ---- the egg tray (prototype #ptray): typing and tapping both end up as pcs = full * 30 + hit.length ----
+
+    get trayKind() {
+        return this.opts?.issue_types.find((t) => t.id === this.f.issue)?.tray ?? 'other';
+    },
+
+    get trayWord() {
+        return { broken: 'broken', missing: 'missing' }[this.trayKind] ?? 'affected';
+    },
+
+    get trayNote() {
+        const n = Math.max(0, Math.floor(+this.f.pcs || 0)), t = Math.floor(n / 30), x = n % 30;
+        if (!n) return 'Or type the number in the form.';
+        return `${n} pcs ${this.trayWord}` + (n > 30 ? `, that’s ${t} tray${t > 1 ? 's' : ''}${x ? ` and ${x} pcs` : ''}` : ' out of a tray of 30');
+    },
+
+    // the pcs changed in the form: mark that many eggs, keeping the ones already tapped
+    sync() {
+        const n = Math.max(0, Math.floor(+this.f.pcs || 0));
+        if (this.full * 30 + this.hit.length === n) return;
+        this.full = n ? Math.floor((n - 1) / 30) : 0;
+        const k = n - this.full * 30;
+        const h = this.hit.slice(0, k);
+        for (const i of HITS) if (h.length < k && !h.includes(i)) h.push(i);
+        this.hit = h;
+    },
+
+    tap(i, el) {
+        const k = this.hit.indexOf(i);
+        this.hit = k < 0 ? [...this.hit, i] : this.hit.filter((x) => x !== i);
+        this.f.pcs = this.full * 30 + this.hit.length || '';
+        this.err = '';
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            el.querySelector('svg').animate([{ transform: 'scale(.8) rotate(-9deg)' }, { transform: 'scale(1.12) rotate(5deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+        }
+    },
+
+    nextTray() {
+        this.full++;
+        this.hit = [];
     },
 
     step(by) {

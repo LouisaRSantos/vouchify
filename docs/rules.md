@@ -117,7 +117,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   only the requests assigned to the person (`VoucherRequest::mine`); a hidden one is an empty list, or a 404 for the file. Not cached by the
   browser (user's decision: the app-wide `no-store` stays, so a photo is fetched again on every open). Only `source = upload` rows are shown.
 - Left out: adding or removing photos when fixing a returned request (4d-3), the imported Drive links as `source = drive` rows,
-  thumbnails, arrows between photos in the viewer, the phone's 3-step wizard and the egg tray.
+  thumbnails, arrows between photos in the viewer, the phone's 3-step wizard (and the egg tray on a phone).
 
 ## Vouchers (slice 7, user's decisions 2026-12-21)
 - One voucher per DR, one DR per voucher. The code is built from the DR: the site letters before `BDR` or `DR`, then the

@@ -108,6 +108,7 @@ class FilingTest extends TestCase
 
         $response->assertOk()->assertJsonPath('today', now()->toDateString());
         $this->assertSame(['Returned breakages', 'Un-served', 'Wrong SKU delivered', 'Underweight'], array_column($response->json('issue_types'), 'name'));
+        $this->assertSame(['broken', 'missing', 'other', 'other'], array_column($response->json('issue_types'), 'tray')); // the egg tray's word
         $names = array_column($response->json('specialists'), 'name');
         $this->assertContains('Paolo Reyes', $names);
         $this->assertNotContains('Gone', $names); // inactive
