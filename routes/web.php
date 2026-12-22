@@ -12,6 +12,7 @@ use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RequestDetailController;
 use App\Http\Controllers\RequestFixController;
 use App\Http\Controllers\RequestReviewController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 
@@ -58,6 +59,13 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::put('/api/team/roles/{role}/permissions/{code}', [TeamController::class, 'setPermission'])->whereNumber('role');
         Route::post('/api/team', [TeamController::class, 'store']);
         Route::patch('/api/team/{id}', [TeamController::class, 'update'])->whereNumber('id');
+    });
+
+    // System configuration (slice 13). The page is a shell; the values come from /api/settings.
+    Route::middleware('can:settings.manage')->group(function () {
+        Route::view('/settings', 'settings')->name('settings.index');
+        Route::get('/api/settings', [SettingsController::class, 'index']);
+        Route::put('/api/settings/{key}', [SettingsController::class, 'update'])->where('key', '[a-z_]+');
     });
 
     // The Shopify customer list (slice 11b). The page is a shell; the rows come from /api/customers.

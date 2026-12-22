@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Setting;
+use Illuminate\Support\Facades\Cache;
+
+/**
+ * The settings an admin can change (Settings screen and `vouchify:set-setting`): which keys, and what a value may be.
+ * One place, so the screen and the command cannot disagree. Money is a decimal string, never a float.
+ */
+class SettingRules
+{
+    public const KEYS = ['auto_approve_limit', 'bos_price_check_on', 'bos_max_price_per_pc', 'bos_recheck_times', 'bos_recheck_days', 'sheet_sync_on'];
+
+    private const CACHE = 'settings:editable';
+
+    /** The clean value, or null when $raw is not allowed for $key (or the key is not editable). */
+    public static function clean(string $key, mixed $raw): mixed
+    {
+        $text = is_scalar($raw) ? trim((string) (is_bool($raw) ? ($raw ? 'on' : 'off') : $raw)) : '';
+
+        return match ($key) {
+            'bos_price_check_on', 'sheet_sync_on' => in_array(strtolower($text), ['on', 'off'], true) ? strtolower($text) === 'on' : null,
+            'auto_approve_limit' => preg_match('/^\d{1,8}(\.\d{1,2})?$/', $text) ? bcadd($text, '0', 2) : null,
+            'bos_max_price_per_pc' => preg_match('/^\d{1,6}(\.\d{1,2})?$/', $text) && bccomp($text, '0', 2) > 0 ? bcadd($text, '0', 2) : null,
+            'bos_recheck_times' => self::times(is_array($raw) ? $raw : explode(',', $text)),
+            'bos_recheck_days' => ctype_digit($text) && $text >= 1 && $text <= 60 ? (int) $text : null,
+            default => null,
+        };
+    }
+
+    /**
+     * The editable settings, key => value, defaults filling any gap. File cache first (0 queries), else 1 query.
+     *
+     * @return array<string, mixed>
+     */
+    public static function all(): array
+    {
+        return Cache::rememberForever(self::CACHE, fn () => array_intersect_key(
+            [...Setting::DEFAULTS, ...Setting::whereIn('key', self::KEYS)->pluck('value', 'key')->all()],
+            array_flip(self::KEYS),
+        ));
+    }
+
+    /** True when the next all() costs no query. */
+    public static function warm(): bool
+    {
+        return Cache::has(self::CACHE);
+    }
+
+    /** Keep the cache in step after a save, with no query (the next save then stays warm). */
+    public static function put(string $key, mixed $value): void
+    {
+        Cache::forever(self::CACHE, [...self::all(), $key => $value]);
+    }
+
+    /** Whatever changes a setting outside the screen calls this, so the next read is fresh. */
+    public static function forget(): void
+    {
+        Cache::forget(self::CACHE);
+    }
+
+    /** @param array<mixed> $list @return list<string>|null sorted, unique HH:MM times (1 to 6), or null */
+    private static function times(array $list): ?array
+    {
+        $times = array_unique(array_map(fn ($t) => is_string($t) ? trim($t) : '', $list));
+        foreach ($times as $t) {
+            if (! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t)) {
+                return null;
+            }
+        }
+        sort($times);
+
+        return count($times) >= 1 && count($times) <= 6 ? array_values($times) : null;
+    }
+}

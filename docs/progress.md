@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** the order the user chose (2026-12-21): 13 (System configuration); no plan for it is approved yet. The user decides when to start it. Slices 10, 12, 14, 15 and 16 are done.
+**Next:** nothing is queued. The user decides what comes next. Slices 10 to 17 are done.
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -76,9 +76,7 @@ reorder or split them when planning.
   - [x] 12b-1. The import (done 2026-12-21): `SheetImporter`, `vouchify:import-sheet` (without `--dry-run`), migration `000015` (`row_hash`, issue types renamed to the sheet's), imports skipped by `CheckDrInErp` and `CreateShopifyVoucher`. Local run: 5,562 requests (167 returned, 100 filed, 2 endorsed, 9 approved, 5,284 issued), 5,284 vouchers (active, the usage sync checks them), 3 customers and 4 inactive users created; 1 row skipped (email `cust`); a second run changes nothing (2 s). No routes. Rules in `docs/rules.md`, Old data import.
   - [x] 12b-2. The scheduled sync (done 2026-12-21): job `SyncSheetRequests` every 15 minutes, setting `sheet_sync_on` (default off, set with `vouchify:set-setting`, left off by the user's choice). No `sync_runs` row for a run that changed nothing; a `used` request is never taken back. No routes.
 - [x] 17. Logistics decision column (done 2026-12-21, user's request between slices): the Logistics tab on Requests lists every endorsed request, Pending first, with a Logistics column (Pending, Approved, Sent back) worked out from the stage and `endorsed_at`. `GET /api/requests` stays 3 queries; the chip number counts only Pending; "All" is a sum over every request. Checked in headless Edge on desktop and phone. Left out: the Dashboard's Logistics tile still counts endorsed plus approved. Rules in `docs/design.md`, Requests.
-- [ ] 13. System configuration (added by the user, 2026-12-21, runs beside slice 9): a Settings screen under System for the
-  values that today need `php artisan vouchify:set-setting`. Investigate what belongs there, plan, then design and build.
-  Plan not yet approved.
+- [x] 13. System configuration (done 2026-12-22, one slice; user's decisions: new permission `settings.manage`, sheet sync switch asks first): `/settings` shell (1 query), `GET /api/settings` (1 warm, 2 cold) and `PUT /api/settings/{key}` (3 queries; measured 28, 93 and 35 ms in a sandbox). Six values: `auto_approve_limit`, `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times`, `bos_recheck_days`, `sheet_sync_on`. `SettingRules` is the one rule list, shared with `vouchify:set-setting` (which now also takes `auto_approve_limit`); values are cached in the file cache and every change is logged. Migration `2026_12_22_000002` (permission, Admin only). Rules in `docs/rules.md`, Roles; screen in `docs/design.md`, Settings. Checked in headless Chromium, desktop and phone. Left out: `returned_reminder_days` (Open item), a Settings link for non-admins.
 - [x] 14. People and roles, in two parts (user's decisions 2026-12-21: initial password typed by the admin, reissue allowed, no delete)
   - [x] 14a. People (done 2026-12-21): `/team` shell (1 query), `GET/POST /api/team`, `PATCH /api/team/{id}` (3 queries each; add and password changes may take 600 ms). Name, role, active switch, new password; log with before and after. No migration. Rules in `docs/rules.md`, Roles. Checked in headless Chromium, desktop and phone.
   - [x] 14b. What each role can do (done 2026-12-21): the switches card on `/team`; `GET /api/team/roles` and `PUT /api/team/roles/{role}/permissions/{code}` (3 queries each). Rules in `docs/rules.md`, Roles. Checked in headless Chromium, desktop and phone.

@@ -23,6 +23,7 @@ return [
         ['key' => 'issues', 'label' => 'Issue types', 'group' => 'Reference data', 'permission' => 'reference.manage', 'route' => 'issues.index'],
         ['key' => 'reasons', 'label' => 'Return reasons', 'group' => 'Reference data', 'permission' => 'reference.manage', 'route' => 'reasons.index'],
         ['key' => 'team', 'label' => 'People and roles', 'group' => 'System', 'permission' => 'users.manage', 'route' => 'team.index'],
+        ['key' => 'settings', 'label' => 'Settings', 'group' => 'System', 'permission' => 'settings.manage', 'route' => 'settings.index'],
         ['key' => 'logs', 'label' => 'Activity', 'group' => 'System', 'permission' => 'logs.view', 'route' => 'logs.index'],
     ],
 ];

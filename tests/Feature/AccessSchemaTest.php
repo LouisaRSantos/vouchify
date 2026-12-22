@@ -29,7 +29,7 @@ class AccessSchemaTest extends TestCase
 
         $this->assertSame(['account_specialist', 'admin', 'logistics'], Role::orderBy('code')->pluck('code')->all());
         $this->assertSame(0, Role::where('is_system', false)->count());
-        $this->assertSame(12, Permission::count());
+        $this->assertSame(13, Permission::count());
         $this->assertSame(Permission::orderBy('code')->pluck('code')->all(), $this->grants('admin'));
         $this->assertSame(
             ['ra.manage', 'requests.approve', 'requests.file', 'requests.verify', 'requests.view_own', 'vouchers.view'],
@@ -44,8 +44,8 @@ class AccessSchemaTest extends TestCase
         $this->seed(RoleAndPermissionSeeder::class);
 
         $this->assertSame(3, Role::count());
-        $this->assertSame(12, Permission::count());
-        $this->assertSame(12 + 6 + 3, DB::table('role_permissions')->count());
+        $this->assertSame(13, Permission::count());
+        $this->assertSame(13 + 6 + 3, DB::table('role_permissions')->count());
     }
 
     public function test_a_permission_added_later_is_granted_once_to_the_roles_that_default_to_it(): void

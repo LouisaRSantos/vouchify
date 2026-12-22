@@ -159,6 +159,12 @@ Confirm / Unconfirm and Remove (the first click asks "Sure? Remove"), and an "Ad
 drawer (name, email on add only, role, password). Search is in the browser (the list is short). Off people are dimmed. On a phone the
 role moves under the email and the Role column goes. Under it, "What each role can do" (14b): permissions down in the seeder's order, roles across, one switch each, a "Role updated" toast; on a phone an Admin / Specialist / Logistics picker shows one role at a time. Your own role's "Manage users and roles" switch is disabled.
 
+## Settings
+`/settings` (slice 13, no prototype screen; same cards as People and roles): one card per area (Auto-approval, BOS check, Old sheet),
+each row a label with one line of help on the left and its control on the right (a peso field, a switch, time chips with an add-time
+field, a days field); stacked on a phone. A field saves when it loses focus, a switch at once, with a "Saved" toast; a refused value
+shows its message under the label and the field goes back. Turning the sheet sync on asks first.
+
 ## The Dashboard
 Home for whoever holds `users.manage` (the nav calls it Dashboard; `/api/me` gives that page the `dash` icon and `shell.js` `isDash` decides, so the shell
 stays at 1 query and holds no data). `home.blade.php` + `dashboard.js` + `dashboard.css`, the prototype's `dash()` and its final cascade, animations kept:

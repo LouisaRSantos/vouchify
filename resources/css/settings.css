@@ -1,0 +1,18 @@
+/* Settings (slice 13): label and help on the left, the control on the right; stacked on a phone. */
+.set .row { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 0.9rem 1.25rem; border-top: 1px solid var(--line); }
+.set .lbl { min-width: 0; }
+.set .lbl label { font-weight: 600; }
+.set .lbl p { margin: 0.15rem 0 0; font-size: 0.875rem; }
+.set .ctl { flex: none; }
+.set .row.sk .lbl { min-height: 2.5rem; }
+.set .num { display: inline-flex; align-items: center; gap: 0.4rem; }
+.set .num input { width: 7.5rem; text-align: right; }
+.set input[type='text'], .set input[type='time'] { min-height: 2.5rem; padding: 0.3rem 0.6rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--sheet); color: var(--ink); font: inherit; }
+.set .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; justify-content: flex-end; }
+.set .chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.3rem 0.2rem 0.7rem; border-radius: 99px; background: var(--soft); font-weight: 600; }
+.set .chip button { min-width: 1.75rem; min-height: 1.75rem; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; }
+@media (max-width: 820px) {
+    .set .row { flex-direction: column; align-items: stretch; gap: 0.6rem; }
+    .set .num, .set .chips { justify-content: flex-start; }
+    .set .num input { width: 100%; text-align: left; }
+}

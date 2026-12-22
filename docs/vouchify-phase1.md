@@ -62,7 +62,7 @@ Vouchify’s own database holds 17 tables in four groups: access, master data, r
 | Column | Type | Note |
 | --- | --- | --- |
 | id | int, PK |  |
-| code | varchar(60), unique | e.g. requests.verify, requests.approve, requests.view\_all, requests.view\_own, vouchers.view, customers.manage, reference.manage, users.manage, logs.view, ra.manage |
+| code | varchar(60), unique | e.g. requests.verify, requests.approve, requests.view\_all, requests.view\_own, vouchers.view, customers.manage, reference.manage, users.manage, settings.manage, logs.view, ra.manage |
 | name | varchar(100) |  |
 | group | varchar(40) | Work, Reference data, System: groups the checkboxes on screen |
 

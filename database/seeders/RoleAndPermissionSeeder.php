@@ -21,6 +21,7 @@ class RoleAndPermissionSeeder extends Seeder
         'customers.manage' => ['Manage customers', 'Reference data'],
         'reference.manage' => ['Manage reference data', 'Reference data'],
         'users.manage' => ['Manage users and roles', 'System'],
+        'settings.manage' => ['Change system settings', 'System'],
         'logs.view' => ['View activity logs', 'System'],
     ];
 

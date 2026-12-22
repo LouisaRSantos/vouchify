@@ -18,6 +18,11 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `role.permission_changed` log row (before and after; a switch already in that state changes and logs nothing). A person cannot
   switch off `users.manage` on their own role. The three roles are fixed: creating roles waits for the Open item "Extra staff roles".
   "The endorser cannot approve" is a rule in code, not a switch.
+- Settings screen (slice 13, permission `settings.manage`, Admin only by default; user's decisions 2026-12-22): six values, each saved on its
+  own: `auto_approve_limit` (pesos, 0 = no cap), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
+  `bos_recheck_days` (1 to 60), `sheet_sync_on` (turning it on asks to confirm). Each change writes `setting.changed` with before and after;
+  the same value writes nothing. Not on the screen: `returned_reminder_days` (waits for the Open item) and `shopify_customers_since`.
+  Jobs read the values on their next run.
 - Customer sign-in is undecided. Do not build it until asked.
 
 ## Requests
@@ -124,7 +129,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   returns are copied into `request_lines`. `dr_ret_amount` on a per-piece item can carry a tray price (BOS data error),
   hence the price limit.
 - Customer code and a delivery date that differs from BOS are recorded in the event only; they never block.
-- Settings (`settings` table, change with `php artisan vouchify:set-setting`, a Settings screen is not built):
+- Settings (`settings` table; the Settings screen, or `php artisan vouchify:set-setting`; one rule list, `SettingRules`):
   `bos_price_check_on` (default on), `bos_max_price_per_pc` (default 50.00), `bos_recheck_times` (default 08:00 and
   13:00), `bos_recheck_days` (default 7). New claims are checked within a minute; `no_data` and `no_match` claims
   that are still filed and younger than `bos_recheck_days` are rechecked once a recheck time has passed.
