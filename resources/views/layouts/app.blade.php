@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Vouchify')</title>
+    @include('partials.icons')
     @include('partials.enter-script')
     <script>
         // the saved appearance (Light, Dark; Auto leaves the device's setting in charge), applied before first paint
