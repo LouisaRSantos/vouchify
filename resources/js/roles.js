@@ -26,8 +26,11 @@ const WORD = { view: 'View', add: 'Add', edit: 'Edit' };
 Alpine.data('roles', () => ({
     groups: [],
     roles: null, // null while loading
-    can: { edit: false },
+    can: { add: false, edit: false },
     sel: null, // the role shown
+    form: { id: null, name: '', description: '', is_active: true }, // the drawer: Add (no id) or Edit
+    err: '',
+    busy: false,
     q: '', // the search box
     msg: '',
     timer: null,
@@ -111,6 +114,61 @@ Alpine.data('roles', () => ({
                 return WORD[x] ?? p.extras[x];
             });
         return w.length ? w.join(' · ') : '–';
+    },
+
+    // ---- Add role and Edit role (one drawer, slice 22b)
+    openForm(role) {
+        this.form = role
+            ? { id: role.id, name: role.name, description: role.description ?? '', is_active: role.active }
+            : { id: null, name: '', description: '', is_active: true };
+        this.err = '';
+        this.$refs.drawer.showModal();
+        this.$nextTick(() => this.$refs.name.focus());
+    },
+
+    // the On switch: a built-in role stays on, and so does a role an active person still has (the server says the same)
+    get canToggle() {
+        const r = this.roles?.find((x) => x.id === this.form.id);
+        return !!r && !r.system && !(r.active && r.people > 0);
+    },
+    get onNote() {
+        const r = this.roles?.find((x) => x.id === this.form.id);
+        if (!r) return '';
+        if (r.system) return 'A built-in role stays on.';
+        if (r.active && r.people > 0) return `${r.people} ${r.people === 1 ? 'person still has' : 'people still have'} this role. Move them to another role first.`;
+        return 'A role that is off cannot be given to anyone.';
+    },
+
+    async save() {
+        const f = this.form;
+        const name = f.name.trim().replace(/\s+/g, ' ');
+        const description = f.description.trim().replace(/\s+/g, ' ');
+        if (!name) return (this.err = 'Enter a name.');
+
+        const old = f.id && this.roles.find((r) => r.id === f.id);
+        const body = { name, description };
+        if (old) {
+            // only what changed is sent
+            if (name === old.name) delete body.name;
+            if (description === (old.description ?? '')) delete body.description;
+            if (f.is_active !== old.active) body.is_active = f.is_active;
+            if (!Object.keys(body).length) return this.$refs.drawer.close();
+        }
+
+        this.busy = true;
+        const r = await call(old ? 'PATCH' : 'POST', old ? `/api/roles/${f.id}` : '/api/roles', body);
+        this.busy = false;
+        if (!r) return;
+        if (!r.ok) return (this.err = say(r));
+
+        if (old) {
+            Object.assign(old, { name, description: description || null, active: f.is_active });
+        } else {
+            this.roles.push(r.data.item); // a new role holds nothing: its boxes are all off
+            this.sel = r.data.item.id;
+        }
+        this.$refs.drawer.close();
+        this.say(old ? 'Role updated' : 'Role added');
     },
 
     async toggle(code, e) {

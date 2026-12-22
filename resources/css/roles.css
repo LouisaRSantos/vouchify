@@ -15,6 +15,17 @@
 .rhd p { color: var(--mute); font-size: 0.875rem; margin-top: 0.15rem; }
 .rhd > div { flex: 1; min-width: 0; }
 .rhd .btn { text-decoration: none; }
+.rhd h2 { display: flex; align-items: center; gap: 0.5rem; }
+
+/* the edit button is a round icon, not a labelled button */
+.ibtn { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); color: var(--ink); transition: background-color 0.2s, box-shadow 0.2s; }
+.ibtn:hover { background: var(--soft); box-shadow: inset 0 0 0 2px var(--ink); }
+.ibtn .ic { width: 1.15rem; height: 1.15rem; }
+
+/* a role that is turned off */
+.offtag { display: inline-block; margin-left: 0.45rem; padding: 0.05rem 0.45rem; border-radius: 0.4rem; background: var(--soft); color: var(--mute); font-size: 0.75rem; font-style: normal; font-weight: 700; vertical-align: 0.1rem; }
+.rhd h2 .offtag { margin-left: 0; }
+.rlist button.off .tile, .rlist button.off b > span { opacity: 0.55; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; padding: 0.75rem 1.25rem 1rem; font-size: 0.8125rem; color: var(--mute); }
 .legend b { color: var(--ink); }
@@ -102,6 +113,8 @@
     .rhd { flex-wrap: wrap; }
     .rhd > div { flex: 1 1 calc(100% - 5rem); }
     .rhd .btn { margin-left: auto; min-height: 2.1rem; padding: 0.25rem 0.8rem; font-size: 0.8125rem; }
+    .rhd .ibtn { width: 2.1rem; height: 2.1rem; margin-left: auto; }
+    .rhd .ibtn + .btn { margin-left: 0; }
     .legend .nodel { display: block; }
     .legend .nodel .ic { vertical-align: -0.15em; margin-right: 0.3rem; }
 }

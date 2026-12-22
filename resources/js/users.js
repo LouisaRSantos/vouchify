@@ -38,7 +38,7 @@ Alpine.data('users', () => ({
     },
 
     get chips() {
-        return [['', 'All'], ...this.roles.map((r) => [r.code, SHORT[r.code] ?? r.name]), ['invited', 'Invited'], ['off', 'Turned off']];
+        return [['', 'All'], ...this.roles.filter((r) => r.active).map((r) => [r.code, SHORT[r.code] ?? r.name]), ['invited', 'Invited'], ['off', 'Turned off']];
     },
 
     hit(u, k) {
@@ -67,6 +67,11 @@ Alpine.data('users', () => ({
         return this.roles.find((r) => r.id === id);
     },
 
+    // the role cards of the drawer: roles that are on, and the one this person already has even if it was turned off since (slice 22b)
+    get cardRoles() {
+        return this.roles.filter((r) => r.active || r.id === this.form.role_id);
+    },
+
     roleIcon(id) {
         return ICONS[this.role(id)?.code] ?? PERSON;
     },
@@ -79,7 +84,7 @@ Alpine.data('users', () => ({
     open(u) {
         this.form = u
             ? { id: u.id, name: u.name, email: u.email, role_id: u.role_id, is_active: u.is_active, seen: u.last_login_at, password: '', self: u.id === this.meId }
-            : { id: null, name: '', email: '', role_id: this.roles.find((r) => r.code === 'account_specialist')?.id ?? this.roles[0]?.id, is_active: true, password: '', self: false, mode: 'invite' };
+            : { id: null, name: '', email: '', role_id: this.roles.find((r) => r.code === 'account_specialist')?.id ?? this.roles.find((r) => r.active)?.id, is_active: true, password: '', self: false, mode: 'invite' };
         this.err = '';
         this.$refs.drawer.showModal();
         if (!this.locked) this.$nextTick(() => this.$refs.name.focus());

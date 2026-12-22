@@ -19,6 +19,9 @@
                     <h1>Roles and permissions</h1>
                     <p>Pick a role, then choose what it can view, add and edit on each page. Changes apply right away.</p>
                 </div>
+                <button class="btn" type="button" x-show="can.add" x-cloak @click="openForm()">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add role
+                </button>
             </div>
 
             <p class="mute" x-show="!roles">Loading.</p>
@@ -26,9 +29,9 @@
             <div class="rl2" x-show="roles" x-cloak>
                 <nav class="card rlist" aria-label="Roles">
                     <template x-for="r in roles ?? []" :key="r.id">
-                        <button type="button" @click="sel = r.id" :aria-pressed="sel === r.id">
+                        <button type="button" @click="sel = r.id" :aria-pressed="sel === r.id" :class="{ off: !r.active }">
                             <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="roleIcon(r)"/></svg></span>
-                            <span><b x-text="r.name"></b><small x-text="r.people.toLocaleString() + ' ' + noun(r) + ' · ' + pageCount(r)"></small></span>
+                            <span><b><span x-text="r.name"></span><i class="offtag" x-show="!r.active">Off</i></b><small x-text="r.people.toLocaleString() + ' ' + noun(r) + ' · ' + pageCount(r)"></small></span>
                             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg>
                         </button>
                     </template>
@@ -37,7 +40,12 @@
                 <section class="card rdet" x-show="cur" aria-labelledby="rh">
                     <div class="rhd">
                         <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="cur && roleIcon(cur)"/></svg></span>
-                        <div><h2 id="rh" x-text="cur?.name"></h2><p x-text="cur?.description"></p></div>
+                        <div><h2 id="rh"><span x-text="cur?.name"></span><i class="offtag" x-show="cur && !cur.active">Off</i></h2><p x-text="cur?.description"></p></div>
+                        <template x-if="can.edit">
+                            <button type="button" class="ibtn" @click="openForm(cur)" aria-label="Edit role" title="Edit role">
+                                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/></svg>
+                            </button>
+                        </template>
                         <a class="btn alt" :href="cur?.staff ? '/users?role=' + cur?.code : '/customers'">
                             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0-.01 0M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14c2.500.700 3.500 3 3.500 6"/></svg><span x-text="cur ? cur.people.toLocaleString() + ' ' + noun(cur) : ''"></span>
                         </a>
@@ -46,6 +54,7 @@
                         <span><b>View</b> opens the page</span><span><b>Add</b> creates new records</span><span><b>Edit</b> changes existing ones</span>
                         <span class="nodel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 11V8a4.500 4.500 0 0 1 9 0v3M5.500 11h13v9.500h-13zM12 15v2"/></svg><b>No delete.</b> Records are turned off or closed, so history stays.</span>
                     </div>
+                    <p class="note rnote" x-show="cur && !cur.active"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M7 6.500a7 7 0 1 0 10 0"/></svg>This role is turned off, so it cannot be given to anyone. Its permissions are kept.</p>
                     <p class="note rnote" x-show="!can.edit"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 .01 0"/></svg>Your role can view permissions but not change them.</p>
 
                     <div class="rsrch">
@@ -115,6 +124,31 @@
                     </table>
                 </div>
             </details>
+
+            {{-- Add (no id) or edit one role. The look is the Users drawer's (slice 22b-2). --}}
+            <dialog class="drawer" x-ref="drawer" aria-labelledby="role-h" @click="$event.target === $el && $el.close()">
+                <form novalidate @submit.prevent="save()">
+                    <div class="dh">
+                        <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.700-3.200 8.300-7.500 9.700-4.300-1.400-7.500-5-7.500-9.700V6zM9 12l2.200 2.200L15.500 10"/></svg></span>
+                        <h2 id="role-h" x-text="form.id ? 'Edit role' : 'Add a role'"></h2>
+                        <button type="button" @click="$refs.drawer.close()" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                    </div>
+                    <div class="fields">
+                        <label for="r-name">Name<input id="r-name" x-ref="name" x-model="form.name" maxlength="60" autocomplete="off" required></label>
+                        <label for="r-desc">Description (optional)<textarea id="r-desc" x-model="form.description" maxlength="200" rows="3" placeholder="One line about what this role is for"></textarea></label>
+                        <div class="tgl" x-show="form.id">
+                            <div><label for="r-on">Turned on</label><small x-text="canToggle && form.is_active ? 'Turn it off to stop giving it to people. Its permissions are kept.' : onNote"></small></div>
+                            <input class="sw" type="checkbox" role="switch" id="r-on" x-model="form.is_active" :disabled="!canToggle">
+                        </div>
+                        <p class="note" x-show="!form.id"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.700-3.200 8.300-7.500 9.700-4.300-1.400-7.500-5-7.500-9.700V6zM9 12l2.200 2.200L15.500 10"/></svg>A new role cannot do anything yet. Switch on what it can do in the table after you add it.</p>
+                        <p class="err" role="alert" x-text="err"></p>
+                    </div>
+                    <div class="foot">
+                        <button class="btn" type="submit" :disabled="busy">Save</button>
+                        <button class="btn alt" type="button" @click="$refs.drawer.close()">Cancel</button>
+                    </div>
+                </form>
+            </dialog>
 
             <div class="toast" role="status" x-show="msg" x-cloak x-transition.opacity x-text="msg"></div>
         </div>

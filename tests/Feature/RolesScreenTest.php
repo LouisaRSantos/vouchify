@@ -65,7 +65,7 @@ class RolesScreenTest extends TestCase
 
         $r = $this->assertMaxQueries(2, fn () => $admin->getJson('/api/roles')->assertOk());
 
-        $r->assertJsonCount(4, 'roles')->assertJsonPath('can.edit', true);
+        $r->assertJsonCount(4, 'roles')->assertJsonPath('can.edit', true)->assertJsonPath('can.add', true);
         $roles = collect($r->json('roles'))->keyBy('code');
         $this->assertSame(['admin', 'account_specialist', 'logistics', 'customer'], $roles->keys()->all());
         $this->assertSame(1, $roles['admin']['people']);
@@ -139,7 +139,7 @@ class RolesScreenTest extends TestCase
         $viewer = $this->withSession(['login_web_'.sha1(SessionGuard::class) => $user->id]);
 
         $viewer->get('/roles')->assertOk();
-        $viewer->getJson('/api/roles')->assertOk()->assertJsonPath('can.edit', false);
+        $viewer->getJson('/api/roles')->assertOk()->assertJsonPath('can.edit', false)->assertJsonPath('can.add', false);
         $viewer->putJson('/api/roles/'.$this->roleId('logistics').'/permissions/requests.add', ['allowed' => true])->assertForbidden();
     }
 

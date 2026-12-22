@@ -85,7 +85,7 @@
                                 <p class="note" x-show="form.self"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 11V8a4.500 4.500 0 0 1 9 0v3M5.500 11h13v9.500h-13zM12 15v2"/></svg>You can’t change your own role or turn off your own sign-in, so the system always keeps an admin.</p>
                                 <fieldset class="cho rch" :disabled="form.self">
                                     <legend class="lab">Role</legend>
-                                    <template x-for="r in roles" :key="r.id">
+                                    <template x-for="r in cardRoles" :key="r.id">
                                         <label>
                                             <input type="radio" name="u-role" :value="r.id" :checked="form.role_id === r.id" @change="form.role_id = r.id">
                                             <span class="pic" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path :d="roleIcon(r.id)"/></svg></span>

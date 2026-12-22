@@ -50,7 +50,7 @@ class RoleController extends Controller
                     'allowed' => $staff ? null : PermissionRules::CUSTOMER,
                 ];
             })->values(),
-            'can' => ['edit' => $request->user()->can('roles.edit')],
+            'can' => ['add' => $request->user()->can('roles.add'), 'edit' => $request->user()->can('roles.edit')],
         ]);
     }
 
