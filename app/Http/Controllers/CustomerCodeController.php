@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The BOS codes under a customer (slice 15c, `customers.manage`, docs/rules.md, Customers). Staff screens only.
+ * The BOS codes under a customer (slice 15c, `customers.view` to read, `customers.edit` to change, docs/rules.md, Customers). Staff screens only.
  * Queries: list 2 (auth, codes), add 3 (auth, insert, log; a code already used: auth, failed insert, 1 read for its owner),
  * change 3 and remove 3 (auth, log row first with INSERT ... SELECT so "before" is read in the same query, then the write; both in
  * one transaction, so a code that is not this customer's writes nothing).

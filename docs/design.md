@@ -133,6 +133,8 @@ click on the backdrop close it. The address does not change, as in the prototype
 still opens `/requests/{id}` as a page, which is also what other roles get. The body is one partial
 (`partials/request-body`) used by both.
 
+**Resend email (slice 18b).** An issued request with a live code shows, for people with `vouchers.resend`, a block under the panel text: "Customer didn’t get it?", the customer's email and an outline **Resend email** button. After a click it says "Queued. The email goes out within a minute." and the button stays off; the History line reads "<name> sent the voucher email again". The server decides when the button shows (`resend` in `actions`).
+
 **The side panel (review actions, slice 6c).** What the person may do comes from `actions` in the request JSON (the server decides; no role names).
 Account specialist: "Verify this request" with one **Endorse to Logistics** button, then "Something wrong?": an optional ready-made reason that fills
 the remarks, the remarks (required) and **Return to customer**. Logistics: "Approve the voucher" with the amount (BOS amount prefilled, editable) and
@@ -149,7 +151,7 @@ prototype has no screen for reject or reopen: this placement is the user's appro
 
 ## Customers
 `customers.blade.php` + `customers.js` + `customers.css` (the prototype's `custPage()`), a shell with no data: `GET /api/customers` fills it
-(`customers.manage`). The Requests list's look: title, search (name, email, store code or Shopify ID), a card with sortable headers
+(`customers.view`; changing codes needs `customers.edit`). The Requests list's look: title, search (name, email, store code or Shopify ID), a card with sortable headers
 (Customer, Store code, Customer ID), an avatar per row with the name and email, 25 a page and "Showing 1–25 of 1,966. Last synced from Shopify
 Dec 21, 2:00 AM." with a pager. "None" for an empty store code, "Not in Shopify" for a customer staff typed in. On a phone a row is avatar, name
 and email, then "Store code ..." and "ID ..." (the headers are hidden, as on Requests, so sorting is a desktop thing).
@@ -172,7 +174,7 @@ field, a days field); stacked on a phone. A field saves when it loses focus, a s
 shows its message under the label and the field goes back. Turning the sheet sync on asks first.
 
 ## The Dashboard
-Home for whoever holds `users.manage` (the nav calls it Dashboard; `/api/me` gives that page the `dash` icon and `shell.js` `isDash` decides, so the shell
+Home for whoever holds `dashboard.view` (the nav calls it Dashboard; `/api/me` gives that page the `dash` icon and `shell.js` `isDash` decides, so the shell
 stays at 1 query and holds no data). `home.blade.php` + `dashboard.js` + `dashboard.css`, the prototype's `dash()` and its final cascade, animations kept:
 period 7 / 30 / 90 days (default 30) with "Compared with the N days before" or "No earlier N days to compare with yet"; the orange "N requests need you /
 Open the oldest" bar (opens the request popup); four cards (Vouchers approved in orange, Vouchers used, Eggs claimed, Time to approve) whose numbers roll

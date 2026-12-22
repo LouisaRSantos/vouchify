@@ -10,28 +10,43 @@ class RoleAndPermissionSeeder extends Seeder
 {
     /** @var array<string, array{string, string}> code => [name, group] */
     public const PERMISSIONS = [
-        'requests.file' => ['File requests for a customer', 'Work'],
-        'requests.verify' => ['Verify requests', 'Work'],
+        'dashboard.view' => ['View the Dashboard', 'Work'],
+        'requests.view' => ['View requests', 'Work'],
+        'requests.add' => ['File requests for a customer', 'Work'],
+        'requests.edit' => ['Fix and resend returned requests', 'Work'],
+        'requests.endorse' => ['Endorse or return requests', 'Work'],
         'requests.approve' => ['Approve requests', 'Work'],
-        'requests.view_all' => ['View all requests', 'Work'],
-        'requests.view_own' => ['View requests assigned to them', 'Work'],
+        'requests.every' => ['See every customer\'s requests', 'Work'],
         'requests.close' => ['Reject and reopen requests', 'Work'],
         'vouchers.view' => ['View vouchers', 'Work'],
-        'ra.manage' => ['Manage RA requests', 'Work'],
-        'customers.manage' => ['Manage customers', 'Reference data'],
-        'reference.manage' => ['Manage reference data', 'Reference data'],
-        'users.manage' => ['Manage users and roles', 'System'],
-        'settings.manage' => ['Change system settings', 'System'],
-        'logs.view' => ['View activity logs', 'System'],
+        'vouchers.resend' => ['Resend voucher emails', 'Work'],
+        'customers.view' => ['View customers', 'Work'],
+        'customers.edit' => ['Map BOS codes to customers', 'Work'],
+        'ras.view' => ['View RA records', 'Work'],
+        'ras.edit' => ['Edit RA records', 'Work'],
+        'issues.view' => ['View issue types', 'Reference data'],
+        'issues.add' => ['Add issue types', 'Reference data'],
+        'issues.edit' => ['Edit issue types', 'Reference data'],
+        'reasons.view' => ['View return reasons', 'Reference data'],
+        'reasons.add' => ['Add return reasons', 'Reference data'],
+        'reasons.edit' => ['Edit return reasons', 'Reference data'],
+        'settings.view' => ['View system settings', 'System'],
+        'settings.edit' => ['Change system settings', 'System'],
+        'users.view' => ['View users', 'System'],
+        'users.add' => ['Add users', 'System'],
+        'users.edit' => ['Edit users', 'System'],
+        'roles.view' => ['View roles and permissions', 'System'],
+        'roles.edit' => ['Change what each role can do', 'System'],
+        'logs.view' => ['View audit logs', 'System'],
     ];
 
     /** @var array<string, array{string, list<string>|null}> code => [name, default grants; null = all] */
     private const ROLES = [
         'admin' => ['Admin', null],
         'account_specialist' => ['Account Specialist', [
-            'requests.file', 'requests.verify', 'requests.approve', 'requests.view_own', 'vouchers.view', 'ra.manage',
+            'requests.view', 'requests.add', 'requests.edit', 'requests.endorse', 'requests.approve', 'vouchers.view', 'vouchers.resend', 'ras.view', 'ras.edit',
         ]],
-        'logistics' => ['Logistics', ['requests.approve', 'requests.view_all', 'vouchers.view']],
+        'logistics' => ['Logistics', ['requests.view', 'requests.every', 'requests.approve', 'vouchers.view']],
     ];
 
     /**

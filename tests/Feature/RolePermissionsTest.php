@@ -56,37 +56,67 @@ class RolePermissionsTest extends TestCase
         $r->assertJsonCount(3, 'roles')->assertJsonCount(count(RoleAndPermissionSeeder::PERMISSIONS), 'permissions');
         $logistics = collect($r->json('roles'))->firstWhere('name', 'Logistics');
         $this->assertContains('requests.approve', $logistics['grants']);
-        $this->assertNotContains('requests.file', $logistics['grants']);
+        $this->assertNotContains('requests.add', $logistics['grants']);
+        $this->assertContains('requests.view', $logistics['locked']);
+        $this->assertNotContains('users.edit', $logistics['locked']);
+        $this->assertContains('users.edit', collect($r->json('roles'))->firstWhere('name', 'Admin')['locked']);
     }
 
     public function test_switching_on_and_off_changes_the_role_clears_its_cache_and_logs_it(): void
     {
-        $this->setGrant('logistics', 'requests.file', true)->assertOk()->assertJsonPath('changed', true);
-        $this->assertContains('requests.file', Role::cached($this->roleId('logistics'))['permissions']);
+        $this->setGrant('logistics', 'requests.add', true)->assertOk()->assertJsonPath('changed', true);
+        $this->assertContains('requests.add', Role::cached($this->roleId('logistics'))['permissions']);
 
         $log = ActivityLog::where('action', 'role.permission_changed')->first();
         $this->assertSame($this->roleId('logistics'), $log->subject_id);
-        $this->assertSame(['permission' => 'requests.file', 'before' => false, 'after' => true], $log->meta);
+        $this->assertSame(['permission' => 'requests.add', 'before' => false, 'after' => true], $log->meta);
 
-        $this->setGrant('logistics', 'requests.file', false)->assertOk()->assertJsonPath('changed', true);
-        $this->assertNotContains('requests.file', Role::cached($this->roleId('logistics'))['permissions']);
+        $this->setGrant('logistics', 'requests.add', false)->assertOk()->assertJsonPath('changed', true);
+        $this->assertNotContains('requests.add', Role::cached($this->roleId('logistics'))['permissions']);
         $this->assertSame(2, ActivityLog::where('action', 'role.permission_changed')->count());
     }
 
     public function test_asking_for_the_state_it_is_already_in_changes_nothing_and_logs_nothing(): void
     {
         $this->setGrant('logistics', 'requests.approve', true)->assertOk()->assertJsonPath('changed', false);
-        $this->setGrant('logistics', 'requests.file', false)->assertOk()->assertJsonPath('changed', false);
+        $this->setGrant('logistics', 'requests.add', false)->assertOk()->assertJsonPath('changed', false);
 
         $this->assertSame(0, ActivityLog::where('action', 'role.permission_changed')->count());
     }
 
-    public function test_your_own_role_keeps_users_manage_but_other_switches_can_go(): void
+    public function test_the_admin_role_keeps_users_roles_and_settings_and_nobody_loses_requests_view(): void
     {
-        $this->setGrant('admin', 'users.manage', false, 1)->assertStatus(422);
-        $this->assertContains('users.manage', Role::cached($this->roleId('admin'))['permissions']);
+        foreach (['users.view', 'users.edit', 'roles.view', 'roles.edit', 'settings.view', 'settings.edit'] as $code) {
+            $this->setGrant('admin', $code, false, 2)->assertStatus(422); // 2: the Admin role's id, read once
+            $this->assertContains($code, Role::cached($this->roleId('admin'))['permissions']);
+        }
+        $this->setGrant('logistics', 'requests.view', false, 1)->assertStatus(422);
+        $this->setGrant('account_specialist', 'requests.view', false, 1)->assertStatus(422);
 
         $this->setGrant('admin', 'logs.view', false)->assertOk()->assertJsonPath('changed', true);
+        $this->setGrant('logistics', 'users.edit', true)->assertOk(); // another role's boxes are free
+        $this->setGrant('logistics', 'users.edit', false)->assertOk()->assertJsonPath('changed', true);
+        $this->assertSame(0, ActivityLog::where('action', 'role.permission_changed')->where('meta->permission', 'users.view')->count());
+    }
+
+    public function test_granting_an_action_also_grants_its_view_and_revoking_view_takes_the_page_with_it(): void
+    {
+        $id = $this->roleId('logistics');
+
+        $this->setGrant('logistics', 'customers.edit', true)->assertOk()->assertJsonPath('changed', true)->assertJsonPath('also', ['customers.view']);
+        $this->assertEqualsCanonicalizing(['customers.edit', 'customers.view'], array_values(array_intersect(Role::cached($id)['permissions'], ['customers.edit', 'customers.view'])));
+        $this->assertSame(['permission' => 'customers.edit', 'before' => false, 'after' => true, 'rows' => 2], ActivityLog::latest('id')->first()->meta);
+
+        $this->setGrant('logistics', 'customers.view', false)->assertOk()->assertJsonPath('changed', true)->assertJsonPath('also', ['customers.edit']);
+        $this->assertSame([], array_values(array_intersect(Role::cached($id)['permissions'], ['customers.edit', 'customers.view'])));
+
+        // turning an action off leaves View alone
+        $this->setGrant('logistics', 'customers.edit', true);
+        $this->setGrant('logistics', 'customers.edit', false)->assertOk()->assertJsonPath('also', []);
+        $this->assertContains('customers.view', Role::cached($id)['permissions']);
+
+        // a grant of View alone adds only View
+        $this->setGrant('logistics', 'ras.view', true)->assertOk()->assertJsonPath('also', []);
     }
 
     public function test_an_unknown_permission_is_refused_and_an_unknown_role_is_a_404(): void
@@ -94,16 +124,16 @@ class RolePermissionsTest extends TestCase
         $this->setGrant('logistics', 'made.up', true, 1)->assertStatus(422);
 
         $admin = $this->as('admin');
-        $admin->putJson('/api/team/roles/9999/permissions/requests.file', ['allowed' => true])->assertNotFound();
-        $admin->putJson('/api/team/roles/'.$this->roleId('logistics').'/permissions/requests.file', [])->assertStatus(422);
+        $admin->putJson('/api/team/roles/9999/permissions/requests.add', ['allowed' => true])->assertNotFound();
+        $admin->putJson('/api/team/roles/'.$this->roleId('logistics').'/permissions/requests.add', [])->assertStatus(422);
     }
 
-    public function test_only_users_manage_may_use_it(): void
+    public function test_only_roles_view_and_roles_edit_may_use_it(): void
     {
         $id = $this->roleId('logistics');
 
         $this->as('account_specialist')->getJson('/api/team/roles')->assertForbidden();
-        $this->as('logistics')->putJson("/api/team/roles/{$id}/permissions/requests.file", ['allowed' => true])->assertForbidden();
+        $this->as('logistics')->putJson("/api/team/roles/{$id}/permissions/requests.add", ['allowed' => true])->assertForbidden();
         $this->assertSame(0, ActivityLog::where('action', 'role.permission_changed')->count());
     }
 

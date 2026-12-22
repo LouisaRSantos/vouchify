@@ -18,16 +18,17 @@ use Illuminate\Support\Str;
  */
 class ReferenceController extends Controller
 {
-    /** kind => [model, log action prefix, label, may the last active one be turned off?] */
+    /** kind => [model, log action prefix, label, may the last active one be turned off?, permission page] */
     private const KINDS = [
-        'issue-types' => [IssueType::class, 'issue_type', 'issue type', false],
-        'return-reasons' => [ReturnReason::class, 'return_reason', 'return reason', true],
+        'issue-types' => [IssueType::class, 'issue_type', 'issue type', false, 'issues'],
+        'return-reasons' => [ReturnReason::class, 'return_reason', 'return reason', true, 'reasons'],
     ];
 
     private const MESSAGES = ['name.required' => 'Enter a name.', 'name.max' => 'Keep the name to 60 characters or fewer.'];
 
-    public function index(string $kind): JsonResponse
+    public function index(Request $request, string $kind): JsonResponse
     {
+        $this->allow($request, $kind, 'view');
         [$model] = self::KINDS[$kind];
 
         return response()->json(['items' => $model::cached()]);
@@ -35,6 +36,7 @@ class ReferenceController extends Controller
 
     public function store(Request $request, string $kind): JsonResponse
     {
+        $this->allow($request, $kind, 'add');
         [$model, $log, $label] = self::KINDS[$kind];
 
         $rows = $model::cachedOrNull();
@@ -66,6 +68,7 @@ class ReferenceController extends Controller
 
     public function update(Request $request, string $kind, int $id): JsonResponse
     {
+        $this->allow($request, $kind, 'edit');
         [$model, $log, $label, $mayEmpty] = self::KINDS[$kind];
 
         $rows = $model::cachedOrNull();
@@ -111,6 +114,12 @@ class ReferenceController extends Controller
             ['before' => array_intersect_key($before, $changes), 'after' => $changes], $request->ip());
 
         return response()->json(['item' => $item]);
+    }
+
+    /** issues.view / .add / .edit, or reasons.*: each kind has its own page of permissions (a cached check, 0 queries). */
+    private function allow(Request $request, string $kind, string $action): void
+    {
+        abort_unless($request->user()->hasPermission(self::KINDS[$kind][4].'.'.$action), 403);
     }
 
     private function clean(string $name): string

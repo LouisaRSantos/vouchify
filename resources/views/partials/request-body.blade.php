@@ -176,6 +176,13 @@
                                 <button class="btn alt" type="button" :disabled="busy" @click="coverOther()">Keep this, cover the other</button>
                             </div>
                         </template>
+                        <template x-if="can('resend')">
+                            <div class="stack">
+                                <h3>Customer didn’t get it?</h3>
+                                <p x-text="sent ? 'Queued. The email goes out within a minute.' : 'Send the voucher email again to ' + r.email + '.'"></p>
+                                <button class="btn alt" type="button" :disabled="busy || sent" @click="resend()">Resend email</button>
+                            </div>
+                        </template>
                         <p class="err" role="alert" x-show="msg" x-text="msg"></p>
                     </aside>
                 </div>

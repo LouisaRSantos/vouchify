@@ -62,7 +62,7 @@ Vouchify’s own database holds 17 tables in four groups: access, master data, r
 | Column | Type | Note |
 | --- | --- | --- |
 | id | int, PK |  |
-| code | varchar(60), unique | e.g. requests.verify, requests.approve, requests.view\_all, requests.view\_own, vouchers.view, customers.manage, reference.manage, users.manage, settings.manage, logs.view, ra.manage |
+| code | varchar(60), unique | `page.action`, e.g. requests.view, requests.add, requests.edit, requests.endorse, requests.approve, requests.every, requests.close, vouchers.view, customers.view, customers.edit, ras.view, issues.add, users.edit, roles.edit, settings.edit, dashboard.view, logs.view. The full list is `RoleAndPermissionSeeder::PERMISSIONS`; the rules are in `docs/rules.md`, Roles |
 | name | varchar(100) |  |
 | group | varchar(40) | Work, Reference data, System: groups the checkboxes on screen |
 

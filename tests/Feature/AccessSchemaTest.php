@@ -29,13 +29,13 @@ class AccessSchemaTest extends TestCase
 
         $this->assertSame(['account_specialist', 'admin', 'logistics'], Role::orderBy('code')->pluck('code')->all());
         $this->assertSame(0, Role::where('is_system', false)->count());
-        $this->assertSame(13, Permission::count());
+        $this->assertSame(count(RoleAndPermissionSeeder::PERMISSIONS), Permission::count());
         $this->assertSame(Permission::orderBy('code')->pluck('code')->all(), $this->grants('admin'));
         $this->assertSame(
-            ['ra.manage', 'requests.approve', 'requests.file', 'requests.verify', 'requests.view_own', 'vouchers.view'],
+            ['ras.edit', 'ras.view', 'requests.add', 'requests.approve', 'requests.edit', 'requests.endorse', 'requests.view', 'vouchers.resend', 'vouchers.view'],
             $this->grants('account_specialist'),
         );
-        $this->assertSame(['requests.approve', 'requests.view_all', 'vouchers.view'], $this->grants('logistics'));
+        $this->assertSame(['requests.approve', 'requests.every', 'requests.view', 'vouchers.view'], $this->grants('logistics'));
     }
 
     public function test_seeder_can_run_twice_without_duplicates(): void
@@ -44,20 +44,20 @@ class AccessSchemaTest extends TestCase
         $this->seed(RoleAndPermissionSeeder::class);
 
         $this->assertSame(3, Role::count());
-        $this->assertSame(13, Permission::count());
-        $this->assertSame(13 + 6 + 3, DB::table('role_permissions')->count());
+        $this->assertSame(count(RoleAndPermissionSeeder::PERMISSIONS), Permission::count());
+        $this->assertSame(count(RoleAndPermissionSeeder::PERMISSIONS) + 9 + 4, DB::table('role_permissions')->count());
     }
 
     public function test_a_permission_added_later_is_granted_once_to_the_roles_that_default_to_it(): void
     {
         $this->seed(RoleAndPermissionSeeder::class);
-        Permission::where('code', 'requests.file')->delete(); // as on an install made before it existed
+        Permission::where('code', 'requests.add')->delete(); // as on an install made before it existed
 
         $this->seed(RoleAndPermissionSeeder::class);
 
-        $this->assertContains('requests.file', $this->grants('admin'));
-        $this->assertContains('requests.file', $this->grants('account_specialist'));
-        $this->assertNotContains('requests.file', $this->grants('logistics'));
+        $this->assertContains('requests.add', $this->grants('admin'));
+        $this->assertContains('requests.add', $this->grants('account_specialist'));
+        $this->assertNotContains('requests.add', $this->grants('logistics'));
     }
 
     public function test_a_removed_permission_is_not_granted_again_on_reseed(): void
@@ -68,7 +68,7 @@ class AccessSchemaTest extends TestCase
 
         $this->seed(RoleAndPermissionSeeder::class);
 
-        $this->assertSame(['requests.approve', 'requests.view_all'], $this->grants('logistics'));
+        $this->assertSame(['requests.approve', 'requests.every', 'requests.view'], $this->grants('logistics'));
     }
 
     public function test_reseed_fixes_a_permission_name_but_keeps_a_renamed_role(): void
@@ -79,7 +79,7 @@ class AccessSchemaTest extends TestCase
 
         $this->seed(RoleAndPermissionSeeder::class);
 
-        $this->assertSame('View activity logs', Permission::where('code', 'logs.view')->value('name'));
+        $this->assertSame('View audit logs', Permission::where('code', 'logs.view')->value('name'));
         $this->assertSame('Warehouse', Role::where('code', 'logistics')->value('name'));
     }
 

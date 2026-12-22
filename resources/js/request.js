@@ -28,6 +28,7 @@ const WHAT = {
     reopened: 'reopened this request',
     rejected: 'closed this request',
     covered: 'closed this, covered by another request',
+    email_resent: 'sent the voucher email again',
 };
 // Beside the BOS code on the Customer row: whether it is one of this customer's codes (slice 15b)
 const CODE_NOTE = { unconfirmed: ' (not confirmed yet)', unmapped: ' (customer has no code yet)', mismatch: ' (not one of this customer’s codes)' };
@@ -58,6 +59,7 @@ Alpine.data('request', (opt = {}) => ({
     closeWhy: '', // the reason for rejecting
     busy: false,
     msg: '',
+    sent: false, // a resend was queued from this screen
 
     init() {
         if (!this.pop) this.load();
@@ -83,6 +85,7 @@ Alpine.data('request', (opt = {}) => ({
         this.gone = false;
         this.err = '';
         this.msg = '';
+        this.sent = false;
         this.remarks = this.reason = this.closeWhy = '';
         const [a, b] = await Promise.all([call('GET', `/api/requests/${this.id}`), call('GET', `/api/requests/${this.id}/history`)]);
         if (!a || !b || seq !== this.seq) return; // signed out (sent to the login page), or a newer ask is running
@@ -157,6 +160,19 @@ Alpine.data('request', (opt = {}) => ({
         // the list and the Dashboard behind this screen read again; this screen reads again and the eggs move on
         dispatchEvent(new CustomEvent('rq-changed', { detail: { id: this.id } }));
         this.load(this.at);
+    },
+
+    // Slice 18b: the server queues the mail; it goes out within a minute
+    async resend() {
+        if (this.busy) return;
+        this.busy = true;
+        this.msg = '';
+        const r = await call('POST', `/api/requests/${this.id}/resend`, {});
+        this.busy = false;
+        if (!r) return;
+        if (!r.ok) return (this.msg = say(r));
+        this.sent = true;
+        this.refresh();
     },
 
     // Slice 10b: keep this request and close the other one on the same DR ("covered by" this one)

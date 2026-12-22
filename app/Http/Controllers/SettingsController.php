@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The Settings screen (slice 13, `settings.manage`). Six values, each saved on its own (docs/rules.md).
+ * The Settings screen (slice 13, `settings.view` and `settings.edit`). Six values, each saved on its own (docs/rules.md).
  * Queries: list 2 cold, 1 warm (auth, the settings from the file cache); save 3 (auth, upsert, log).
  * "Before" comes from the cache, so a save on a cold cache answers 409 with `reload` instead of spending a 4th query.
  * Nothing here calls Shopify, BOS or Google: the jobs read the values on their next run.

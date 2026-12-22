@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * Requests (docs/vouchify-phase1.md).
  * Queries: options 2 (auth, the staff who can verify). store 3 (auth, insert, event); a DR already filed is 3 too
  * (auth, failed insert, select its ticket). index 2 (auth, one page).
- * Who sees what: requests.view_all sees every request, requests.view_own only those assigned to the signed-in user.
+ * Who sees what: requests.every sees every request, requests.view only those assigned to the signed-in user.
  * There is no ERP check or BOS lookup here: the request is saved as filed (slices 5 and 6 take it on).
  */
 class RequestController extends Controller
@@ -27,7 +27,7 @@ class RequestController extends Controller
         $staff = DB::table('users')
             ->join('role_permissions', 'role_permissions.role_id', '=', 'users.role_id')
             ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
-            ->where('permissions.code', 'requests.verify')
+            ->where('permissions.code', 'requests.endorse')
             ->where('users.is_active', true)
             ->orderBy('users.name')
             ->get(['users.id', 'users.name']);
@@ -176,7 +176,7 @@ class RequestController extends Controller
      * stage with ?dir=asc|desc. `counts` is for the chips (not narrowed by the search), `total` is what matches.
      * The Logistics chip's number is what waits for Logistics; its tab lists every endorsed request, Pending first,
      * each item with `logistics` = pending, approved or sent_back.
-     * Without requests.view_all only the requests assigned to the user (account_specialist_id, indexed) come back,
+     * Without requests.every only the requests assigned to the user (account_specialist_id, indexed) come back,
      * search included. Unassigned requests are seen by view_all only, except RA ones (VoucherRequest::mine).
      */
     public function index(Request $request): JsonResponse
@@ -187,7 +187,7 @@ class RequestController extends Controller
         $match = "(r.ticket_no like ? escape '!' or r.dr_no like ? escape '!' or r.shopify_order_name like ? escape '!' or c.name like ? escape '!')";
         $args = [$like, $like, $like, $like];
         $types = array_column(IssueType::cached(), 'name', 'id');
-        $own = ! $request->user()->hasPermission('requests.view_all');
+        $own = ! $request->user()->hasPermission('requests.every');
 
         $base = fn () => DB::table('voucher_requests as r')
             ->join('customers as c', 'c.id', '=', 'r.customer_id')

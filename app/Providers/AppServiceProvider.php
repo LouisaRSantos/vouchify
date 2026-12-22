@@ -30,7 +30,7 @@ class AppServiceProvider extends ServiceProvider
         // the role's cached list. Returning null (not false) lets any other gate rule still decide.
         Gate::before(fn (User $user, string $ability) => $user->hasPermission($ability) ?: null);
 
-        // The Requests list and screen: everything with view_all, or only the requests assigned to the person with view_own.
-        Gate::define('requests.view', fn (User $user) => $user->hasPermission('requests.view_all') || $user->hasPermission('requests.view_own'));
+        // The filing form (new, or Fix and resend) opens for either: add files a new request, edit fixes a returned one.
+        Gate::define('requests.form', fn (User $user) => $user->hasPermission('requests.add') || $user->hasPermission('requests.edit'));
     }
 }

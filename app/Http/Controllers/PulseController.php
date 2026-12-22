@@ -21,7 +21,7 @@ class PulseController extends Controller
 
         $row = DB::table('voucher_requests')
             ->whereNull('deleted_at')
-            ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
+            ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
             ->selectRaw('count(*) as n, max(updated_at) as t')
             ->first();
 

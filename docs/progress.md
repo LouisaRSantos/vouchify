@@ -1,9 +1,9 @@
 # Progress
 
-**Next:** slice 18, Detailed permissions (see "System modules from `docs/design/prototype-v2.html`" below). Slices 10 to 17 are done.
+**Next:** slice 19, Items (see "System modules from `docs/design/prototype-v2.html`" below; ask the Items questions in `docs/rules.md`, Open, first). Slices 10 to 18b are done.
 Slices 18 to 24 are the system modules of `docs/design/prototype-v2.html`, to be done in that order (19 to 24 need 18's permission
 codes). Post the plan and wait for the user's OK, as always. Before planning a slice, ask the user the matching questions in
-`docs/rules.md`, Open (System modules). When a slice is done, set **Next** to the following number (18 -> 19 ... 24 -> nothing queued).
+`docs/rules.md`, Open (System modules). When a slice is done, set **Next** to the following number (19 -> 20 ... 24 -> nothing queued).
 
 Update after every slice: tick it, add the date, set **Next**. Slices after 0 are a draft order;
 reorder or split them when planning.
@@ -96,7 +96,9 @@ Everything else in it is the same as `prototype.html`. Sidebar groups: Work; Ref
 System (Settings, Users, Roles, Audit logs, API logs). The old `/team` (People and roles) is replaced by Users and Roles; "Activity" becomes
 Audit logs. Each slice follows `docs/workflow.md` (plan with a query table, then stop). Rules go to `docs/rules.md` and the look to
 `docs/design.md` when the slice is built, not before. Open questions for these slices are in `docs/rules.md`, Open.
-- [ ] 18. Detailed permissions (foundation, no new screen). Prototype: `MODS()`, `ACL0()`, `OLD`.
+- [x] 18a. Detailed permissions (done 2026-12-22, no new screen, no new route; user's decisions: Admin holds every code, `requests.close` stays as an extra, `dashboard.view` is Admin only for now). Migration `2026_12_22_000004` (per role, nobody gains or loses a thing; not reversible), 27 codes in `RoleAndPermissionSeeder::PERMISSIONS`, `App\Support\PermissionRules`, `Role::adminId()`. Routes now check `view` / `add` / `edit` per page (Reference lists check inside `ReferenceController`, `requests.form` gate for the filing form). `setPermission` applies the rules and answers `also` (the other codes it moved); the switches card shows locked switches. Query counts unchanged (PUT stays 3; a refused Admin-lock write costs 2, because the Admin role's id is read once and then cached). 358 tests pass; checked in headless Edge, desktop and phone. Rules in `docs/rules.md`, Roles. `vouchers.resend` was left for 18b. The user must run `php artisan migrate` on any other install (the local database already ran it, by its own path only; `000003` request_photos is still pending, it belongs to the unfinished slice 4d).
+- [x] 18b. Resend voucher email (done 2026-12-22, user's request; imported requests allowed by the user's decision). `vouchers.resend` (migration `2026_12_22_000005`, Admin and Account Specialist; the seeder gives the same). The Vouchers page does not exist, so the button is on the request screen. `POST /api/requests/{id}/resend` (2 queries, 3 when refused; measured 68 ms in a sandbox database) writes an `email_resent` event and `SendRequestEmails` mails the voucher again within a minute (a new event is a new mail; skips a voucher that is no longer active; imported requests are mailed only for this event). Refused (409) while an earlier resend waits or when the code is used or failed. The detail JSON gained `resend` in `actions` (still 3 queries: the voucher is one more join). 373 tests pass; checked in headless Edge, desktop and phone, with a real click. Rules in `docs/rules.md`, Customer emails. Left out: a resend from a Vouchers page, an email preview ("See email"), a resend count or daily cap.
+- 18 (original proposal, kept for the record). Prototype: `MODS()`, `ACL0()`, `OLD`.
   - Permission codes become `page.action`: `view`, `add`, `edit`, never `delete` (records are turned off or closed), plus a few extras
     (`requests.endorse`, `requests.approve`, `requests.every`, `settings.run`, `logs.export`, `api.retry`). Pages: dashboard, requests,
     vouchers, customers, ras, items, issues, reasons, settings, users, roles, logs, api.

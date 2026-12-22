@@ -305,7 +305,7 @@ class RaRequestTest extends TestCase
         $call($mine, $r->id, $other->id)->assertStatus(409); // a different DR
         $call($mine, $r->id, $r->id)->assertStatus(409);     // itself
         $call($mine, $r->id, $c->id)->assertStatus(409);     // not visible to this AS
-        $this->acting($this->staff('logistics'))->postJson("/api/requests/{$r->id}/cover", ['other' => $c->id])->assertForbidden(); // no requests.verify
+        $this->acting($this->staff('logistics'))->postJson("/api/requests/{$r->id}/cover", ['other' => $c->id])->assertForbidden(); // no requests.endorse
         $c->update(['stage' => 'issued']);
         $call($this->staff('admin'), $r->id, $c->id)->assertStatus(409); // already past the open stages
         $this->assertSame('filed', $r->fresh()->stage);

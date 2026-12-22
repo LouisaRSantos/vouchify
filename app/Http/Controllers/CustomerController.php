@@ -21,7 +21,7 @@ class CustomerController extends Controller
     private const PER_PAGE = 25;
 
     /**
-     * GET /api/customers (customers.manage): one page of 25 for the Customers screen, 3 queries (auth, counts, page).
+     * GET /api/customers (customers.view): one page of 25 for the Customers screen, 3 queries (auth, counts, page).
      * ?q= searches name, email, store code and Shopify ID; ?sort= is name, store or id with ?dir=asc|desc; ?page= pages.
      * `all` is every customer, `total` the ones matching the search, `synced` the newest Shopify sync (docs/rules.md, Customers).
      */

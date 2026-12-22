@@ -79,7 +79,7 @@ class ShellTest extends TestCase
         $this->assertMaxQueries(0, function () use ($user) {
             $this->assertTrue($user->hasPermission('vouchers.view'));
             $this->assertTrue($user->hasPermission('requests.approve'));
-            $this->assertFalse($user->hasPermission('users.manage'));
+            $this->assertFalse($user->hasPermission('users.edit'));
             $this->assertSame('Account Specialist', $user->roleName());
         });
     }
@@ -94,10 +94,10 @@ class ShellTest extends TestCase
         $this->warm($admin);
 
         $this->assertMaxQueries(0, function () use ($as, $logistics, $admin) {
-            $this->assertTrue($as->can('requests.verify'));
-            $this->assertFalse($logistics->can('requests.verify'));
+            $this->assertTrue($as->can('requests.endorse'));
+            $this->assertFalse($logistics->can('requests.endorse'));
             $this->assertTrue($logistics->can('requests.approve'));
-            $this->assertTrue($admin->can('users.manage'));
+            $this->assertTrue($admin->can('users.edit'));
             $this->assertFalse($as->can('no.such.permission'));
             $this->assertTrue(Gate::forUser($admin)->allows('logs.view'));
         });
@@ -105,7 +105,7 @@ class ShellTest extends TestCase
 
     public function test_the_can_middleware_lets_the_right_role_through(): void
     {
-        Route::middleware(['auth', 'can:users.manage'])->get('/t/admin-only', fn () => 'ok');
+        Route::middleware(['auth', 'can:users.edit'])->get('/t/admin-only', fn () => 'ok');
         $admin = $this->userWithRole('admin');
         $as = $this->userWithRole('account_specialist');
 
@@ -116,19 +116,19 @@ class ShellTest extends TestCase
     public function test_a_changed_grant_shows_after_the_cache_is_forgotten_and_the_seeder_forgets_it(): void
     {
         $user = $this->userWithRole('logistics');
-        $this->assertFalse($user->hasPermission('customers.manage'));
+        $this->assertFalse($user->hasPermission('customers.edit'));
 
         $role = Role::where('code', 'logistics')->first();
-        $role->permissions()->attach(Permission::where('code', 'customers.manage')->value('id'));
-        $this->assertFalse($user->hasPermission('customers.manage'), 'still the cached copy');
+        $role->permissions()->attach(Permission::where('code', 'customers.edit')->value('id'));
+        $this->assertFalse($user->hasPermission('customers.edit'), 'still the cached copy');
 
         Role::forgetCache($role->id);
-        $this->assertTrue($user->hasPermission('customers.manage'));
+        $this->assertTrue($user->hasPermission('customers.edit'));
 
         // the seeder clears every role, so a re-seed never leaves a stale copy behind
-        $role->permissions()->detach(Permission::where('code', 'customers.manage')->value('id'));
+        $role->permissions()->detach(Permission::where('code', 'customers.edit')->value('id'));
         $this->seed(RoleAndPermissionSeeder::class);
-        $this->assertFalse($user->hasPermission('customers.manage'));
+        $this->assertFalse($user->hasPermission('customers.edit'));
     }
 
     // ----- GET /api/me -----
@@ -185,7 +185,7 @@ class ShellTest extends TestCase
         $as = $this->userWithRole('account_specialist');
         $logistics = $this->userWithRole('logistics');
 
-        // view_own (the AS) and view_all (Logistics) both open the list; a role with neither is covered in RequestAccessTest
+        // requests.view opens the list (the AS sees their own, Logistics every request); a role with neither is covered in RequestAccessTest
         $this->signedIn($as)->getJson('/api/me')->assertJsonPath('find', true)->assertJsonPath('counts', []);
         $this->signedIn($logistics)->getJson('/api/me')->assertJsonPath('find', true);
     }

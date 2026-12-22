@@ -11,6 +11,7 @@ use App\Http\Controllers\ReferenceController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RequestDetailController;
 use App\Http\Controllers\RequestFixController;
+use App\Http\Controllers\RequestResendController;
 use App\Http\Controllers\RequestReviewController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TeamController;
@@ -31,61 +32,65 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
     Route::view('/home', 'home')->name('home');
     Route::get('/api/me', MeController::class);
 
-    // The admin Dashboard: three small endpoints, loaded together (docs/optimization.md). users.manage is what makes Home the Dashboard.
-    Route::middleware('can:users.manage')->prefix('api/dashboard')->group(function () {
+    // The admin Dashboard: three small endpoints, loaded together (docs/optimization.md). dashboard.view is what makes Home the Dashboard.
+    Route::middleware('can:dashboard.view')->prefix('api/dashboard')->group(function () {
         Route::get('/', [DashboardController::class, 'index']);
         Route::get('/eggs', [DashboardController::class, 'eggs']);
         Route::get('/vouchers', [DashboardController::class, 'vouchers']);
     });
 
     // Reference data (docs/design.md, Components). The pages are shells; the lists come from /api/{kind}.
-    Route::middleware('can:reference.manage')->group(function () {
-        Route::view('/issues', 'reference', ['k' => 'issues', 'kind' => 'issue-types', 'title' => 'Issue types', 'one' => 'issue type',
-            'about' => 'The choices customers get when they file a request.', 'icon' => 'M12 4 3 19.500h18zM12 10v4M12 17v.01'])->name('issues.index');
-        Route::view('/reasons', 'reference', ['k' => 'reasons', 'kind' => 'return-reasons', 'title' => 'Return reasons', 'one' => 'return reason',
-            'about' => 'The reasons given when a request is returned.', 'icon' => 'M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3'])->name('reasons.index');
-        Route::prefix('api/{kind}')->where(['kind' => 'issue-types|return-reasons', 'id' => '[0-9]+'])->controller(ReferenceController::class)->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::patch('/{id}', 'update');
-        });
+    Route::view('/issues', 'reference', ['k' => 'issues', 'kind' => 'issue-types', 'title' => 'Issue types', 'one' => 'issue type',
+        'about' => 'The choices customers get when they file a request.', 'icon' => 'M12 4 3 19.500h18zM12 10v4M12 17v.01'])->middleware('can:issues.view')->name('issues.index');
+    Route::view('/reasons', 'reference', ['k' => 'reasons', 'kind' => 'return-reasons', 'title' => 'Return reasons', 'one' => 'return reason',
+        'about' => 'The reasons given when a request is returned.', 'icon' => 'M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3'])->middleware('can:reasons.view')->name('reasons.index');
+    // each call checks issues.* or reasons.* (view, add, edit) for its kind: see ReferenceController
+    Route::prefix('api/{kind}')->where(['kind' => 'issue-types|return-reasons', 'id' => '[0-9]+'])->controller(ReferenceController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::patch('/{id}', 'update');
     });
 
     // People and roles (slice 14a). The page is a shell; the people come from /api/team.
-    Route::middleware('can:users.manage')->group(function () {
+    Route::middleware('can:users.view')->group(function () {
         Route::view('/team', 'team')->name('team.index');
         Route::get('/api/team', [TeamController::class, 'index']);
-        Route::get('/api/team/roles', [TeamController::class, 'roles']);
-        Route::put('/api/team/roles/{role}/permissions/{code}', [TeamController::class, 'setPermission'])->whereNumber('role');
-        Route::post('/api/team', [TeamController::class, 'store']);
-        Route::patch('/api/team/{id}', [TeamController::class, 'update'])->whereNumber('id');
     });
+    Route::post('/api/team', [TeamController::class, 'store'])->middleware('can:users.add');
+    Route::patch('/api/team/{id}', [TeamController::class, 'update'])->whereNumber('id')->middleware('can:users.edit');
+    Route::get('/api/team/roles', [TeamController::class, 'roles'])->middleware('can:roles.view');
+    Route::put('/api/team/roles/{role}/permissions/{code}', [TeamController::class, 'setPermission'])->whereNumber('role')->middleware('can:roles.edit');
 
     // System configuration (slice 13). The page is a shell; the values come from /api/settings.
-    Route::middleware('can:settings.manage')->group(function () {
+    Route::middleware('can:settings.view')->group(function () {
         Route::view('/settings', 'settings')->name('settings.index');
         Route::get('/api/settings', [SettingsController::class, 'index']);
-        Route::put('/api/settings/{key}', [SettingsController::class, 'update'])->where('key', '[a-z_]+');
     });
+    Route::put('/api/settings/{key}', [SettingsController::class, 'update'])->where('key', '[a-z_]+')->middleware('can:settings.edit');
 
     // The Shopify customer list (slice 11b). The page is a shell; the rows come from /api/customers.
-    Route::middleware('can:customers.manage')->group(function () {
+    Route::middleware('can:customers.view')->group(function () {
         Route::view('/customers', 'customers')->name('customers.index');
         Route::get('/api/customers', [CustomerController::class, 'index']);
-        // The BOS codes under a customer (slice 15c)
+        // The BOS codes under a customer (slice 15c): read with view, change with edit
         Route::get('/api/customers/{id}/codes', [CustomerCodeController::class, 'index'])->whereNumber('id');
+    });
+    Route::middleware('can:customers.edit')->group(function () {
         Route::post('/api/customers/{id}/codes', [CustomerCodeController::class, 'store'])->whereNumber('id');
         Route::patch('/api/customers/{id}/codes/{code}', [CustomerCodeController::class, 'update'])->whereNumber(['id', 'code']);
         Route::delete('/api/customers/{id}/codes/{code}', [CustomerCodeController::class, 'destroy'])->whereNumber(['id', 'code']);
     });
 
-    // Requests: filing is for people with requests.file. The list is for requests.view_all (everything) or
-    // requests.view_own (only the requests assigned to them): see RequestController::index.
-    Route::middleware('can:requests.file')->group(function () {
+    // Requests: filing is for people with requests.add, fixing a returned one for requests.edit. The list is for
+    // requests.view: with requests.every it shows everything, without it only the requests assigned to them
+    // (see RequestController::index).
+    Route::get('/api/requests/options', [RequestController::class, 'options'])->middleware('can:requests.form');
+    Route::middleware('can:requests.add')->group(function () {
         Route::view('/requests/new', 'file')->name('requests.create');
-        Route::get('/api/requests/options', [RequestController::class, 'options']);
         Route::post('/api/customers', [CustomerController::class, 'store']);
         Route::post('/api/requests', [RequestController::class, 'store']);
+    });
+    Route::middleware('can:requests.edit')->group(function () {
         // Fix and resend: the filing form again, for a returned request
         Route::view('/requests/{id}/fix', 'file', ['fix' => true])->whereNumber('id')->name('requests.fix');
         Route::post('/api/requests/{id}/fix', [RequestFixController::class, 'store'])->whereNumber('id');
@@ -97,10 +102,11 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::get('/api/requests', [RequestController::class, 'index']);
         Route::get('/api/requests/{id}', [RequestDetailController::class, 'show'])->whereNumber('id');
         Route::get('/api/requests/{id}/history', [RequestDetailController::class, 'history'])->whereNumber('id');
-        // The review actions; each action checks its own permission (requests.verify or requests.approve)
+        // The review actions; each action checks its own permission (requests.endorse, requests.approve or requests.close)
         Route::get('/api/requests/reasons', [RequestReviewController::class, 'reasons']);
         Route::post('/api/requests/{id}/review', [RequestReviewController::class, 'store'])->whereNumber('id');
         Route::post('/api/requests/{id}/cover', [RequestReviewController::class, 'cover'])->whereNumber('id'); // slice 10b
+        Route::post('/api/requests/{id}/resend', [RequestResendController::class, 'store'])->whereNumber('id')->middleware('can:vouchers.resend'); // slice 18b
     });
 
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');

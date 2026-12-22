@@ -73,7 +73,7 @@
                                 <td><span class="pl" x-text="p.name"></span></td>
                                 <template x-for="r in matrix.roles" :key="r.id">
                                     <td :class="{ cur: pick === r.id }">
-                                        <label><input class="sw" type="checkbox" role="switch" :checked="r.grants.includes(p.code)" :aria-label="r.name + ': ' + p.name" :disabled="p.code === 'users.manage' && r.id === myRole" @change="grant(r, p, $event)"></label>
+                                        <label><input class="sw" type="checkbox" role="switch" :checked="r.grants.includes(p.code)" :aria-label="r.name + ': ' + p.name" :disabled="r.locked.includes(p.code)" @change="grant(r, p, $event)"></label>
                                     </td>
                                 </template>
                             </tr>

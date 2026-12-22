@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Customer;
 use App\Models\IssueType;
-use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\VoucherRequest;
@@ -16,7 +15,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** Who sees which requests: view_all sees everything, view_own only what is assigned to them. */
+/** Who sees which requests: requests.every sees everything, requests.view alone only what is assigned to them. */
 class RequestAccessTest extends TestCase
 {
     use RefreshDatabase;
@@ -109,7 +108,7 @@ class RequestAccessTest extends TestCase
         }
     }
 
-    public function test_the_page_and_the_nav_are_open_to_view_own_and_view_all_but_not_to_others(): void
+    public function test_the_page_and_the_nav_are_open_to_requests_view_but_not_to_others(): void
     {
         foreach (['admin', 'logistics', 'account_specialist'] as $role) {
             $user = $this->staff($role);
@@ -119,7 +118,7 @@ class RequestAccessTest extends TestCase
             $this->assertTrue($me->json('find'), $role);
         }
 
-        // someone whose role has neither permission
+        // someone whose role lacks requests.view
         $role = Role::create(['code' => 'viewer', 'name' => 'Viewer', 'is_system' => false]);
         $user = User::factory()->create(['role_id' => $role->id]);
         $this->signIn($user)->get('/requests')->assertForbidden();
@@ -127,29 +126,6 @@ class RequestAccessTest extends TestCase
         $me = $this->signIn($user)->getJson('/api/me');
         $this->assertNotContains('requests', $me->json('pages.*.key'));
         $this->assertFalse($me->json('find'));
-    }
-
-    public function test_the_one_time_migration_moves_exactly_the_two_roles_and_two_permissions(): void
-    {
-        $as = Role::where('code', 'account_specialist')->first();
-        $logistics = Role::where('code', 'logistics')->first();
-        $all = Permission::where('code', 'requests.view_all')->value('id');
-        $own = Permission::where('code', 'requests.view_own')->value('id');
-        $beforeAs = $as->permissions()->pluck('code')->sort()->values()->all();
-        $adminBefore = Role::where('code', 'admin')->first()->permissions()->count();
-
-        // an install made before this change: AS holds view_all, nobody holds view_own, Logistics lacks view_all
-        DB::table('role_permissions')->where('permission_id', $own)->delete();
-        DB::table('role_permissions')->insertOrIgnore(['role_id' => $as->id, 'permission_id' => $all]);
-        DB::table('role_permissions')->where(['role_id' => $logistics->id, 'permission_id' => $all])->delete();
-
-        (require database_path('migrations/2026_12_21_000007_split_request_view_permissions.php'))->up();
-        (require database_path('migrations/2026_12_21_000007_split_request_view_permissions.php'))->up(); // safe twice
-
-        $this->assertSame($beforeAs, $as->permissions()->pluck('code')->sort()->values()->all());
-        $this->assertContains('requests.view_all', $logistics->permissions()->pluck('code')->all());
-        $this->assertContains('requests.view_own', Role::where('code', 'admin')->first()->permissions()->pluck('code')->all());
-        $this->assertSame($adminBefore, Role::where('code', 'admin')->first()->permissions()->count());
     }
 
     public function test_the_migration_does_nothing_on_a_fresh_install_without_roles(): void

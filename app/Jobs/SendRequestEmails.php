@@ -12,7 +12,8 @@ use Throwable;
 /**
  * Emails the customer about their request (docs/rules.md, Customer emails). Runs from the scheduler every minute,
  * inline, and is safe to run twice. It reads request_events, so no controller sends mail or spends a query on it:
- *   filed -> received, returned -> returned, rejected -> rejected, code_created -> voucher (code and amount).
+ *   filed -> received, returned -> returned, rejected -> rejected, code_created -> voucher (code and amount),
+ *   email_resent -> voucher again (a person asked for it; allowed for imported requests too, only while the voucher is active).
  * One request_emails row per event (unique event_id) means an event is mailed once. A failure keeps the error and is
  * tried again after RETRY_MINUTES, up to MAX_ATTEMPTS. Events older than WINDOW_DAYS are never mailed (old data).
  *
@@ -30,7 +31,7 @@ class SendRequestEmails
     public const WINDOW_DAYS = 2;
 
     /** event action => email kind */
-    private const KINDS = ['filed' => 'received', 'returned' => 'returned', 'rejected' => 'rejected', 'code_created' => 'voucher'];
+    private const KINDS = ['filed' => 'received', 'returned' => 'returned', 'rejected' => 'rejected', 'code_created' => 'voucher', 'email_resent' => 'voucher'];
 
     public function handle(): void
     {
@@ -44,7 +45,8 @@ class SendRequestEmails
             ->whereIn('e.action', array_keys(self::KINDS))
             ->where('e.created_at', '>=', $now->copy()->subDays(self::WINDOW_DAYS))
             ->whereNull('r.deleted_at')
-            ->where('r.source', '!=', 'import') // the sheet import must never mail anyone
+            ->where(fn ($q) => $q->where('r.source', '!=', 'import')->orWhere('e.action', 'email_resent')) // the sheet import must never mail anyone, but a person's Resend is asked for
+            ->where(fn ($q) => $q->where('e.action', '!=', 'email_resent')->orWhere('v.status', 'active')) // a used code is not sent again
             ->where(fn ($q) => $q->where('e.action', '!=', 'filed')->orWhere('r.source', 'customer')) // an RA request was not filed by the customer
             ->where(fn ($q) => $q->whereNull('m.id')
                 ->orWhere(fn ($q) => $q->whereNull('m.sent_at')

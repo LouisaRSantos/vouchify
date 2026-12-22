@@ -38,7 +38,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/requests/options` | 1 | the staff who can verify 1 (issue types from the cache) | 2 |
 | `POST /api/customers` | 1 | new: insert + log. Existing: failed insert + select | 3 |
 | `POST /api/requests` | 1 | insert request + event. A DR already filed: failed insert + select its ticket | 3 |
-| `GET /api/requests` | 1 | counts per stage (and matches for the search) 1, one page of 10 (sorted, filtered) 1; scoped to the user's own requests without `requests.view_all` | 3 |
+| `GET /api/requests` | 1 | counts per stage (and matches for the search) 1, one page of 10 (sorted, filtered) 1; scoped to the user's own requests without `requests.every` | 3 |
 | `GET /api/requests/{id}` | 1 | the request joined with customer and specialist 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |
 | `GET /api/requests/{id}/history` | 1 | visibility and Previous / Next position in one query 1, the events 1 | 3 (2 for a hidden id: 404) |
 | `POST /api/requests/{id}/review` | 1 | one guarded update (stage, who may see it, endorser) 1, event 1. Refused: update 0 rows + 1 read | 3 |
@@ -46,19 +46,20 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | Fix page shell (`/requests/{id}/fix`) | 1 | 0 (the form reads `/api/requests/options` and `/api/requests/{id}`) | 1 |
 | `GET /api/requests/reasons` | 1 | the ready-made remarks (cache) 0 warm, 1 cold | 1 (2 cold) |
 | Home shell (the Dashboard for admins) | 1 | 0 (who sees it is decided in the browser from `/api/me`) | 1 |
-| `GET /api/dashboard` (`users.manage`) | 1 | requests grouped by period, stage, issue 1, the 20 open ones that waited longest 1 | 3 |
+| `GET /api/dashboard` (`dashboard.view`) | 1 | requests grouped by period, stage, issue 1, the 20 open ones that waited longest 1 | 3 |
 | `GET /api/dashboard/eggs` | 1 | pcs per item (BOS lines) 1 | 2 |
 | `GET /api/dashboard/vouchers` | 1 | approvals grouped by day 1 | 2 |
-| `/team` shell, `GET /api/team` (`users.manage`) | 1 | shell 0; list: people joined to roles 1, roles 1 | 1, 3 |
+| `/team` shell, `GET /api/team` (`users.view`) | 1 | shell 0; list: people joined to roles 1, roles 1 | 1, 3 |
 | `POST /api/team`, `PATCH /api/team/{id}` | 1 | add: insert 1, log 1. Change: log row first with INSERT ... SELECT (reads "before" in the same query) 1, update 1, in one transaction | 3 |
 | `GET /api/team/roles`, `PUT /api/team/roles/{role}/permissions/{code}` | 1 | matrix: permissions 1, roles with their codes 1. Switch: one write (INSERT ... SELECT or DELETE) 1, log 1 (none when nothing changed) | 3 |
 | `POST /api/ra/requests` (RA key, no session) | 0 | customer insert-or-ignore 1, request `INSERT ... SELECT` 1, event `INSERT ... SELECT` 1. A repeat: customer 1, failed insert, 1 read | 3 (2 counted on a repeat) |
+| `POST /api/requests/{id}/resend` (`vouchers.resend`) | 1 | one guarded `INSERT ... SELECT` into `request_events` 1. Refused: 0 rows, then one read says why (404 or 409) | 2 (3 refused) |
 | `POST /api/requests/{id}/cover` | 1 | one guarded update 1, event 1. Refused: 0 rows (409) | 3 (2 refused) |
-| `GET /api/customers` (`customers.manage`; slice 15c adds the BOS code counts and the `?codes=` filter) | 1 | the counts and chip totals (subqueries) 1, one page of 25 with its code counts as subselects 1 | 3 |
+| `GET /api/customers` (`customers.view`; slice 15c adds the BOS code counts and the `?codes=` filter) | 1 | the counts and chip totals (subqueries) 1, one page of 25 with its code counts as subselects 1 | 3 |
 | `GET /api/customers/{id}/codes` | 1 | the codes 1 | 2 |
 | `POST /api/customers/{id}/codes` | 1 | insert 1, log 1. A code already used: failed insert, 1 read for its owner | 3 (2 counted on a clash) |
 | `PATCH`, `DELETE /api/customers/{id}/codes/{code}` | 1 | log row first with `INSERT ... SELECT` (reads "before"; 0 rows = 404 and no write) 1, update or delete 1, one transaction | 3 |
-| `/settings` shell, `GET /api/settings` (`settings.manage`) | 1 | shell 0; list from the file cache 0 warm, 1 cold | 1, 1 (2 cold) |
+| `/settings` shell, `GET /api/settings` (`settings.view`) | 1 | shell 0; list from the file cache 0 warm, 1 cold | 1, 1 (2 cold) |
 | `PUT /api/settings/{key}` | 1 | upsert 1, log 1 ("before" comes from the cache; a cold cache answers 409 `reload`, no 4th query) | 3 (1 for a refused value) |
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 

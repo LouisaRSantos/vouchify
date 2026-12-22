@@ -8,9 +8,8 @@ import { call, say } from './http.js';
 Alpine.data('team', () => ({
     items: null, // null while loading (skeleton rows)
     roles: [],
-    matrix: null, // the permission switches: { roles: [{ id, name, grants }], permissions, mine }
+    matrix: null, // the permission switches: { roles: [{ id, name, grants, locked }], permissions }
     pick: null, // the role shown on a phone
-    myRole: null,
     q: '',
     form: { id: null, name: '', email: '', role_id: null, password: '', self: false }, // the drawer; id null = a new person
     err: '',
@@ -24,7 +23,6 @@ Alpine.data('team', () => ({
         if (m?.ok) {
             this.matrix = m.data;
             this.pick = m.data.roles[0]?.id;
-            this.myRole = m.data.mine;
         }
         if (!r.ok) this.say('Could not load the people. Reload the page.');
         ({ items: this.items = [], roles: this.roles = [] } = r.ok ? r.data : {});
@@ -79,7 +77,9 @@ Alpine.data('team', () => ({
         const allowed = e.target.checked;
         const r = await call('PUT', `/api/team/roles/${role.id}/permissions/${perm.code}`, { allowed });
         if (r?.ok) {
-            role.grants = allowed ? [...role.grants, perm.code] : role.grants.filter((c) => c !== perm.code);
+            // the server also moved the page's View (grant) or the page's other actions (revoke View): `also`
+            const moved = [perm.code, ...(r.data.also ?? [])];
+            role.grants = allowed ? [...new Set([...role.grants, ...moved])] : role.grants.filter((c) => !moved.includes(c));
             return this.say('Role updated');
         }
         e.target.checked = !allowed;

@@ -5,20 +5,28 @@ Business rules, one place each. Tables, columns, the stage table, background job
 ## Roles
 - Customer, Account Specialist (AS), Logistics, Admin. Staff sign in with email + password, or with Google (`docs/design.md`, Login). Google never creates an account: only an existing active user whose email Google has verified.
 - Code checks permissions, never role names.
-- Who sees which requests (user's decision, 2026-12-21): `requests.view_all` (Admin, Logistics) sees every request;
-  `requests.view_own` (Account Specialist) sees only requests whose `account_specialist_id` is them, and never an
+- Permission codes (slice 18a, user's decisions 2026-12-22): every code is `page.action` with the action `view`, `add` or `edit`, never
+  `delete` (records are turned off or closed), plus a few extras that exist today: `requests.endorse` (endorse or return), `requests.approve`,
+  `requests.every`, `requests.close` (reject and reopen). Pages: dashboard, requests, vouchers, customers, ras, issues, reasons, settings,
+  users, roles, logs. The list is `RoleAndPermissionSeeder::PERMISSIONS`; a code is created only when its feature exists. Admin holds all of
+  them. Built-in rules, enforced in the server (`App\Support\PermissionRules`, `TeamController::setPermission`), not switches: granting Add,
+  Edit or an extra also grants the page's View; turning View off turns the page's other actions off; nobody loses `requests.view`; the Admin
+  role keeps `users`, `roles` and `settings` (view and edit), so the system always has an admin; the endorser cannot approve (in code).
+  `dashboard.view` makes Home the Dashboard and is Admin only today; "everyone keeps the dashboard" waits for a Dashboard for other roles.
+- Who sees which requests (user's decision, 2026-12-21): `requests.view` opens the list; with `requests.every` (Admin, Logistics) a person
+  sees every request, without it (Account Specialist) only requests whose `account_specialist_id` is them, and never an
   unassigned one, except an unassigned RA request, which every AS sees until customers are mapped to an AS (slice 10a; `VoucherRequest::mine`). Customers will see only their own (waits for customer sign-in). The list and the request screen both follow this.
 - Customers never see the words BOS or ERP, anywhere (screens, emails). They see the system's result in general
   terms, like "Checked by the system" or "Auto validated". Staff screens may say BOS.
-- People and roles (slice 14a, user's decisions 2026-12-21): admins (`users.manage`) add staff with a name, email, role and an initial
+- People and roles (slice 14a, user's decisions 2026-12-21): admins (`users.add`, `users.edit`) add staff with a name, email, role and an initial
   password they hand over, change a person's name, role or password (reissue), and turn people on or off. No delete. Nobody can switch
   themselves off or change their own role (so there is always an active admin). An imported inactive person is activated here and given a
   password. Changing a role does not move the requests an AS owns. Customers are not users. Every change is in `activity_logs`
   (`user.created`, `user.updated` with before and after; a password is logged only as changed). Role permissions (slice 14b): the card "What each role can do" switches one permission for one role, at once, with a
-  `role.permission_changed` log row (before and after; a switch already in that state changes and logs nothing). A person cannot
-  switch off `users.manage` on their own role. The three roles are fixed: creating roles waits for the Open item "Extra staff roles".
+  `role.permission_changed` log row (before and after, and `rows` when one switch moved more than one; a switch already in that state changes and logs nothing). `users.view` opens `/team`; `roles.view` and `roles.edit` guard its switches card. A person cannot
+  switch off a code the rules above keep. The three roles are fixed: creating roles waits for the Open item "Extra staff roles".
   "The endorser cannot approve" is a rule in code, not a switch.
-- Settings screen (slice 13, permission `settings.manage`, Admin only by default; user's decisions 2026-12-22): six values, each saved on its
+- Settings screen (slice 13, `settings.view` to open, `settings.edit` to change, Admin only by default; user's decisions 2026-12-22): six values, each saved on its
   own: `auto_approve_limit` (pesos, 0 = no cap), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
   `bos_recheck_days` (1 to 60), `sheet_sync_on` (turning it on asks to confirm). Each change writes `setting.changed` with before and after;
   the same value writes nothing. Not on the screen: `returned_reminder_days` (waits for the Open item) and `shopify_customers_since`.
@@ -31,7 +39,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   only) blocks a second customer request on it, even after the first is closed. The message is "Already filed, see
   RTV-...". To change a closed request, an admin reopens it (a button for the review slice), never a refile.
   An RA request and a customer claim can still share a DR (`customer_dr` is empty on RA and imported requests).
-- Until customer sign-in is decided, staff file requests for a customer. The permission is `requests.file`
+- Until customer sign-in is decided, staff file requests for a customer. The permission is `requests.add`
   (Admin and Account Specialist by default; code checks the permission, never the role).
 - Ticket number: `RTV-` + the order reference's digits + `-` + the DR's last digits without leading zeros
   (`CRS45500` + `MADBDR0000037690` = `RTV-45500-37690`). Built when the request is filed and stored in `ticket_no`.
@@ -39,7 +47,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Whoever endorses a request cannot approve it.
 - Stages: filed (To verify) -> returned or endorsed -> approved -> issued (Ready) -> used.
   Side exits: covered, rejected. RA requests go straight to approved.
-- Fix and resend (slice 6d): a returned request is corrected by staff for the customer (`requests.file`; an AS only their own)
+- Fix and resend (slice 6d): a returned request is corrected by staff for the customer (`requests.edit`; an AS only their own)
   in the filing form, filled with what was entered. It goes back to filed, the BOS check starts again, and the earlier
   endorsement and the return remarks are cleared. **The ticket number never changes**, even if the DR or order is corrected.
   The history keeps the new values, not the old ones.
@@ -59,11 +67,11 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Covered (slice 10b): one delivery gets one voucher. Job `CoverRaRequests` (scheduler, every minute) pairs an RA request with a customer
   claim on the same DR: the RA request is covered when the claim has the same pieces or already has its voucher (approved or later); the
   claim is covered when the RA request is already approved or later. Open on both sides with different pieces: nothing happens and the AS
-  chooses with "Keep this, cover the other" (`POST /api/requests/{id}/cover {other}`, `requests.verify`): `other` closes as covered by this
+  chooses with "Keep this, cover the other" (`POST /api/requests/{id}/cover {other}`, `requests.endorse`): `other` closes as covered by this
   request. Only an open request (filed, returned, endorsed) is closed; both events say who or what covered it. The claim is not marked
   auto-validated by a match with RA (the BOS check does that). The customer is not emailed.
 - Review actions (user's decisions, 2026-12-21). A customer request goes customer > account specialist > Logistics:
-  - The AS (`requests.verify`) endorses it to Logistics, or returns it to the customer with remarks (required).
+  - The AS (`requests.endorse`) endorses it to Logistics, or returns it to the customer with remarks (required).
   - Logistics (`requests.approve`) approves it with an amount above 0 (the BOS amount is prefilled, any amount may be
     typed, both are in the history), or sends it back to the AS with remarks (required).
   - An AS acts only on requests assigned to them; the endorser cannot approve. A request an AS approves alone is an RA
@@ -106,6 +114,12 @@ Business rules, one place each. Tables, columns, the stage table, background job
   The voucher mail sets `vouchers.emailed_at`; every send writes an `emailed` event.
 - From `MAIL_FROM_ADDRESS` (cPanel mailbox). Short and direct: instructions only where needed (reply to this email). Never says BOS or ERP.
   The hero image per kind (`resources/mail/hero-*.png`, source `hero-source.html`) is embedded in the message, so no public address is needed.
+- Resend (slice 18b, `vouchers.resend`, Admin and Account Specialist; user's decision 2026-12-22: imported requests are allowed): the button
+  **Resend email** sits on the request screen (there is no Vouchers page yet). `POST /api/requests/{id}/resend` sends nothing: it writes one
+  `email_resent` event, and `SendRequestEmails` mails the voucher (same code and amount) within a minute. Allowed only for a request the
+  person may see that is `issued` with an `active` voucher and has no earlier resend still waiting (a resend that kept failing stops
+  blocking after its 5 attempts or 2 days). A used or failed code is never sent again. The sheet import's own rule is unchanged: imported
+  requests are never mailed on their own, only when a person clicks Resend.
 - Left out: the "Shop now" button (no public store address yet), an animated egg, Filipino copy.
 
 ## Logging
@@ -167,7 +181,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   customer has no codes), `mismatch` (the customer has codes, not this one), or null (no BOS row, or no code on it). Only `confirmed` can
   be auto-approved; the others take the AS then Logistics path. Filing is never blocked because BOS is read by a job, not a page. A claim
   already held is picked up again by `CheckDrInErp` once its code is confirmed (15c, below). The request screen notes the code next to the BOS code.
-- Managing codes (slice 15c, `customers.manage`, user's OK 2026-12-22): on the Customers screen a row opens a drawer with the customer's codes.
+- Managing codes (slice 15c, `customers.edit`, user's OK 2026-12-22): on the Customers screen a row opens a drawer with the customer's codes.
   An admin adds a code by hand (`source = manual`, starts unconfirmed), confirms or unconfirms it, or removes it (two clicks). A code belongs to
   one customer: adding one that another customer holds is refused naming that customer, so a clash is settled by removing it there and adding
   it to the right one. Every change is in `activity_logs` (`customer.code_added`, `code_confirmed`, `code_unconfirmed`, `code_updated`,
@@ -215,10 +229,6 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
 - **Extra staff roles.** Finance, read-only viewer, others?
 - **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.
 - **System modules (slices 18 to 24, asked 2026-12-22).** Answer the one that touches the slice you start:
-  - *Permissions (18):* default grants per role: keep today's seeder grants (proposed; no one gains or loses anything) or follow the
-    prototype's (it takes file, edit, endorse and approve away from Admin). Reject and Reopen (`requests.close`) have no place in the
-    prototype's list: keep it as an extra? Who sees the admin Dashboard instead of Home (today `users.manage`; the prototype says role
-    Admin, but code never checks role names)? `vouchers.resend` has no feature behind it: skip it?
   - *Items (19):* what `vw_items_dbase` holds besides code and name (type, unit, pieces per unit; no pack size is ever assumed, see
     Money). What does Inactive do, since a claim never names an item? Proposal: only hides it from the Items filters and the Dashboard's
     "Which eggs", past claims never change.

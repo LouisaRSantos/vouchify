@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  * One request in full, for the request screen (docs/design.md).
  * Queries: show 3 (auth, the request joined with customer and specialist, its BOS lines); history 3 (auth, the
  * position and visibility, the events). An id the person may not see answers 404 after 2, and never says whether it exists.
- * Who sees what: requests.view_all every request, requests.view_own only those assigned to the signed-in user.
+ * Who sees what: requests.every every request, requests.view only those assigned to the signed-in user.
  */
 class RequestDetailController extends Controller
 {
@@ -27,18 +27,19 @@ class RequestDetailController extends Controller
             ->join('customers as c', 'c.id', '=', 'r.customer_id')
             ->leftJoin('users as u', 'u.id', '=', 'r.account_specialist_id')
             ->leftJoin('voucher_requests as cb', 'cb.id', '=', 'r.covered_by_id')
+            ->leftJoin('vouchers as v', 'v.request_id', '=', 'r.id')
             // the other request on this DR: an RA request and a customer claim are a pair (slice 10b)
             ->leftJoin('voucher_requests as o', 'o.id', '=', DB::raw("(select x.id from voucher_requests x where x.dr_no = r.dr_no and x.id <> r.id and x.deleted_at is null
                 and x.stage not in ('rejected', 'covered') and x.source in ('ra', 'customer') and r.source in ('ra', 'customer') and x.source <> r.source order by x.id limit 1)"))
             ->where('r.id', $id)
             ->whereNull('r.deleted_at')
-            ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where(VoucherRequest::mine($user->id, 'r.')))
+            ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id, 'r.')))
             ->first([
                 'r.id', 'r.ticket_no', 'r.stage', 'r.source', 'r.dr_no', 'r.shopify_order_name', 'r.dr_date', 'r.issue_type_id',
                 'r.pcs_claimed', 'r.pcs_erp', 'r.amount_computed', 'r.amount_approved', 'r.auto_validated', 'r.erp_status', 'r.erp_checked_at',
                 'r.bos_received_date', 'r.bos_cust_no', 'r.bos_code_status', 'r.endorsed_by', 'r.account_specialist_id', 'r.remarks', 'r.notes', 'r.created_at',
                 'c.name as customer', 'c.email as customer_email', 'u.name as specialist', 'cb.id as cover_id', 'cb.ticket_no as cover_ticket',
-                'o.id as other_id', 'o.ticket_no as other_ticket', 'o.stage as other_stage', 'o.pcs_claimed as other_pcs', 'o.source as other_source',
+                'v.status as voucher_status', 'o.id as other_id', 'o.ticket_no as other_ticket', 'o.stage as other_stage', 'o.pcs_claimed as other_pcs', 'o.source as other_source',
             ]);
 
         if (! $r) {
@@ -97,7 +98,7 @@ class RequestDetailController extends Controller
     public function history(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
-        $own = ! $user->hasPermission('requests.view_all');
+        $own = ! $user->hasPermission('requests.every');
         $scope = ' and deleted_at is null'.($own ? " and (account_specialist_id = ? or (account_specialist_id is null and source = 'ra'))" : '');
         $who = $own ? [$user->id] : [];
 
@@ -151,13 +152,18 @@ class RequestDetailController extends Controller
 
         // keep this one and close the other on the same DR (slice 10b)
         if ($r->other_id && in_array($r->stage, ['filed', 'returned', 'endorsed', 'approved', 'issued', 'used'], true)
-            && in_array($r->other_stage, RequestReviewController::OPEN, true) && $user->hasPermission('requests.verify')) {
+            && in_array($r->other_stage, RequestReviewController::OPEN, true) && $user->hasPermission('requests.endorse')) {
             $actions[] = 'cover';
         }
 
         // fixing a returned request is a page of its own (the filing form), not a review action
-        if ($r->stage === 'returned' && $user->hasPermission('requests.file')) {
+        if ($r->stage === 'returned' && $user->hasPermission('requests.edit')) {
             $actions[] = 'fix';
+        }
+
+        // send the voucher email again (slice 18b): only while the code is live
+        if ($r->stage === 'issued' && $r->voucher_status === 'active' && $user->hasPermission('vouchers.resend')) {
+            $actions[] = 'resend';
         }
 
         return $actions;

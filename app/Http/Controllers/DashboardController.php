@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  *   vouchers 3: auth, approvals grouped by day, used codes grouped by day
  * ?days= is 7, 30 or 90 (30 when anything else). The period is whole days up to tonight's midnight (Asia/Manila), and
  * "before" is the same number of days just ahead of it. Money is DECIMAL text, never a float.
- * Who may call them: users.manage (the route group), the same permission that turns Home into the Dashboard.
+ * Who may call them: dashboard.view (the route group), the same permission that turns Home into the Dashboard.
  */
 class DashboardController extends Controller
 {
@@ -65,7 +65,7 @@ class DashboardController extends Controller
         ])->sortByDesc('pcs')->values();
 
         // what waits on this person: filed ones for a verifier, endorsed ones for an approver who did not endorse them
-        $canVerify = $user->hasPermission('requests.verify');
+        $canVerify = $user->hasPermission('requests.endorse');
         $canApprove = $user->hasPermission('requests.approve');
         $mine = fn ($r) => ($canVerify && $r->stage === 'filed') || ($canApprove && $r->stage === 'endorsed' && ! $r->mine);
         $needN = (int) $rows->filter(fn ($r) => in_array($r->stage, self::OPEN, true) && $mine($r))->sum('n');

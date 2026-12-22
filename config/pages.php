@@ -14,16 +14,16 @@
  */
 return [
     'pages' => [
-        ['key' => 'home', 'label' => 'Home', 'alt' => ['users.manage', 'Dashboard'], 'group' => 'Work', 'permission' => null, 'route' => 'home'],
-        ['key' => 'requests', 'label' => 'Requests', 'group' => 'Work', 'permission' => ['requests.view_all', 'requests.view_own'], 'route' => 'requests.index'],
+        ['key' => 'home', 'label' => 'Home', 'alt' => ['dashboard.view', 'Dashboard'], 'group' => 'Work', 'permission' => null, 'route' => 'home'],
+        ['key' => 'requests', 'label' => 'Requests', 'group' => 'Work', 'permission' => 'requests.view', 'route' => 'requests.index'],
         ['key' => 'vouchers', 'label' => 'Vouchers', 'group' => 'Work', 'permission' => 'vouchers.view', 'route' => 'vouchers.index'],
-        ['key' => 'customers', 'label' => 'Customers', 'group' => 'Work', 'permission' => 'customers.manage', 'route' => 'customers.index'],
-        ['key' => 'ras', 'label' => 'RA records', 'group' => 'Work', 'permission' => 'ra.manage', 'route' => 'ras.index'],
-        ['key' => 'file', 'label' => 'File a request', 'group' => 'Work', 'permission' => 'requests.file', 'route' => 'requests.create'],
-        ['key' => 'issues', 'label' => 'Issue types', 'group' => 'Reference data', 'permission' => 'reference.manage', 'route' => 'issues.index'],
-        ['key' => 'reasons', 'label' => 'Return reasons', 'group' => 'Reference data', 'permission' => 'reference.manage', 'route' => 'reasons.index'],
-        ['key' => 'team', 'label' => 'People and roles', 'group' => 'System', 'permission' => 'users.manage', 'route' => 'team.index'],
-        ['key' => 'settings', 'label' => 'Settings', 'group' => 'System', 'permission' => 'settings.manage', 'route' => 'settings.index'],
+        ['key' => 'customers', 'label' => 'Customers', 'group' => 'Work', 'permission' => 'customers.view', 'route' => 'customers.index'],
+        ['key' => 'ras', 'label' => 'RA records', 'group' => 'Work', 'permission' => 'ras.view', 'route' => 'ras.index'],
+        ['key' => 'file', 'label' => 'File a request', 'group' => 'Work', 'permission' => 'requests.add', 'route' => 'requests.create'],
+        ['key' => 'issues', 'label' => 'Issue types', 'group' => 'Reference data', 'permission' => 'issues.view', 'route' => 'issues.index'],
+        ['key' => 'reasons', 'label' => 'Return reasons', 'group' => 'Reference data', 'permission' => 'reasons.view', 'route' => 'reasons.index'],
+        ['key' => 'team', 'label' => 'People and roles', 'group' => 'System', 'permission' => 'users.view', 'route' => 'team.index'],
+        ['key' => 'settings', 'label' => 'Settings', 'group' => 'System', 'permission' => 'settings.view', 'route' => 'settings.index'],
         ['key' => 'logs', 'label' => 'Activity', 'group' => 'System', 'permission' => 'logs.view', 'route' => 'logs.index'],
     ],
 ];

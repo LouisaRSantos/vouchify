@@ -6,6 +6,7 @@ use App\Http\Middleware\QueryBudget;
 use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\PermissionRules;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * People and roles (slice 14a, `users.manage`). Staff only: customers are not users. No delete: a person is turned off.
+ * People and roles (slice 14a; `users.view`, `users.add`, `users.edit`, and `roles.view`, `roles.edit` for the switches). Staff only: customers are not users. No delete: a person is turned off.
  * Queries: list 3 (auth, people joined to their role, roles), add 3 (auth, insert, log), change 3 (auth, log, update).
  * The change writes its log row first with INSERT ... SELECT, so "before" is read in the same query (a read first
  * would be a 4th). Both run in one transaction: a refused update takes the log row back.
@@ -142,35 +143,57 @@ class TeamController extends Controller
             ->leftJoin('role_permissions', 'role_permissions.role_id', '=', 'roles.id')
             ->leftJoin('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
             ->orderBy('roles.id')
-            ->get(['roles.id', 'roles.name', 'permissions.code']);
+            ->get(['roles.id', 'roles.name', 'roles.code as role', 'permissions.code']);
 
         return response()->json([
-            'mine' => $request->user()->role_id,
             'permissions' => $permissions,
-            'roles' => $rows->groupBy('id')->map(fn ($r) => ['id' => $r[0]->id, 'name' => $r[0]->name, 'grants' => $r->pluck('code')->filter()->values()])->values(),
+            // `locked`: the switches the rules keep on for this role (PermissionRules)
+            'roles' => $rows->groupBy('id')->map(fn ($r) => [
+                'id' => $r[0]->id, 'name' => $r[0]->name, 'grants' => $r->pluck('code')->filter()->values(),
+                'locked' => PermissionRules::locked($r[0]->role === 'admin'),
+            ])->values(),
         ]);
     }
 
     /**
      * PUT /api/team/roles/{role}/permissions/{code} with {allowed: bool} (3 queries: auth, one write, log).
-     * Asking for the state it is already in changes nothing and writes no log. A role cannot lose `users.manage`
-     * through its own member's hand (so an admin always remains). The role's cached permissions are cleared.
+     * The rules of PermissionRules apply here, in the server: granting an action also grants its page's View, revoking
+     * View revokes the whole page, requests.view is never lost and the Admin role keeps users, roles and settings.
+     * `also` lists the other codes the same call moved (the page flips them too). Asking for the state it is already in
+     * changes nothing and writes no log. The role's cached permissions are cleared.
      */
     public function setPermission(Request $request, int $role, string $code): JsonResponse
     {
         $allowed = $request->validate(['allowed' => 'required|boolean'], ['allowed.required' => 'Say whether it is allowed.'])['allowed'];
 
-        if (! array_key_exists($code, RoleAndPermissionSeeder::PERMISSIONS)) {
+        $known = RoleAndPermissionSeeder::PERMISSIONS;
+        if (! array_key_exists($code, $known)) {
             return $this->refuse('Unknown permission.');
         }
-        if ($code === 'users.manage' && ! $allowed && $role === $request->user()->role_id) {
-            return $this->refuse('Your own role must keep managing people and roles.');
+        if (! $allowed && in_array($code, PermissionRules::LOCKED, true)) {
+            return $this->refuse('Everyone keeps seeing their own requests.');
+        }
+        if (! $allowed && in_array($code, PermissionRules::LOCKED_ADMIN, true) && $role === Role::adminId()) {
+            return $this->refuse('The Admin role keeps this one, so the system always has an admin.');
         }
 
+        $page = PermissionRules::page($code);
+        $pageWide = ! $allowed && PermissionRules::revokesPage($code);
+        $also = $allowed
+            ? array_values(array_diff(PermissionRules::toGrant($code), [$code]))
+            : ($pageWide ? array_values(array_filter(array_keys($known), fn ($c) => str_starts_with($c, $page.'.') && $c !== $code)) : []);
+
         try {
-            $changed = $allowed
-                ? DB::affectingStatement('insert into role_permissions (role_id, permission_id) select ?, id from permissions where code = ? and not exists (select 1 from role_permissions rp where rp.role_id = ? and rp.permission_id = permissions.id)', [$role, $code, $role])
-                : DB::affectingStatement('delete from role_permissions where role_id = ? and permission_id in (select id from permissions where code = ?)', [$role, $code]);
+            if ($allowed) {
+                $codes = PermissionRules::toGrant($code);
+                $in = implode(',', array_fill(0, count($codes), '?'));
+                $changed = DB::affectingStatement("insert into role_permissions (role_id, permission_id) select ?, id from permissions where code in ({$in}) and not exists (select 1 from role_permissions rp where rp.role_id = ? and rp.permission_id = permissions.id)", [$role, ...$codes, $role]);
+            } else {
+                $changed = DB::affectingStatement(
+                    'delete from role_permissions where role_id = ? and permission_id in (select id from permissions where code '.($pageWide ? 'like ?' : '= ?').')',
+                    [$role, $pageWide ? $page.'.%' : $code],
+                );
+            }
         } catch (QueryException $e) {
             if (str_contains(strtolower($e->getMessage()), 'foreign key')) {
                 return response()->json(['message' => 'That role was not found.'], 404);
@@ -180,10 +203,11 @@ class TeamController extends Controller
 
         if ($changed) {
             Role::forgetCache($role);
-            ActivityLog::record('role.permission_changed', 'user', $request->user()->id, (new Role)->forceFill(['id' => $role]), ['permission' => $code, 'before' => ! $allowed, 'after' => $allowed], $request->ip());
+            ActivityLog::record('role.permission_changed', 'user', $request->user()->id, (new Role)->forceFill(['id' => $role]),
+                ['permission' => $code, 'before' => ! $allowed, 'after' => $allowed] + ($changed > 1 ? ['rows' => $changed] : []), $request->ip());
         }
 
-        return response()->json(['ok' => true, 'changed' => $changed > 0]);
+        return response()->json(['ok' => true, 'changed' => $changed > 0, 'also' => $also]);
     }
 
     /** A role id that does not exist trips the foreign key; anything else is a real error. */

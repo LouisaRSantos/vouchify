@@ -134,9 +134,9 @@ class SettingsTest extends TestCase
         $this->assertSame('250.00', $admin->getJson('/api/settings')->json('settings.auto_approve_limit'));
     }
 
-    public function test_only_admin_holds_settings_manage_by_default_and_the_page_is_in_the_nav(): void
+    public function test_only_admin_holds_settings_by_default_and_the_page_is_in_the_nav(): void
     {
-        $this->assertSame(['Admin'], Role::whereHas('permissions', fn ($q) => $q->where('code', 'settings.manage'))->pluck('name')->all());
+        $this->assertSame(['Admin'], Role::whereHas('permissions', fn ($q) => $q->where('code', 'settings.edit'))->pluck('name')->all());
         $this->assertContains('settings', $this->as('admin')->getJson('/api/me')->json('pages.*.key'));
         $this->assertNotContains('settings', $this->as('logistics')->getJson('/api/me')->json('pages.*.key'));
     }

@@ -30,8 +30,8 @@ class RequestReviewController extends Controller
     public const OPEN = ['filed', 'returned', 'endorsed'];
 
     public const ACTIONS = [
-        'endorse' => ['requests.verify', ['filed'], 'endorsed', 'endorsed'],
-        'return' => ['requests.verify', ['filed'], 'returned', 'returned'],
+        'endorse' => ['requests.endorse', ['filed'], 'endorsed', 'endorsed'],
+        'return' => ['requests.endorse', ['filed'], 'returned', 'returned'],
         // an RA request skips Logistics: its account specialist approves it from `filed` (and never endorses it)
         'approve' => ['requests.approve', ['endorsed', 'filed'], 'approved', 'approved'],
         'send_back' => ['requests.approve', ['endorsed'], 'filed', 'sent_back'],
@@ -77,7 +77,7 @@ class RequestReviewController extends Controller
         $moved = DB::transaction(function () use ($id, $user, $action, $from, $to, $event, $changes, $remarks) {
             $done = VoucherRequest::whereKey($id)
                 ->where('stage', $from)
-                ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
+                ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                 ->when($action === 'endorse', fn ($q) => $q->where('source', '!=', 'ra'))
                 ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->where('source', 'ra'))
                 ->when($action === 'approve', fn ($q) => $q->where(fn ($q) => $q->whereNull('endorsed_by')->orWhere('endorsed_by', '!=', $user->id)))
@@ -111,13 +111,13 @@ class RequestReviewController extends Controller
     public function cover(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
-        abort_unless($user->hasPermission('requests.verify'), 403);
+        abort_unless($user->hasPermission('requests.endorse'), 403);
         $other = (int) $request->validate(['other' => 'required|integer|min:1'])['other'];
 
         $done = DB::transaction(function () use ($id, $other, $user) {
             $done = VoucherRequest::whereKey($other)
                 ->whereIn('stage', self::OPEN)
-                ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
+                ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                 ->whereExists(fn ($q) => $q->from('voucher_requests as k')
                     ->where('k.id', $id)->whereColumn('k.dr_no', 'voucher_requests.dr_no')->whereNull('k.deleted_at')
                     ->whereNotIn('k.stage', ['rejected', 'covered'])
@@ -149,7 +149,7 @@ class RequestReviewController extends Controller
     private function why(int $id, User $user, string $from): JsonResponse
     {
         $r = VoucherRequest::whereKey($id)
-            ->when(! $user->hasPermission('requests.view_all'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
+            ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
             ->first(['stage', 'endorsed_by', 'source']);
 
         if (! $r) {

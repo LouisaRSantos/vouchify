@@ -54,6 +54,12 @@ class Role extends Model
         });
     }
 
+    /** The Admin role's id (the permission rules keep it safe): 0 queries when warm, 1 once when cold. */
+    public static function adminId(): ?int
+    {
+        return Cache::rememberForever('role:admin_id', fn () => DB::table('roles')->where('code', 'admin')->value('id'));
+    }
+
     /** Forget one role's cached permissions, or every role's when no id is given. */
     public static function forgetCache(?int $roleId = null): void
     {
