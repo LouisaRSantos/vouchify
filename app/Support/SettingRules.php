@@ -12,12 +12,13 @@ use Illuminate\Support\Facades\Cache;
 class SettingRules
 {
     public const KEYS = ['auto_approve_limit', 'bos_price_check_on', 'bos_max_price_per_pc', 'bos_recheck_times', 'bos_recheck_days', 'sheet_sync_on', 'invite_valid_days',
-        'reset_code_minutes', 'reset_code_tries', 'reset_resend_seconds', 'reset_codes_per_hour'];
+        'reset_code_minutes', 'reset_code_tries', 'reset_resend_seconds', 'reset_codes_per_hour', 'notifications_poll_seconds'];
 
     /** The whole-number settings: key => [lowest, highest]. */
     public const RANGES = [
         'bos_recheck_days' => [1, 60], 'invite_valid_days' => [1, 60],
         'reset_code_minutes' => [1, 60], 'reset_code_tries' => [1, 10], 'reset_resend_seconds' => [0, 600], 'reset_codes_per_hour' => [1, 20],
+        'notifications_poll_seconds' => [15, 600],
     ];
 
     private const CACHE = 'settings:editable';

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\VoucherRequest;
+use App\Support\Notifications;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -48,6 +49,8 @@ class MeController extends Controller
             'pages' => $pages,
             // the phone bar's egg: Find, once there is a request list to search
             'find' => Route::has('requests.index') && $user->can('requests.view'),
+            // the bell (slice 27a): shown only to someone with a notification list (App\Support\Notifications::kinds); no query
+            'bell' => Notifications::enabled($user),
             // badge numbers by page key. `home` (slice 25) is what waits for this person, on the phone's Home tab; the admin's
             // Home is the Dashboard, which has its own bar, so the admin gets none and this costs no query for them
             'counts' => (object) $counts,

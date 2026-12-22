@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { stopPulse } from './pulse.js';
+import { bell } from './bell.js';
 import './scrollbar.js';
 
 /*
@@ -161,12 +162,14 @@ Alpine.data('shell', () => ({
 
         this.$watch('key', () => this.$nextTick(() => this.yolk()));
         this.wireNav();
+        addEventListener('open-bell', () => this.openNotes([...document.querySelectorAll('.bell')].find((b) => b.offsetParent)));
 
         try {
             const res = await fetch('/api/me', { headers: { Accept: 'application/json' } });
             if (res.status === 401) return location.assign('/login');
             this.me = await res.json();
             this.pages = this.me.pages;
+            if (this.me.bell) Alpine.store('bell').start(); // the bell polls from here on, on every screen
             // five or more pages get the sidebar; remember it for next time
             this.side = this.pages.length >= 5;
             store.set('vouchify-side', this.side ? 1 : 0);
@@ -288,6 +291,23 @@ Alpine.data('shell', () => ({
         this.$refs.me.setAttribute('aria-expanded', 'true');
         menu.showModal();
     },
+
+    // the bell's dropdown: under the bell (left-aligned beside the page pill, right-aligned in the top bar); a bottom sheet on phones
+    openNotes(btn) {
+        const menu = this.$refs.notes;
+        if (!btn || menu.open) return;
+        const q = btn.getBoundingClientRect();
+        const left = !!btn.closest('#hub');
+
+        menu.className = 'menu nm';
+        menu.style.inset = `${q.bottom + 12}px ${left ? 'auto' : Math.max(12, document.documentElement.clientWidth - q.right) + 'px'} auto ${left ? q.left + 'px' : 'auto'}`;
+        menu.style.maxHeight = innerHeight - q.bottom - 24 + 'px';
+        menu.style.transformOrigin = left ? '0 0' : '100% 0';
+        btn.setAttribute('aria-expanded', 'true');
+        menu.showModal();
+        Alpine.store('bell').load(); // the list is never older than the click
+    },
 }));
 
+Alpine.store('bell', bell);
 Alpine.start();

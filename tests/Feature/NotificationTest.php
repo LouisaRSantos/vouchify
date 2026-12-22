@@ -1,0 +1,237 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Customer;
+use App\Models\IssueType;
+use App\Models\RequestEvent;
+use App\Models\Role;
+use App\Models\Setting;
+use App\Models\User;
+use App\Models\VoucherRequest;
+use Database\Seeders\IssueTypeSeeder;
+use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/** The bell (slice 27a): GET /api/notifications, POST /api/notifications/read, the poll setting, and who has a bell. */
+class NotificationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private int $n = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        Cache::flush();
+        $this->seed([RoleAndPermissionSeeder::class, IssueTypeSeeder::class]);
+        Carbon::setTestNow('2026-12-22 09:00:00');
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function user(string $role): User
+    {
+        $user = User::factory()->create(['role_id' => Role::where('code', $role)->value('id')]);
+        Role::cached($user->role_id);
+
+        return $user;
+    }
+
+    private function as(User $user): static
+    {
+        app('auth')->forgetGuards();
+
+        return $this->withSession(['login_web_'.sha1(SessionGuard::class) => $user->fresh()->id]);
+    }
+
+    private function make(?User $as = null, array $over = []): VoucherRequest
+    {
+        $this->n++;
+        $c = Customer::firstOrCreate(['email' => 'maria@example.com'], ['name' => 'MARIA SANTOS']);
+
+        return VoucherRequest::unguarded(fn () => VoucherRequest::create([
+            'ticket_no' => "RTV-{$this->n}-{$this->n}", 'customer_id' => $c->id, 'dr_no' => "DR{$this->n}", 'customer_dr' => "DR{$this->n}",
+            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-18', 'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'),
+            'pcs_claimed' => 5, 'source' => 'customer', 'stage' => 'filed', 'account_specialist_id' => $as?->id, ...$over,
+        ]));
+    }
+
+    private function event(VoucherRequest $r, string $action, string $type = 'staff', ?int $actor = null, ?string $note = null, ?array $meta = null, ?Carbon $at = null): int
+    {
+        $e = RequestEvent::record($r->id, $action, $type, $actor, null, null, $note, $meta);
+        if ($at) {
+            DB::table('request_events')->where('id', $e->id)->update(['created_at' => $at]);
+        }
+
+        return $e->id;
+    }
+
+    public function test_the_list_is_2_queries_and_the_read_is_2(): void
+    {
+        $as = $this->user('account_specialist');
+        $r = $this->make($as);
+        $this->event($r, 'filed', 'staff', $this->user('logistics')->id);
+        $me = $this->as($as);
+
+        $this->assertMaxQueries(3, fn () => $me->getJson('/api/notifications')->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('unread', 1));
+        $this->assertMaxQueries(2, fn () => $me->postJson('/api/notifications/read', ['all' => true])->assertOk());
+    }
+
+    public function test_the_poll_interval_is_30_seconds_until_the_setting_says_otherwise_and_a_cold_cache_stays_in_budget(): void
+    {
+        $me = $this->as($this->user('account_specialist'));
+        $this->assertSame(30, $me->getJson('/api/notifications')->json('poll'));
+
+        $admin = $this->as($this->user('admin'));
+        foreach ([14, 601, 0, 'x'] as $bad) {
+            $admin->putJson('/api/settings/notifications_poll_seconds', ['value' => $bad])->assertStatus(422);
+        }
+        $admin->putJson('/api/settings/notifications_poll_seconds', ['value' => 90])->assertOk()->assertJsonPath('value', 90);
+        $this->assertSame(90, Setting::find('notifications_poll_seconds')->value);
+
+        $this->assertSame(90, $this->as($this->user('account_specialist'))->getJson('/api/notifications')->json('poll'));
+        $this->artisan('vouchify:set-setting', ['key' => 'notifications_poll_seconds', 'value' => '45'])->assertSuccessful();
+        $this->artisan('vouchify:set-setting', ['key' => 'notifications_poll_seconds', 'value' => '5'])->assertFailed();
+
+        Cache::forget('settings:editable');
+        $fresh = $this->as($this->user('account_specialist'));
+        Cache::forget('settings:editable');
+        $this->assertMaxQueries(3, fn () => $fresh->getJson('/api/notifications')->assertOk()->assertJsonPath('poll', 45));
+    }
+
+    public function test_each_kind_has_its_own_words(): void
+    {
+        $as = $this->user('account_specialist');
+        $lg = $this->user('logistics')->id;
+        $a = $this->make($as);
+        $b = $this->make(null, ['source' => 'ra']);
+        $this->event($a, 'filed', 'staff', $lg);
+        $this->event($a, 'fixed', 'staff', $lg);
+        $this->event($a, 'sent_back', 'staff', $lg, 'Pieces do not match.');
+        $this->event($a, 'approved', 'staff', $lg, null, ['amount' => '1240.00']);
+        $this->event($b, 'filed', 'system');
+        $this->event($this->make($as), 'approved', 'system', null, 'Auto validated', ['amount' => '360.00']);
+
+        $items = $this->as($as)->getJson('/api/notifications')->assertOk()->json('items');
+        $this->assertSame(6, count($items));
+        // newest first
+        $this->assertSame(['RTV-3-3 was auto validated', 'New from RA: MARIA SANTOS', 'RTV-1-1 was approved', 'Logistics returned RTV-1-1', 'MARIA SANTOS fixed RTV-1-1', 'New request from MARIA SANTOS'], array_column($items, 'title'));
+        $this->assertSame(['MARIA SANTOS · ₱360.00', 'RTV-2-2 · 5 pcs', 'MARIA SANTOS · ₱1,240.00', 'Pieces do not match.', '5 pcs, wrong sku delivered', 'RTV-1-1 · 5 pcs, wrong sku delivered'], array_column($items, 'sub'));
+        $this->assertSame(['', '', 'g', 'w', '', ''], array_column($items, 'tone'));
+        $this->assertSame($a->id, $items[2]['request_id']);
+    }
+
+    public function test_a_persons_own_actions_and_events_nobody_hears_are_left_out(): void
+    {
+        $as = $this->user('account_specialist');
+        $r = $this->make($as);
+        $this->event($r, 'filed', 'staff', $as->id);        // they filed it themselves
+        $this->event($r, 'approved', 'staff', $as->id);     // they approved it themselves (an RA request)
+        $this->event($r, 'endorsed', 'staff', $this->user('logistics')->id); // Logistics' list, not this one
+        $this->event($r, 'code_created', 'system');
+        $this->event($r, 'emailed', 'system');
+
+        $this->as($as)->getJson('/api/notifications')->assertOk()->assertJsonPath('items', [])->assertJsonPath('unread', 0);
+    }
+
+    public function test_only_requests_the_person_may_see(): void
+    {
+        $as = $this->user('account_specialist');
+        $other = $this->user('account_specialist');
+        $lg = $this->user('logistics')->id;
+        $this->event($this->make($other), 'filed', 'staff', $lg);                 // another AS's request
+        $this->event($this->make(null, ['source' => 'ra']), 'filed', 'system');  // unassigned RA: every AS hears it
+        $this->event($this->make(null), 'filed', 'staff', $lg);                  // unassigned, not RA: nobody
+        $mine = $this->make($as, ['deleted_at' => now()]);                        // a deleted request
+        $this->event($mine, 'filed', 'staff', $lg);
+
+        $titles = array_column($this->as($as)->getJson('/api/notifications')->json('items'), 'title');
+        $this->assertSame(['New from RA: MARIA SANTOS'], $titles);
+    }
+
+    public function test_six_days_and_the_newest_twenty(): void
+    {
+        $as = $this->user('account_specialist');
+        $lg = $this->user('logistics')->id;
+        $r = $this->make($as);
+        $this->event($r, 'fixed', 'staff', $lg, null, null, now()->subDays(7)); // too old
+        for ($i = 0; $i < 22; $i++) {
+            $this->event($r, 'fixed', 'staff', $lg, null, null, now()->subHours($i));
+        }
+
+        $items = $this->as($as)->getJson('/api/notifications')->json('items');
+        $this->assertCount(20, $items);
+        $this->assertSame(20, $this->as($as)->getJson('/api/notifications')->json('unread'));
+    }
+
+    public function test_mark_all_read_and_mark_one_read(): void
+    {
+        $as = $this->user('account_specialist');
+        $lg = $this->user('logistics')->id;
+        $r = $this->make($as);
+        $first = $this->event($r, 'filed', 'staff', $lg, null, null, now()->subHours(3));
+        $second = $this->event($r, 'fixed', 'staff', $lg, null, null, now()->subHours(2));
+
+        $me = $this->as($as);
+        $this->assertSame(2, $me->getJson('/api/notifications')->json('unread'));
+
+        $me->postJson('/api/notifications/read', ['id' => $first])->assertOk();
+        $json = $this->as($as)->getJson('/api/notifications')->json();
+        $this->assertSame(1, $json['unread']);
+        $this->assertSame([false, true], array_column(array_reverse($json['items']), 'unread')); // the first is read, the second is not
+
+        $this->as($as)->postJson('/api/notifications/read', ['all' => true])->assertOk();
+        $this->assertSame(0, $this->as($as)->getJson('/api/notifications')->json('unread'));
+        $this->assertNull(User::find($as->id)->notes_read_ids);
+
+        // a new event after "all read" is unread again
+        Carbon::setTestNow(now()->addMinute());
+        $this->event($r, 'sent_back', 'staff', $lg);
+        $this->assertSame(1, $this->as($as)->getJson('/api/notifications')->json('unread'));
+        $this->assertSame($second, $json['items'][0]['id']);
+    }
+
+    public function test_the_list_of_single_reads_keeps_the_newest_fifty(): void
+    {
+        $as = $this->user('account_specialist');
+        $me = $this->as($as);
+        foreach (range(1, 55) as $id) {
+            $this->as($as)->postJson('/api/notifications/read', ['id' => $id])->assertOk();
+        }
+        $ids = json_decode(User::find($as->id)->notes_read_ids, true);
+        $this->assertCount(50, $ids);
+        $this->assertSame(55, end($ids));
+
+        $me->postJson('/api/notifications/read', [])->assertStatus(422);
+        $me->postJson('/api/notifications/read', ['id' => 0])->assertStatus(422);
+    }
+
+    public function test_who_has_a_bell(): void
+    {
+        $this->assertTrue($this->as($this->user('account_specialist'))->getJson('/api/me')->json('bell'));
+
+        foreach (['logistics', 'admin'] as $role) {
+            $me = $this->as($this->user($role));
+            $this->assertFalse($me->getJson('/api/me')->json('bell'), $role);
+            $me->getJson('/api/notifications')->assertOk()->assertJsonPath('items', [])->assertJsonPath('unread', 0);
+        }
+    }
+
+    public function test_a_signed_out_person_is_refused(): void
+    {
+        $this->getJson('/api/notifications')->assertUnauthorized();
+        $this->postJson('/api/notifications/read', ['all' => true])->assertUnauthorized();
+    }
+}

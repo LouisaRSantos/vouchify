@@ -48,7 +48,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   (0 to 600, default 60, 0 = no wait), `reset_codes_per_hour` (1 to 20, default 3, per email). Also 5 asks a minute per IP, 10 resets a minute per IP.
   Logged: `password.code_requested`, `password.code_failed`, `password.reset`; never the code or the password.
 - Settings screen (slices 13 and 20, `settings.view` to open, `settings.edit` to change, Admin only by default; user's decisions 2026-12-22): six values
-  (`invite_valid_days`, 1 to 60 days, default 7, and the four `reset_*` values of Forgot password sit in the General section; slices 21b-2 and 21c):
+  (`invite_valid_days`, 1 to 60 days, default 7, the four `reset_*` values of Forgot password and `notifications_poll_seconds` (the bell, below) sit in the General section; slices 21b-2, 21c and 27a):
   `auto_approve_limit` (pesos, 0 = no cap), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
   `bos_recheck_days` (1 to 60), `sheet_sync_on` (turning it on asks to confirm). The screen keeps edits in the page until the save bar's Save,
   which sends one `PUT` per changed value; each change writes `setting.changed` with before and after; the same value writes nothing; a refused
@@ -197,6 +197,24 @@ Business rules, one place each. Tables, columns, the stage table, background job
   blocking after its 5 attempts or 2 days). A used or failed code is never sent again. The sheet import's own rule is unchanged: imported
   requests are never mailed on their own, only when a person clicks Resend.
 - Left out: the "Shop now" button (no public store address yet), an animated egg, Filipino copy.
+
+## Notifications: the bell (slice 27a, user's decisions 2026-12-22)
+- A notification is never stored as its own row: it is a `request_events` row, read through the person's own view of requests (`VoucherRequest::mine`, so an
+  Account Specialist hears only their own requests and the unassigned RA ones). Never one about the person's own action (`actor_type = staff` and `actor_id` = them),
+  newest 20, from the last 6 days (`App\Support\Notifications`). Who hears what is decided there by permission, never by role name: the **Account Specialist list**
+  is for someone who holds `requests.view` and `requests.endorse` but not `requests.every`. Logistics (27b), Admin (27c) and customers (35) have no bell until
+  their lists are added; `/api/me` `bell` says whether a person has one.
+- The Account Specialist hears: `filed` ("New request from NAME", or "New from RA: NAME" for an RA request), `fixed` ("NAME fixed RTV-..."), `sent_back` ("Logistics
+  returned RTV-...", with the remarks), `approved` by a person ("RTV-... was approved", with the amount) and `approved` by the system ("was auto validated"). Not endorsements,
+  covers, voucher codes, emails or imports.
+- Stored: only what a person has read, on their `users` row (`notes_read_at`: everything up to then; `notes_read_ids`: single ones opened, the newest 50). A person who
+  never read anything has the last 6 days unread. `POST /api/notifications/read` takes `{all: true}` or `{id}`; the id is only an event number in that person's own marker,
+  so it is not checked against the events (it costs nothing and can only change their own bell).
+- **Live updates by polling** (no push: the hosting has no daemon). `bell.js` calls `GET /api/notifications` when the shell starts and then every `notifications_poll_seconds`
+  (Settings, General; 15 to 600, default **30**; the server sends it with every answer, so a change reaches open screens on their next check). It runs on every staff screen,
+  survives in-place page swaps, and runs only while the tab is visible and the person active (10 minutes idle pauses it, so it never keeps a session alive); a failed
+  poll doubles the wait up to 5 minutes. A new unread notification since the last answer makes a toast and one chime; the first answer after a page load only fills the count.
+  The pulse (`/api/pulse`) is not used: it stops on screens with no requests and would cost a third query.
 
 ## Logging
 - Every request state change writes a `request_events` row: who, what, when, from and to stage.

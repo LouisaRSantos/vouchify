@@ -68,13 +68,13 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   The active item is a yolk tab with a notch. Four or fewer stay on a top bar.
   With the sidebar, a pill sits above the page (`#hub`): the path ("Dashboard / Requests"), which slides up to
   "Search pages" on hover. It opens page search (also `/` or Ctrl+K): the pages by group, arrow keys and Enter.
-  The bell beside it waits for notifications.
+  The bell sits beside it (slice 27a, see The bell).
 - **Phone (820 px and under):** a top bar (logo, page title, back, bell, avatar) and one full-width bar at the bottom.
   - Customer tabs: Home, Orders, Requests, Vouchers. Staff tabs: Requests, Vouchers, Alerts, Me.
     A role with more than 3 pages gets its first 3 plus More, so the bar never has more than 4 tabs beside the egg
     (with the egg and up to 4 tabs, longer page names such as "Return reasons" still fit on one line).
   - Tabs are flat. The current tab is bold, with an orange tick above it and an orange icon.
-    Count badges sit on Requests and Alerts.
+    Count badges sit on Requests. The bell is in the top bar beside the avatar, not a tab (the bar is full at 4 tabs and the egg).
   - **Egg dock:** the bar is cut with a round notch in the middle and the tabs split around it. An orange egg
     sits in the notch with an icon inside it and a bold label under it, and it hops when it appears.
     **File** for customers who can file, **Find** (find a request by DR, VR or name) for staff and admin.
@@ -281,6 +281,15 @@ the 3 that waited longest (open the popup); why customers claimed and which eggs
 Differences from the prototype: no bell (no notifications yet); "Which eggs" counts BOS's returned lines per item and a claim BOS does not know yet under
 "DR not on record"; "Vouchers used" counts vouchers the hourly usage sync saw used (`vouchers.used_at`), and the Used line of the chart follows them (`/api/dashboard/vouchers` is 3 queries); an empty chart says "No vouchers approved yet"; "needs you" counts what
 the person can act on (filed ones for a verifier, endorsed ones for an approver who did not endorse them).
+
+## The bell (slice 27a, user's decisions 2026-12-22)
+`bell.js` (an Alpine store in the shell), the bell buttons, the dropdown `#notes-dlg` and the toast container `#notes` in `layouts/app.blade.php`, styles at the end of `shell.css`. The prototype's `notes()` list; the toast is the user's design
+(`docs/design/notification-toast-sample.html` is the approved sample).
+- **Where:** beside the page pill with the sidebar on a desktop, in the top bar beside the avatar everywhere else (phone, a desktop without the sidebar). Orange count badge (9+). It swings once and the count pops when something new arrives. Only someone with a notification list has it (`/api/me` `bell`).
+- **Dropdown:** the account menu's frame (a bottom sheet on a phone). "Notifications", **Mark all as read**, groups New and Earlier, a row = coral, orange or green icon, bold line, detail, time ("8:15 PM" today, "Yesterday", "N days ago"), an orange dot while unread. A row opens the request (the popup with the sidebar layout, else its page) and marks that one read. Empty: the egg and "Nothing yet".
+- **Toast:** small (21 rem), one bold line and one grey line, an icon, a quiet ×. Slides in under the top bar (top right on a desktop, centred on a phone), stays full for about a second, then fades until gone (3 s in all); the ones below close the gap. Pointing at it holds it at full. Click = open the request and mark it read; × = only close it (still unread). At most 3 at once; more than 3 new in one check is one toast, "N new notifications", which opens the bell. Reduced motion: a plain fade, no swing.
+- **Sound:** two soft sine notes made in the browser (no file), once per check even when several arrive. A **Sound** On / Off row in the account menu (kept in the browser, `localStorage` `vouchify-sound`, On by default; shown only with a bell). No toast or sound for what was waiting at page load, only for what arrives afterwards.
+- Differences from the prototype: no Alerts tab (see Layout and navigation).
 
 ## Set your password (slice 21b)
 `/invite/{token}`, the page the invite email opens: the login screen's look (egg, orange, the white stub card) with the title "Set your password", New password (show/hide eye)

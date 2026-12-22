@@ -34,6 +34,8 @@ class Setting extends Model
         'reset_code_tries' => 5,
         'reset_resend_seconds' => 60,
         'reset_codes_per_hour' => 3,
+        // the bell (docs/rules.md, Notifications): how often every open screen looks for new notifications
+        'notifications_poll_seconds' => 30,
         // Old Google Sheet sync (docs/rules.md, Old data import): off until the user turns it on
         'sheet_sync_on' => false,
     ];

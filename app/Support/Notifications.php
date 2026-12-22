@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\User;
+use App\Models\VoucherRequest;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The bell (slice 27a, docs/rules.md, Notifications). A notification is never stored: it is a `request_events` row, read
+ * through the person's own view of requests. Only the read marker is stored (users.notes_read_at, notes_read_ids).
+ * Who hears what is decided here, by permission, never by role name; 27b and 27c add their lists to `kinds()`.
+ */
+class Notifications
+{
+    public const DAYS = 6;
+
+    public const LIMIT = 20;
+
+    private const KEEP_IDS = 50;
+
+    /**
+     * The event actions this person hears, or [] when they have no bell. An account specialist: can endorse, sees only their own.
+     *
+     * @return list<string>
+     */
+    public static function kinds(User $user): array
+    {
+        if ($user->hasPermission('requests.view') && $user->hasPermission('requests.endorse') && ! $user->hasPermission('requests.every')) {
+            return ['filed', 'fixed', 'sent_back', 'approved'];
+        }
+
+        return [];
+    }
+
+    public static function enabled(User $user): bool
+    {
+        return self::kinds($user) !== [];
+    }
+
+    /**
+     * The newest notifications, one query. Never about the person's own action; only requests they may see.
+     *
+     * @return array{items: list<array<string, mixed>>, unread: int}
+     */
+    public static function list(User $user): array
+    {
+        $kinds = self::kinds($user);
+        if (! $kinds) {
+            return ['items' => [], 'unread' => 0];
+        }
+
+        $cutoff = now()->subDays(self::DAYS);
+        $readAt = $user->notes_read_at ? Carbon::parse($user->notes_read_at) : null;
+        $readIds = array_map('intval', json_decode($user->notes_read_ids ?? '[]', true) ?: []);
+
+        $rows = DB::table('request_events as e')
+            ->join('voucher_requests as r', 'r.id', '=', 'e.request_id')
+            ->join('customers as c', 'c.id', '=', 'r.customer_id')
+            ->join('issue_types as it', 'it.id', '=', 'r.issue_type_id')
+            ->whereNull('r.deleted_at')
+            ->where('e.created_at', '>=', $cutoff)
+            ->whereIn('e.action', $kinds)
+            ->whereRaw("not (e.actor_type = 'staff' and e.actor_id = ?)", [$user->id])
+            ->where(VoucherRequest::mine($user->id, 'r.'))
+            ->orderByDesc('e.id')
+            ->limit(self::LIMIT)
+            ->get(['e.id', 'e.action', 'e.actor_type', 'e.note', 'e.meta', 'e.created_at', 'r.id as request_id', 'r.ticket_no', 'r.pcs_claimed', 'r.source', 'c.name as customer', 'it.name as issue']);
+
+        $items = [];
+        foreach ($rows as $e) {
+            $at = Carbon::parse($e->created_at);
+            $items[] = [
+                'id' => (int) $e->id,
+                'request_id' => (int) $e->request_id,
+                'at' => $at->toIso8601String(),
+                'unread' => $at->gt($readAt ?? $cutoff) && ! in_array((int) $e->id, $readIds, true),
+                ...self::words($e),
+            ];
+        }
+
+        return ['items' => $items, 'unread' => count(array_filter($items, fn ($i) => $i['unread']))];
+    }
+
+    /** Mark everything read, or one event. Returns nothing: the screen already knows. 1 query. */
+    public static function markRead(User $user, ?int $id): void
+    {
+        $ids = array_map('intval', json_decode($user->notes_read_ids ?? '[]', true) ?: []);
+
+        DB::table('users')->where('id', $user->id)->update($id === null
+            ? ['notes_read_at' => now(), 'notes_read_ids' => null]
+            : ['notes_read_ids' => json_encode(array_slice(array_values(array_unique([...$ids, $id])), -self::KEEP_IDS))]);
+    }
+
+    /**
+     * The words of one notification: tone ('' orange, w coral, g green), icon key, title, detail.
+     *
+     * @return array{tone: string, icon: string, title: string, sub: string}
+     */
+    private static function words(object $e): array
+    {
+        $ticket = $e->ticket_no;
+        $what = "{$e->pcs_claimed} pcs, ".mb_strtolower($e->issue);
+        $amount = json_decode($e->meta ?? 'null', true)['amount'] ?? null;
+        $peso = $amount !== null ? ' · ₱'.number_format((float) $amount, 2) : ''; // display only; the amount stays a string everywhere else
+
+        return match (true) {
+            $e->action === 'filed' && $e->source === 'ra' => ['tone' => '', 'icon' => 'ras', 'title' => "New from RA: {$e->customer}", 'sub' => "{$ticket} · {$e->pcs_claimed} pcs"],
+            $e->action === 'filed' => ['tone' => '', 'icon' => 'requests', 'title' => "New request from {$e->customer}", 'sub' => "{$ticket} · {$what}"],
+            $e->action === 'fixed' => ['tone' => '', 'icon' => 'requests', 'title' => "{$e->customer} fixed {$ticket}", 'sub' => $what],
+            $e->action === 'sent_back' => ['tone' => 'w', 'icon' => 'reasons', 'title' => "Logistics returned {$ticket}", 'sub' => $e->note ?: 'It is back with you.'],
+            $e->actor_type === 'system' => ['tone' => '', 'icon' => 'bolt', 'title' => "{$ticket} was auto validated", 'sub' => $e->customer.$peso],
+            default => ['tone' => 'g', 'icon' => 'peso', 'title' => "{$ticket} was approved", 'sub' => $e->customer.$peso],
+        };
+    }
+}

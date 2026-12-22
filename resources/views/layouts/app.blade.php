@@ -55,6 +55,7 @@
             <span x-text="mini ? 'Expand menu' : 'Collapse menu'">Collapse menu</span>
         </button>
         <div id="acct">
+            <button class="bell bell-a" type="button" x-show="$store.bell.on" x-cloak @click="openNotes($el)" aria-haspopup="dialog" :aria-label="$store.bell.unread ? `Notifications, ${$store.bell.unread} new` : 'Notifications'"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="$store.bell.icons.bell"/></svg><i class="cnt" x-show="$store.bell.unread" x-text="$store.bell.unread > 9 ? '9+' : $store.bell.unread" aria-hidden="true"></i></button>
             <button id="me" type="button" x-ref="me" aria-haspopup="dialog" @click="openMenu()"
                     :aria-label="me ? 'Account: ' + me.name : 'Account'">
                 <i x-text="me ? initials(me.name) : ''"></i>
@@ -71,6 +72,12 @@
                 <span>Search pages</span>
             </span>
             <kbd aria-hidden="true">/</kbd>
+        </button>
+        {{-- the bell (slice 27a): here with the sidebar on a desktop, in the top bar otherwise (CSS shows one of the two) --}}
+        <button class="bell bell-h" type="button" x-show="$store.bell.on" x-cloak @click="openNotes($el)" aria-haspopup="dialog"
+                :aria-label="$store.bell.unread ? `Notifications, ${$store.bell.unread} new` : 'Notifications'">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="$store.bell.icons.bell"/></svg>
+            <i class="cnt" x-show="$store.bell.unread" x-text="$store.bell.unread > 9 ? '9+' : $store.bell.unread" aria-hidden="true"></i>
         </button>
     </div>
     <main id="main" tabindex="-1">@yield('content')</main>
@@ -124,6 +131,14 @@
                             </template>
                         </div>
                     </div>
+                    <div class="prf" x-show="$store.bell.on">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="$store.bell.icons.bell"/></svg>
+                        <span id="p-sound">Sound</span>
+                        <div class="sg" role="group" aria-labelledby="p-sound">
+                            <button type="button" @click="$store.bell.setSound(true)" :aria-pressed="$store.bell.sound">On</button>
+                            <button type="button" @click="$store.bell.setSound(false)" :aria-pressed="!$store.bell.sound">Off</button>
+                        </div>
+                    </div>
                     <form method="post" action="{{ route('logout') }}">
                         @csrf
                         <button class="mi" type="submit">
@@ -134,6 +149,52 @@
             </div>
         </template>
     </dialog>
+
+    {{-- The bell's dropdown (slice 27a), the prototype's notifications list. Drawn from the bell store, no data here. --}}
+    <dialog class="menu nm" id="notes-dlg" x-ref="notes" aria-label="Notifications" @click="$event.target === $el && $el.close()"
+            @close="document.querySelectorAll('.bell').forEach((b) => b.removeAttribute('aria-expanded'))">
+        <div class="np">
+            <div class="nh">
+                <h2>Notifications</h2>
+                <button type="button" x-show="$store.bell.unread" @click="$store.bell.readAll()">Mark all as read</button>
+            </div>
+            <ul class="nl" x-show="$store.bell.items.length">
+                <template x-for="g in [['New', $store.bell.fresh], ['Earlier', $store.bell.old]].filter((g) => g[1].length)" :key="g[0]">
+                    <li class="ng">
+                        <h3 x-text="g[0]"></h3>
+                        <ul>
+                            <template x-for="n in g[1]" :key="n.id">
+                                <li :class="{ un: n.unread }">
+                                    <button type="button" @click="$store.bell.open(n)">
+                                        <span class="pic" :class="n.tone"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="$store.bell.icons[n.icon]"/></svg></span>
+                                        <span><b x-text="n.title"></b><small x-text="n.sub"></small><small x-text="$store.bell.when(n.at)"></small></span>
+                                        <i class="dot" aria-hidden="true"></i><span class="sr" x-show="n.unread">New</span>
+                                    </button>
+                                </li>
+                            </template>
+                        </ul>
+                    </li>
+                </template>
+            </ul>
+            <div class="blank" x-show="!$store.bell.items.length">
+                <svg viewBox="0 0 60 72" aria-hidden="true"><circle cx="30" cy="36" r="26" fill="#ff9a00"/><path d="M56 36A26 26 0 0 1 10 52.600 26 26 0 0 0 51.500 21.500 26 26 0 0 1 56 36Z" fill="#e98300"/><ellipse cx="19" cy="25" rx="3.200" ry="6" transform="rotate(40 19 25)" fill="#ffc877"/></svg>
+                <h2>Nothing yet</h2>
+                <p>Updates on your requests show up here.</p>
+            </div>
+        </div>
+    </dialog>
+
+    {{-- New notifications: a small toast that fades away by itself, under the top bar (slice 27a) --}}
+    <div id="notes" role="status" aria-live="polite">
+        <template x-for="t in $store.bell.toasts" :key="t.key">
+            <div class="nt" :data-k="t.key" tabindex="0" @click="$store.bell.open(t)" @keydown.enter="$store.bell.open(t)"
+                 @mouseenter="t.hold()" @mouseleave="t.leave()" @focusin="t.hold()" @focusout="t.leave()">
+                <span class="pic" :class="t.tone"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="$store.bell.icons[t.icon]"/></svg></span>
+                <span><b x-text="t.title"></b><small x-text="t.sub"></small></span>
+                <button class="x" type="button" aria-label="Close" @click.stop="$store.bell.drop(t.key)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="$store.bell.icons.x"/></svg></button>
+            </div>
+        </template>
+    </div>
 
     {{-- Page search: opens from the pill, or with / or Ctrl+K --}}
     <dialog class="pal" x-ref="pal" aria-label="Search pages" @click="$event.target === $el && $el.close()">

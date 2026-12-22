@@ -11,6 +11,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MeController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PulseController;
 use App\Http\Controllers\RaController;
 use App\Http\Controllers\ReferenceController;
@@ -173,6 +174,9 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::view('/requests', 'requests')->name('requests.index');
         Route::view('/requests/{id}', 'request')->whereNumber('id')->name('requests.show');
         Route::get('/api/pulse', PulseController::class); // the live-update stamp, polled every 30 s
+        // the bell (slice 27a): the list, polled on the Settings interval, and the read marker
+        Route::get('/api/notifications', [NotificationController::class, 'index']);
+        Route::post('/api/notifications/read', [NotificationController::class, 'read']);
         Route::get('/api/requests', [RequestController::class, 'index']);
         Route::get('/api/requests/{id}', [RequestDetailController::class, 'show'])->whereNumber('id');
         Route::get('/api/requests/{id}/history', [RequestDetailController::class, 'history'])->whereNumber('id');
