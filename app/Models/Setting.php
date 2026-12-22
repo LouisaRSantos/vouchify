@@ -29,6 +29,11 @@ class Setting extends Model
         'bos_recheck_days' => 7,
         // how long an emailed invite or password-reset link works (docs/rules.md, Users)
         'invite_valid_days' => 7,
+        // Forgot password (docs/rules.md, Users): how long the emailed code works, the wrong tries it allows, the wait before a new one, codes per email per hour
+        'reset_code_minutes' => 10,
+        'reset_code_tries' => 5,
+        'reset_resend_seconds' => 60,
+        'reset_codes_per_hour' => 3,
         // Old Google Sheet sync (docs/rules.md, Old data import): off until the user turns it on
         'sheet_sync_on' => false,
     ];

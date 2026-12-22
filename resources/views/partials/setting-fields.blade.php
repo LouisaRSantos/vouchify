@@ -13,8 +13,8 @@
             <template x-if="f.type === 'peso'">
                 <span class="fx"><i>₱</i><input :id="'s-' + f.key" type="text" inputmode="decimal" autocomplete="off" :value="draft?.[f.key]" @input="draft[f.key] = $event.target.value.trim()"></span>
             </template>
-            <template x-if="f.type === 'days'">
-                <span class="fx sf"><input :id="'s-' + f.key" type="text" inputmode="numeric" autocomplete="off" :value="draft?.[f.key]" @input="draft[f.key] = $event.target.value.trim()"><i>days</i></span>
+            <template x-if="f.type === 'number'">
+                <span class="fx sf"><input :id="'s-' + f.key" type="text" inputmode="numeric" autocomplete="off" :value="draft?.[f.key]" @input="draft[f.key] = $event.target.value.trim()"><i x-text="f.unit"></i></span>
             </template>
             <template x-if="f.type === 'times'">
                 <span class="tchips" :id="'s-' + f.key">

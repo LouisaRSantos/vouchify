@@ -20,12 +20,16 @@ const fields = [
     { key: 'bos_price_check_on', type: 'switch', label: 'Flag a price that looks too high', help: 'A matching claim whose price per piece is over the limit waits for a person.' },
     { key: 'bos_max_price_per_pc', type: 'peso', label: 'Highest price per piece', help: 'In pesos, above 0.' },
     { key: 'bos_recheck_times', type: 'times', label: 'Check again at', help: 'Claims still waiting for delivery data are checked after each of these times (up to 6).' },
-    { key: 'bos_recheck_days', type: 'days', label: 'Keep checking for', help: 'A waiting claim older than this many days is left alone (1 to 60).' },
-    { key: 'invite_valid_days', sec: 'general', type: 'days', label: 'Invite link is valid for', help: 'How long an emailed invite or password reset link works, in days (1 to 60). A link already sent keeps its date.' },
+    { key: 'bos_recheck_days', type: 'number', unit: 'days', label: 'Keep checking for', help: 'A waiting claim older than this many days is left alone (1 to 60).' },
+    { key: 'invite_valid_days', sec: 'general', type: 'number', unit: 'days', label: 'Invite link is valid for', help: 'How long an emailed invite or password reset link works, in days (1 to 60). A link already sent keeps its date.' },
+    { key: 'reset_code_minutes', sec: 'general', type: 'number', unit: 'minutes', label: 'Password code is valid for', help: 'How long the emailed "Forgot password" code works (1 to 60).' },
+    { key: 'reset_code_tries', sec: 'general', type: 'number', unit: 'tries', label: 'Wrong tries before a code stops', help: 'After this many wrong codes the person must ask for a new one (1 to 10).' },
+    { key: 'reset_resend_seconds', sec: 'general', type: 'number', unit: 'seconds', label: 'Wait before a new code', help: 'How long someone waits before asking for another code (0 to 600; 0 means no wait).' },
+    { key: 'reset_codes_per_hour', sec: 'general', type: 'number', unit: 'codes', label: 'Codes per email, per hour', help: 'The most codes one email address can ask for in an hour (1 to 20).' },
 ];
 
 // which section a changed value belongs to (for the dot on the section list)
-const home = { sheet_sync_on: 'jobs', invite_valid_days: 'general' };
+const home = { sheet_sync_on: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general' };
 
 // a plain copy: the page's reactive objects cannot go through structuredClone
 const clone = (v) => JSON.parse(JSON.stringify(v));

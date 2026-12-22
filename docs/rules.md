@@ -35,8 +35,18 @@ Business rules, one place each. Tables, columns, the stage table, background job
   confirmed), clears the token, signs the person in and logs `user.password_set`. A used, expired, unknown or turned-off link all get the same 410
   message. 10 tries a minute per IP. Someone with no password cannot sign in with one; Continue with Google works for them. "Invited" = no password and
   never signed in. Logged: `user.created` / `user.updated` (with `invite`), `user.invite_sent`, `user.invite_failed`, `user.password_set`; never the token.
+- Forgot password (slice 21c, user's decisions 2026-12-22; the server side is 21c-1, the screens 21c-2): for staff, public, nobody is created. `POST /api/forgot` with an email
+  stores `reset_code_hash` (HMAC-SHA256 of `email|code`, never the code) with `reset_code_at` on an active user and mails a 6-digit code after the response
+  (`defer`; a failed send logs `password.code_failed` with the cause only). The answer is the same for a known, an unknown and a turned-off email,
+  and the limits count every email, so nothing shows whether an account exists. `POST /api/forgot/reset` (email, code, new password min 8, confirmed) is one
+  guarded update: the right code, not older than the minutes, tries left; it sets the password, clears the code and any pending invite link, logs
+  `password.reset` and sends the person back to sign in (`/login?e=password_changed`); nobody is signed in. A wrong code adds a try; a wrong, expired
+  and locked code all get the same 422 message. A new code replaces the old one and resets the tries. Works for someone invited who has no password.
+  Four Settings (General section): `reset_code_minutes` (1 to 60, default 10), `reset_code_tries` (1 to 10, default 5), `reset_resend_seconds`
+  (0 to 600, default 60, 0 = no wait), `reset_codes_per_hour` (1 to 20, default 3, per email). Also 5 asks a minute per IP, 10 resets a minute per IP.
+  Logged: `password.code_requested`, `password.code_failed`, `password.reset`; never the code or the password.
 - Settings screen (slices 13 and 20, `settings.view` to open, `settings.edit` to change, Admin only by default; user's decisions 2026-12-22): six values
-  (a seventh, `invite_valid_days`, 1 to 60 days, default 7, sits in the General section; slice 21b-2):
+  (`invite_valid_days`, 1 to 60 days, default 7, and the four `reset_*` values of Forgot password sit in the General section; slices 21b-2 and 21c):
   `auto_approve_limit` (pesos, 0 = no cap), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
   `bos_recheck_days` (1 to 60), `sheet_sync_on` (turning it on asks to confirm). The screen keeps edits in the page until the save bar's Save,
   which sends one `PUT` per changed value; each change writes `setting.changed` with before and after; the same value writes nothing; a refused

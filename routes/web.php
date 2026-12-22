@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\InviteController;
 use App\Http\Controllers\Auth\SessionController;
@@ -29,6 +30,12 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [SessionController::class, 'store']);
     Route::get('/auth/google', [GoogleController::class, 'redirect']);
     Route::get('/auth/google/callback', [GoogleController::class, 'callback']);
+});
+
+// Forgot password (slice 21c): an emailed code. Public, for people who are not signed in. The page itself comes with 21c-2.
+Route::middleware(['guest', 'no-store'])->group(function () {
+    Route::post('/api/forgot', [ForgotPasswordController::class, 'send'])->middleware('throttle:5,1');
+    Route::post('/api/forgot/reset', [ForgotPasswordController::class, 'reset'])->middleware('throttle:10,1');
 });
 
 // The emailed set-password link (slice 21b). Public: the person has no password yet, or is replacing it. The token is 64 hex characters.

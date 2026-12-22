@@ -55,6 +55,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `/team` shell (`roles.view`, roles card only until slice 22) | 1 | 0 | 1 |
 | `POST /api/users`, `PATCH /api/users/{id}` | 1 | add: insert 1, log 1. Change: log row first with INSERT ... SELECT (reads "before" in the same query) 1, update 1, in one transaction | 3 |
 | `GET /api/team/roles`, `PUT /api/team/roles/{role}/permissions/{code}` | 1 | matrix: permissions 1, roles with their codes 1. Switch: one write (INSERT ... SELECT or DELETE) 1, log 1 (none when nothing changed) | 3 |
+| `POST /api/forgot` (public, 5 a minute per IP; the mail goes after the response) | 0 | send: guarded update 1, log 1 (an unknown email stops after the update); +1 on a cold settings cache | 3 |
+| `POST /api/forgot/reset` (public, 10 a minute per IP; 600 ms like sign-in, the new password is hashed even for a wrong code) | 0 | guarded update 1, then log 1 (right code) or a try added 1 (wrong code); +1 on a cold settings cache | 3 |
 | `/invite/{token}` shell, `GET /api/invite/{token}`, `POST /api/invite/{token}` (public, 10 a minute per IP) | 0 | shell 0; check: find by token hash 1; set: find 1, one guarded update 1, log 1 (a refused or invalid one stops earlier) | 0, 1, 3 (2 once signed in: auth) |
 | `POST /api/users` and `PATCH /api/users/{id}` with `invite: true` | 1 | as above, no password to hash. The mail is sent by the job `SendInvites`, never in the request (job: 1 to find the work, then 1 update and 1 log per mail; setting read from the file cache) | 3 |
 | `POST /api/ra/requests` (RA key, no session) | 0 | customer insert-or-ignore 1, request `INSERT ... SELECT` 1, event `INSERT ... SELECT` 1. A repeat: customer 1, failed insert, 1 read | 3 (2 counted on a repeat) |
