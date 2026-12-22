@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\CheckDrInErp;
 use App\Models\Customer;
+use App\Models\CustomerBosCode;
 use App\Models\IssueType;
 use App\Models\RequestEvent;
 use App\Models\RequestLine;
@@ -71,6 +72,7 @@ class CheckDrInErpTest extends TestCase
     private function claim(string $dr, int $pcs, array $over = []): VoucherRequest
     {
         $customer = Customer::firstOrCreate(['email' => 'maria@example.com'], ['name' => 'Maria Santos']);
+        CustomerBosCode::firstOrCreate(['bos_cust_no' => 'CUST1'], ['customer_id' => $customer->id, 'confirmed_at' => now()]); // the code BOS() gives, confirmed
 
         return VoucherRequest::create([
             'ticket_no' => 'RTV-1-'.substr($dr, -4).$pcs, 'customer_id' => $customer->id, 'dr_no' => $dr, 'customer_dr' => $dr,
@@ -223,7 +225,7 @@ class CheckDrInErpTest extends TestCase
         DB::connection('erp')->enableQueryLog();
 
         // settings 1, last recheck 1, claims 1, sync_runs 2, BOS 1, items 1, lines 1, request 1, events 2 = 11
-        $this->assertMaxQueries(11, fn () => $this->run_());
+        $this->assertMaxQueries(12, fn () => $this->run_());
 
         foreach (DB::connection('erp')->getQueryLog() as $q) {
             $this->assertStringStartsWith('select', strtolower($q['query']));
@@ -247,6 +249,68 @@ class CheckDrInErpTest extends TestCase
         $this->assertSame(['approved', '40.00'], [$under->refresh()->stage, $under->amount_approved]);
         $this->assertSame('filed', $endorsed->refresh()->stage); // someone already took it
         $this->assertSame(1, RequestEvent::where('action', 'approved')->count());
+    }
+
+    public function test_only_a_confirmed_code_is_auto_approved_the_others_are_flagged(): void
+    {
+        foreach (['VICBDR1', 'VICBDR2', 'VICBDR3', 'VICBDR4'] as $dr) {
+            $this->bos($dr, '14000084', '5', '50');
+        }
+        $b = $this->claim('VICBDR2', 5); // the helper makes CUST1 confirmed, so unconfirm it
+        CustomerBosCode::where('bos_cust_no', 'CUST1')->update(['confirmed_at' => null]);
+        $other = Customer::create(['email' => 'new@example.com', 'name' => 'New']);
+        $c = $this->claim('VICBDR3', 5, ['customer_id' => $other->id]); // no codes at all
+        CustomerBosCode::create(['customer_id' => $other->id, 'bos_cust_no' => 'ELSE', 'confirmed_at' => now()]);
+        $d = $this->claim('VICBDR4', 5, ['customer_id' => $other->id]); // has a code, but not CUST1
+
+        $this->assertMaxQueries(30, fn () => $this->run_());
+
+        $this->assertSame(['filed', 'ok', 'unconfirmed'], [$b->refresh()->stage, $b->erp_status, $b->bos_code_status]);
+        $this->assertSame(['filed', 'ok', 'mismatch'], [$c->refresh()->stage, $c->erp_status, $c->bos_code_status]);
+        $this->assertSame('mismatch', $d->refresh()->bos_code_status);
+        $this->assertSame('unconfirmed', RequestEvent::where('request_id', $b->id)->where('action', 'erp_checked')->sole()->meta['bos_code_status']);
+
+        CustomerBosCode::where('bos_cust_no', 'CUST1')->update(['confirmed_at' => now()]);
+        $e = $this->claim('VICBDR1', 5, ['ticket_no' => 'RTV-X', 'customer_dr' => null]);
+        $this->run_();
+        $this->assertSame(['approved', 'confirmed'], [$e->refresh()->stage, $e->bos_code_status]);
+    }
+
+    public function test_a_held_claim_is_approved_once_its_code_is_confirmed(): void
+    {
+        foreach (['VICBDR1', 'VICBDR2', 'VICBDR3', 'VICBDR4'] as $dr) {
+            $this->bos($dr, '14000084', '5', '50');
+        }
+        $held = $this->claim('VICBDR1', 5);
+        $endorsed = $this->claim('VICBDR2', 5);
+        $ra = $this->claim('VICBDR3', 5, ['source' => 'ra', 'customer_dr' => null]);
+        $this->claim('VICBDR4', 5);
+        CustomerBosCode::query()->update(['confirmed_at' => null]);
+        $this->run_();
+        $this->assertSame(['filed', 'unconfirmed'], [$held->refresh()->stage, $held->bos_code_status]);
+        VoucherRequest::whereKey($endorsed->id)->update(['endorsed_by' => User::factory()->create()->id]);
+
+        $this->run_(); // nothing changed: nothing is picked up again
+        $this->assertSame(1, RequestEvent::where('request_id', $held->id)->where('action', 'erp_checked')->count());
+
+        CustomerBosCode::query()->update(['confirmed_at' => now()]); // an admin confirms CUST1
+        $this->run_();
+
+        $this->assertSame(['approved', 'confirmed'], [$held->refresh()->stage, $held->bos_code_status]);
+        $this->assertSame(['filed', 'unconfirmed'], [$endorsed->refresh()->stage, $endorsed->bos_code_status]); // someone endorsed it: left to Logistics
+        $this->assertSame('filed', $ra->refresh()->stage); // RA is never auto-approved
+        $this->assertSame(2, RequestEvent::where('request_id', $held->id)->where('action', 'erp_checked')->count());
+    }
+
+    public function test_a_customer_with_no_codes_is_unmapped(): void
+    {
+        $this->bos('VICBDR1', '14000084', '5', '50');
+        $r = $this->claim('VICBDR1', 5);
+        CustomerBosCode::query()->delete();
+
+        $this->run_();
+
+        $this->assertSame(['filed', 'unmapped'], [$r->refresh()->stage, $r->bos_code_status]);
     }
 
     public function test_a_price_check_claim_stays_filed(): void

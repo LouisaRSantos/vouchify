@@ -29,6 +29,8 @@ const WHAT = {
     rejected: 'closed this request',
     covered: 'closed this, covered by another request',
 };
+// Beside the BOS code on the Customer row: whether it is one of this customer's codes (slice 15b)
+const CODE_NOTE = { unconfirmed: ' (not confirmed yet)', unmapped: ' (customer has no code yet)', mismatch: ' (not one of this customer’s codes)' };
 const KIND = { filed: 'ok', approved: 'ok', returned: 'no', sent_back: 'no', rejected: 'no' };
 
 // the ready-made remarks (GET /api/requests/reasons), asked once for all the screens on this page
@@ -241,7 +243,7 @@ Alpine.data('request', (opt = {}) => ({
 
         const rows = [
             { label: 'Affected', a: `${this.r.pcs} pcs`, b: `${c.pcs_bos} pcs`, ok: this.r.pcs === c.pcs_bos },
-            { label: 'Customer', a: this.r.email, b: c.code ?? '—', ok: null },
+            { label: 'Customer', a: this.r.email, b: c.code ? `${c.code}${CODE_NOTE[c.code_status] ?? ''}` : '—', ok: null },
             { label: 'Delivered', a: day(this.r.delivered), b: c.delivered ? day(c.delivered) : '—', ok: c.delivered ? this.r.delivered === c.delivered : null },
         ];
         const ok = c.status === 'ok';

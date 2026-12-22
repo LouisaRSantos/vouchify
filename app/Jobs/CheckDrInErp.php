@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\CustomerBosCode;
 use App\Models\RequestEvent;
 use App\Models\RequestLine;
 use App\Models\Setting;
@@ -24,7 +25,7 @@ use Throwable;
  * Safe to run twice: a claim whose result did not change is only touched (one update, no event).
  *
  * Queries, per run: settings 1, last recheck 1, claims 1 per 200, then per 200 claims 1 BOS read (all their DRs at
- * once), 1 item-name read, and per claim 3 writes (lines, request, event) or 1 when nothing changed.
+ * once), 1 read of their customers' BOS codes, 1 item-name read, and per claim 3 writes (lines, request, event) or 1 when nothing changed.
  * A run with nothing to do ends after 2 to 3 queries and writes no sync_runs row.
  */
 class CheckDrInErp
@@ -50,8 +51,14 @@ class CheckDrInErp
                 ->where(fn ($q) => $q->where('erp_status', 'pending')
                     ->when($recheck, fn ($q) => $q->orWhere(fn ($q) => $q
                         ->whereIn('erp_status', ['no_data', 'no_match'])
-                        ->where('created_at', '>=', $cutoff))))
-                ->select('id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'erp_checked_at', 'pcs_erp', 'amount_computed', 'endorsed_by', 'source')
+                        ->where('created_at', '>=', $cutoff)))
+                    // matched, but held for the customer's code, which an admin has confirmed since (slice 15c): check again to approve it
+                    ->orWhere(fn ($q) => $q->where('erp_status', 'ok')->whereNull('endorsed_by')
+                        ->where(fn ($q) => $q->whereNull('bos_code_status')->orWhereIn('bos_code_status', ['unconfirmed', 'unmapped', 'mismatch']))
+                        ->whereExists(fn ($e) => $e->select(DB::raw(1))->from('customer_bos_codes as b')
+                            ->whereColumn('b.customer_id', 'voucher_requests.customer_id')->whereColumn('b.bos_cust_no', 'voucher_requests.bos_cust_no')
+                            ->whereNotNull('b.confirmed_at'))))
+                ->select('id', 'customer_id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'bos_code_status', 'erp_checked_at', 'pcs_erp', 'amount_computed', 'endorsed_by', 'source')
                 ->chunkById(self::CHUNK, function (Collection $chunk) use (&$run, &$counts, $recheck, $cap, $limit, $now) {
                     $run ??= SyncRun::create(['type' => $recheck ? 'erp_recheck' : 'erp_check', 'status' => 'running', 'started_at' => $now]);
                     $this->check($chunk, $cap, $limit, $now, $counts);
@@ -92,6 +99,11 @@ class CheckDrInErp
             ->get(['dr_no', 'dr_cust_no', 'dr_item_code', 'dr_ret_pcs', 'dr_ret_amount', 'dr_received_date'])
             ->groupBy(fn ($row) => strtoupper($row->dr_no));
 
+        // The customers' known codes, one read for the chunk: customer => [code => confirmed?].
+        $known = CustomerBosCode::whereIn('customer_id', $chunk->pluck('customer_id')->unique()->all())
+            ->get(['customer_id', 'bos_cust_no', 'confirmed_at'])
+            ->groupBy('customer_id')->map(fn ($g) => $g->mapWithKeys(fn ($c) => [$c->bos_cust_no => $c->confirmed_at !== null])->all());
+
         $results = $chunk->mapWithKeys(fn ($req) => [
             $req->id => DrCheck::evaluate($req->pcs_claimed, $bos->get(strtoupper($req->dr_no), collect())->all(), $cap),
         ]);
@@ -109,7 +121,9 @@ class CheckDrInErp
             $r = $results[$req->id];
             $counts['checked']++;
 
-            if ($req->erp_status === $r['status'] && $req->pcs_erp === $r['pcs_erp'] && $req->amount_computed === $r['amount']) {
+            $codeStatus = $this->codeStatus($bos->get(strtoupper($req->dr_no), collect())->first()?->dr_cust_no, $known->get($req->customer_id, []));
+
+            if ($req->erp_status === $r['status'] && $req->pcs_erp === $r['pcs_erp'] && $req->amount_computed === $r['amount'] && $req->bos_code_status === $codeStatus) {
                 VoucherRequest::whereKey($req->id)->update(['erp_checked_at' => $now]);
                 $counts['unchanged']++;
 
@@ -120,11 +134,11 @@ class CheckDrInErp
             $counts[$r['status']]++;
 
             // Matches BOS (an RA request never: its AS approves it, docs/rules.md), nobody has endorsed it yet, and it is under the cap (if there is one): the system approves it.
-            $auto = $r['status'] === 'ok' && $req->source !== 'ra' && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
+            $auto = $r['status'] === 'ok' && $codeStatus === 'confirmed' && $req->source !== 'ra' && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
                 && (bccomp($limit, '0', 2) === 0 || bccomp($r['amount'], $limit, 2) <= 0);
             $counts['approved'] += $auto ? 1 : 0;
 
-            DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap, $auto) {
+            DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap, $auto, $codeStatus) {
                 if ($req->erp_checked_at !== null) {
                     RequestLine::where('request_id', $req->id)->delete(); // a recheck replaces the old lines
                 }
@@ -140,6 +154,7 @@ class CheckDrInErp
                     'auto_validated' => $r['status'] === 'ok',
                     'bos_received_date' => $rows->first()?->dr_received_date,
                     'bos_cust_no' => $rows->first()?->dr_cust_no,
+                    'bos_code_status' => $codeStatus,
                     ...($auto ? ['stage' => 'approved', 'approved_at' => $now, 'amount_approved' => $r['amount']] : []),
                 ]);
 
@@ -149,7 +164,8 @@ class CheckDrInErp
                     'pcs_erp' => $r['pcs_erp'],
                     'amount' => $r['amount'],
                     'max_price_per_pc' => $r['max_per_pc'],
-                    // Recorded only: the customer-code check waits for the customer slices, and a date mismatch never blocks.
+                    // The code check flags and holds auto-approval, never blocks; a date mismatch is recorded only.
+                    'bos_code_status' => $codeStatus,
                     'bos_customer_codes' => $rows->pluck('dr_cust_no')->unique()->values()->all(),
                     'bos_received_date' => $rows->first()?->dr_received_date,
                     'date_matches' => $rows->isEmpty() ? null : (string) $rows->first()->dr_received_date === $req->dr_date->toDateString(),
@@ -160,6 +176,27 @@ class CheckDrInErp
                 }
             });
         }
+    }
+
+    /**
+     * Is the DR's BOS code one of the customer's? confirmed | unconfirmed | unmapped (customer has no codes) | mismatch;
+     * null when BOS has no row for the DR. Only `confirmed` may be auto-approved (docs/rules.md, Customers).
+     *
+     * @param  array<string, bool>  $codes  the customer's codes => confirmed
+     */
+    private function codeStatus(?string $code, array $codes): ?string
+    {
+        $code = trim((string) $code);
+        if ($code === '') {
+            return null;
+        }
+
+        return match (true) {
+            $codes === [] => 'unmapped',
+            ! isset($codes[$code]) => 'mismatch',
+            $codes[$code] => 'confirmed',
+            default => 'unconfirmed',
+        };
     }
 
     private function note(int $claimed, array $r, ?string $cap): string

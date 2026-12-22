@@ -33,8 +33,16 @@ class CustomerController extends Controller
         $match = "(name like ? escape '!' or email like ? escape '!' or store_code like ? escape '!' or shopify_customer_id like ? escape '!')";
         $args = array_fill(0, 4, $like);
 
+        // BOS codes (slice 15c): ?codes=unconfirmed (has a code nobody confirmed) or none (no code) narrows the list
+        $unconfirmed = 'exists (select 1 from customer_bos_codes b where b.customer_id = customers.id and b.confirmed_at is null)';
+        $none = 'not exists (select 1 from customer_bos_codes b where b.customer_id = customers.id)';
+        $filter = ['unconfirmed' => $unconfirmed, 'none' => $none][$request->query('codes')] ?? null;
+        $conds = array_filter([$q === '' ? null : $match, $filter]);
+        $cond = $conds ? implode(' and ', $conds) : '1 = 1';
+        $condArgs = $q === '' ? [] : $args;
+
         $stats = DB::table('customers')
-            ->selectRaw($q === '' ? 'count(*) as n, count(*) as hit, max(synced_at) as synced' : "count(*) as n, sum(case when {$match} then 1 else 0 end) as hit, max(synced_at) as synced", $q === '' ? [] : $args)
+            ->selectRaw("count(*) as n, sum(case when {$cond} then 1 else 0 end) as hit, max(synced_at) as synced, sum(case when {$unconfirmed} then 1 else 0 end) as unconfirmed, sum(case when {$none} then 1 else 0 end) as nocode", $condArgs)
             ->first();
         $total = (int) $stats->hit;
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
@@ -43,21 +51,27 @@ class CustomerController extends Controller
         $dir = $request->query('dir') === 'desc' ? 'desc' : 'asc';
 
         $items = DB::table('customers')
-            ->when($q !== '', fn ($query) => $query->whereRaw($match, $args))
+            ->when($conds, fn ($query) => $query->whereRaw($cond, $condArgs))
             ->when($sort === 'store', fn ($query) => $query->orderByRaw('store_code is null')->orderBy('store_code', $dir))
             ->when($sort === 'id', fn ($query) => $query->orderByRaw('shopify_customer_id is null')->orderByRaw("length(shopify_customer_id) {$dir}")->orderBy('shopify_customer_id', $dir))
             ->when(! in_array($sort, ['store', 'id'], true), fn ($query) => $query->orderBy('name', $dir))
             ->orderBy('id')
             ->forPage($page, self::PER_PAGE)
-            ->get(['id', 'name', 'first_name', 'last_name', 'email', 'store_code', 'shopify_customer_id']);
+            ->select(['id', 'name', 'first_name', 'last_name', 'email', 'store_code', 'shopify_customer_id',
+                DB::raw('(select count(*) from customer_bos_codes b where b.customer_id = customers.id) as codes'),
+                DB::raw('(select count(*) from customer_bos_codes b where b.customer_id = customers.id and b.confirmed_at is null) as unconfirmed')])
+            ->get();
 
         return response()->json([
             'items' => $items->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'first_name' => $c->first_name, 'last_name' => $c->last_name,
-                'email' => $c->email, 'store_code' => $c->store_code, 'shopify_id' => $c->shopify_customer_id])->values(),
+                'email' => $c->email, 'store_code' => $c->store_code, 'shopify_id' => $c->shopify_customer_id,
+                'codes' => (int) $c->codes, 'unconfirmed' => (int) $c->unconfirmed])->values(),
             'page' => $page,
             'pages' => $pages,
             'total' => $total,
             'all' => (int) $stats->n,
+            'unconfirmed' => (int) $stats->unconfirmed, // customers with a code nobody confirmed
+            'nocode' => (int) $stats->nocode, // customers with no code
             'synced' => $stats->synced ? Carbon::parse($stats->synced)->toIso8601String() : null,
         ]);
     }

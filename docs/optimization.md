@@ -54,6 +54,10 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/team/roles`, `PUT /api/team/roles/{role}/permissions/{code}` | 1 | matrix: permissions 1, roles with their codes 1. Switch: one write (INSERT ... SELECT or DELETE) 1, log 1 (none when nothing changed) | 3 |
 | `POST /api/ra/requests` (RA key, no session) | 0 | customer insert-or-ignore 1, request `INSERT ... SELECT` 1, event `INSERT ... SELECT` 1. A repeat: customer 1, failed insert, 1 read | 3 (2 counted on a repeat) |
 | `POST /api/requests/{id}/cover` | 1 | one guarded update 1, event 1. Refused: 0 rows (409) | 3 (2 refused) |
+| `GET /api/customers` (`customers.manage`; slice 15c adds the BOS code counts and the `?codes=` filter) | 1 | the counts and chip totals (subqueries) 1, one page of 25 with its code counts as subselects 1 | 3 |
+| `GET /api/customers/{id}/codes` | 1 | the codes 1 | 2 |
+| `POST /api/customers/{id}/codes` | 1 | insert 1, log 1. A code already used: failed insert, 1 read for its owner | 3 (2 counted on a clash) |
+| `PATCH`, `DELETE /api/customers/{id}/codes/{code}` | 1 | log row first with `INSERT ... SELECT` (reads "before"; 0 rows = 404 and no write) 1, update or delete 1, one transaction | 3 |
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 
 - Auth is 1 query: the user row, by session id.

@@ -347,7 +347,7 @@ Because the voucher code comes from the DR (`MAD004902`), a retry can never crea
 | An RA request is open and the customer files the same DR, same pieces | The customer’s request is auto-validated; the RA request closes as covered by it |
 | Same, but different pieces | Both stay open on one DR; the AS picks the right one, and the other closes as covered by it |
 | The customer has no BOS code yet | The request is accepted and flagged “Customer code not mapped”; it cannot be auto-approved |
-| The DR’s `dr_cust_no` is not one of the customer’s codes | Filing is blocked; the customer is told to contact their AS |
+| The DR’s `dr_cust_no` is not one of the customer’s codes | The request is accepted and flagged `mismatch` (BOS is read by a job, so filing cannot be blocked); it cannot be auto-approved |
 | The BOS API or the ERP has no data for the order yet | The request stays filed as `no_data`; the job rechecks at the admin’s recheck times, and the AS can still continue by hand |
 | Shopify refuses or times out | The voucher is marked failed with the error, the request stays approved, the job retries, and admins see it on the dashboard |
 | A returned request is never fixed | After 14 days the customer gets a reminder; the request stays returned until they act or an admin rejects it |

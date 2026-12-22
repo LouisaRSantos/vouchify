@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\CustomerCodeController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MeController;
@@ -63,6 +64,11 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
     Route::middleware('can:customers.manage')->group(function () {
         Route::view('/customers', 'customers')->name('customers.index');
         Route::get('/api/customers', [CustomerController::class, 'index']);
+        // The BOS codes under a customer (slice 15c)
+        Route::get('/api/customers/{id}/codes', [CustomerCodeController::class, 'index'])->whereNumber('id');
+        Route::post('/api/customers/{id}/codes', [CustomerCodeController::class, 'store'])->whereNumber('id');
+        Route::patch('/api/customers/{id}/codes/{code}', [CustomerCodeController::class, 'update'])->whereNumber(['id', 'code']);
+        Route::delete('/api/customers/{id}/codes/{code}', [CustomerCodeController::class, 'destroy'])->whereNumber(['id', 'code']);
     });
 
     // Requests: filing is for people with requests.file. The list is for requests.view_all (everything) or

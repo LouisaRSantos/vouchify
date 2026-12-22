@@ -118,7 +118,7 @@ everyone; approved and issued sit at egg 3), remarks, Proof, the BOS card, detai
 The BOS card is green only when the pieces match and the delivery dates agree; otherwise amber, with a tick or cross per
 row. Staff see the word BOS; customers never will. Differences from the prototype for now: no proof photos ("No photos
 yet.", slice 4d), the Customer row shows the BOS code
-because BOS has no email (no tick, with a note while codes are unmapped). Phone: the panel sits above History.
+because BOS has no email (no tick; a note after the code says when it is not confirmed, the customer has no code yet, or it is not one of theirs). Phone: the panel sits above History.
 
 **As a popup (user's request, 2026-12-21):** with the sidebar layout (the prototype's admin) a row on the Requests list opens the same body in a
 dialog (`dialog.rqm`, 72 rem by 48 rem, a full-width 94% sheet on a phone) instead of the page. Its sticky top row has the
@@ -147,8 +147,12 @@ prototype has no screen for reject or reopen: this placement is the user's appro
 (Customer, Store code, Customer ID), an avatar per row with the name and email, 25 a page and "Showing 1–25 of 1,966. Last synced from Shopify
 Dec 21, 2:00 AM." with a pager. "None" for an empty store code, "Not in Shopify" for a customer staff typed in. On a phone a row is avatar, name
 and email, then "Store code ..." and "ID ..." (the headers are hidden, as on Requests, so sorting is a desktop thing).
-Differences from the prototype for now: no City, Orders, Spent, Claims or Usable vouchers columns, no filter chips and no "Sync now" button
-(the sync is nightly and Shopify never runs from a page); the name does not open anything yet.
+Differences from the prototype for now: no City, Orders, Spent, Claims or Usable vouchers columns and no "Sync now" button
+(the sync is nightly and Shopify never runs from a page).
+BOS codes (slice 15c, the prototype has no screen for it, so it follows this list and the People drawer): a fourth column with a chip
+(green "1 code" / "3 codes", amber "N not confirmed", grey "No code"), chips beside the search (All, Not confirmed, No code, with counts) and a
+row that opens a drawer (a bottom sheet on a phone): the customer, each code with where it came from, a Confirmed or Not confirmed chip,
+Confirm / Unconfirm and Remove (the first click asks "Sure? Remove"), and an "Add a code" form (code, optional branch). Staff only.
 
 ## People and roles
 `/team`, the prototype's `team()` (slice 14a): one card, Name (avatar, name, email), Role, an Active switch and a pencil; the row opens a

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\CheckDrInErp;
 use App\Models\Customer;
+use App\Models\CustomerBosCode;
 use App\Models\IssueType;
 use App\Models\RequestEvent;
 use App\Models\Role;
@@ -172,7 +173,7 @@ class RequestFixTest extends TestCase
             $t->date('dr_received_date')->nullable();
         });
         DB::connection('erp')->table('net_delivered')->insert([
-            'dr_no' => 'MADBDR0000099', 'dr_item_code' => 'X', 'dr_unit_price' => 1, 'dr_net_qty' => 100, 'dr_net_pcs' => 100,
+            'dr_no' => 'MADBDR0000099', 'dr_cust_no' => 'C99', 'dr_item_code' => 'X', 'dr_unit_price' => 1, 'dr_net_qty' => 100, 'dr_net_pcs' => 100,
             'dr_ret_qty' => 12, 'dr_ret_pcs' => 12, 'dr_ret_amount' => '100', 'dr_received_date' => '2026-12-05',
         ]);
         Schema::connection('bvap')->create('vw_items_dbase', function ($t) {
@@ -180,6 +181,7 @@ class RequestFixTest extends TestCase
             $t->text('i_ebtitemdesc');
         });
         Setting::find('bos_price_check_on')->update(['value' => false]);
+        CustomerBosCode::create(['customer_id' => $r->customer_id, 'bos_cust_no' => 'C99', 'confirmed_at' => now()]); // auto-approval needs a confirmed code
 
         (new CheckDrInErp)->handle();
 

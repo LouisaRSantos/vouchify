@@ -36,7 +36,7 @@ class RequestDetailController extends Controller
             ->first([
                 'r.id', 'r.ticket_no', 'r.stage', 'r.source', 'r.dr_no', 'r.shopify_order_name', 'r.dr_date', 'r.issue_type_id',
                 'r.pcs_claimed', 'r.pcs_erp', 'r.amount_computed', 'r.amount_approved', 'r.auto_validated', 'r.erp_status', 'r.erp_checked_at',
-                'r.bos_received_date', 'r.bos_cust_no', 'r.endorsed_by', 'r.account_specialist_id', 'r.remarks', 'r.notes', 'r.created_at',
+                'r.bos_received_date', 'r.bos_cust_no', 'r.bos_code_status', 'r.endorsed_by', 'r.account_specialist_id', 'r.remarks', 'r.notes', 'r.created_at',
                 'c.name as customer', 'c.email as customer_email', 'u.name as specialist', 'cb.id as cover_id', 'cb.ticket_no as cover_ticket',
                 'o.id as other_id', 'o.ticket_no as other_ticket', 'o.stage as other_stage', 'o.pcs_claimed as other_pcs', 'o.source as other_source',
             ]);
@@ -84,6 +84,7 @@ class RequestDetailController extends Controller
                 'amount' => bcadd((string) $r->amount_computed, '0', 2),
                 'delivered' => $r->bos_received_date,
                 'code' => $r->bos_cust_no,
+                'code_status' => $r->bos_code_status, // confirmed, unconfirmed, unmapped, mismatch or null
                 'checked_at' => $r->erp_checked_at ? Carbon::parse($r->erp_checked_at)->toIso8601String() : null,
                 'lines' => $lines->map(fn ($l) => [
                     'item' => $l->item_desc ?? $l->item_code, 'code' => $l->item_code, 'pcs' => $l->pcs, 'amount' => $l->amount,

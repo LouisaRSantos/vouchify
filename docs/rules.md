@@ -66,8 +66,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
   - Remarks are free text; the ready-made return reasons only fill the box, and staff can edit it.
 - Auto-approve (the system, in `CheckDrInErp`): a claim whose pieces match BOS (`erp_status = ok`) is approved with the BOS
   amount and no one needs to act, unless someone has already endorsed it or the amount is over the `auto_approve_limit`
-  setting. That setting is an optional cap: 0.00 (the start) means no cap. The "customer's BOS code is confirmed"
-  condition waits for the customer slices. A claim over the cap, or at `price_check`, takes the normal path.
+  setting. That setting is an optional cap: 0.00 (the start) means no cap. The customer's BOS code must also be **confirmed**
+  (slice 15b: `bos_code_status = confirmed`, see Customers); until an admin confirms codes (15c) nothing is auto-approved. A claim over the cap, or at `price_check`, takes the normal path.
 
 ## Vouchers (slice 7, user's decisions 2026-12-21)
 - One voucher per DR, one DR per voucher. The code is built from the DR: the site letters before `BDR` or `DR`, then the
@@ -152,6 +152,23 @@ Business rules, one place each. Tables, columns, the stage table, background job
   when there is none) come from Shopify and replace what staff typed. No email = skipped; a clash (the email belongs to a
   row with another ID) leaves both rows alone; nothing is ever deleted. Phone is not read: the app is not approved for it.
   Loaded 2026-12-21: 1,961 customers (about 2k in the store).
+- BOS codes (slice 15a, `customer_bos_codes`, columns in `docs/vouchify-phase1.md`): `php artisan vouchify:backfill-bos-codes` reads BOS
+  (one query per 200 DRs) for the DRs of `source = import` requests and adds the DR's `dr_cust_no` to that request's customer as an
+  unconfirmed `history` code. Re-runnable (a code already there is kept). A code seen under two customers, or a DR with two codes, is
+  reported and not written. Nothing checks or blocks on these codes yet (15b). Loaded locally 2026-12-21: 228 codes for 206 customers
+  from 5,552 DRs (1,819 not in BOS: mostly SI numbers); 4 clashes left for an admin.
+- Code check (slice 15b, in `CheckDrInErp`, never blocks): the DR's `dr_cust_no` against the customer's codes gives
+  `voucher_requests.bos_code_status`: `confirmed` (one of the customer's codes, confirmed by an admin), `unconfirmed`, `unmapped` (the
+  customer has no codes), `mismatch` (the customer has codes, not this one), or null (no BOS row, or no code on it). Only `confirmed` can
+  be auto-approved; the others take the AS then Logistics path. Filing is never blocked because BOS is read by a job, not a page. A claim
+  already held is picked up again by `CheckDrInErp` once its code is confirmed (15c, below). The request screen notes the code next to the BOS code.
+- Managing codes (slice 15c, `customers.manage`, user's OK 2026-12-22): on the Customers screen a row opens a drawer with the customer's codes.
+  An admin adds a code by hand (`source = manual`, starts unconfirmed), confirms or unconfirms it, or removes it (two clicks). A code belongs to
+  one customer: adding one that another customer holds is refused naming that customer, so a clash is settled by removing it there and adding
+  it to the right one. Every change is in `activity_logs` (`customer.code_added`, `code_confirmed`, `code_unconfirmed`, `code_updated`,
+  `code_removed`, before and after). `CheckDrInErp` also re-checks an `ok` claim that is still filed, not endorsed, and whose BOS code is now
+  confirmed for its customer (so the cap and "never RA" still apply); an endorsed claim is left to Logistics. Removing a code does not change
+  claims already marked `confirmed`. The routes can also set `branch_name` and `is_mother`; the screen does not yet.
 - BOS codes start empty and are mapped later. Unconfirmed code: accept the request, flag it,
   never auto-approve.
 
