@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\CustomerCodeController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ItemController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\PulseController;
 use App\Http\Controllers\ReferenceController;
@@ -15,8 +16,8 @@ use App\Http\Controllers\RequestPhotoController;
 use App\Http\Controllers\RequestResendController;
 use App\Http\Controllers\RequestReviewController;
 use App\Http\Controllers\SettingsController;
-use App\Http\Controllers\TeamController;
 use App\Http\Controllers\StaffHomeController;
+use App\Http\Controllers\TeamController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/home');
@@ -40,6 +41,14 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::get('/eggs', [DashboardController::class, 'eggs']);
         Route::get('/vouchers', [DashboardController::class, 'vouchers']);
     });
+
+    // The BOS item list (slice 19b, read only). The page is a shell; the rows come from /api/items.
+    Route::middleware('can:items.view')->group(function () {
+        Route::view('/items', 'items')->name('items.index');
+        Route::get('/api/items', [ItemController::class, 'index']);
+        Route::get('/api/items/{code}/claims', [ItemController::class, 'claims']);
+    });
+    Route::post('/api/items/sync', [ItemController::class, 'sync'])->middleware('can:items.sync');
 
     // Reference data (docs/design.md, Components). The pages are shells; the lists come from /api/{kind}.
     Route::view('/issues', 'reference', ['k' => 'issues', 'kind' => 'issue-types', 'title' => 'Issue types', 'one' => 'issue type',

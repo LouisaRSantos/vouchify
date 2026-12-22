@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** slice 19, Items (see "System modules from `docs/design/prototype-v2.html`" below; ask the Items questions in `docs/rules.md`, Open, first). Slices 10 to 18b are done.
+**Next:** slice 20, Settings rebuilt to the prototype (see "System modules" below; ask the Settings questions in `docs/rules.md`, Open, first). Slices 10 to 19c are done.
 Slices 18 to 24 are the system modules of `docs/design/prototype-v2.html`, to be done in that order (19 to 24 need 18's permission
 codes). Post the plan and wait for the user's OK, as always. Before planning a slice, ask the user the matching questions in
 `docs/rules.md`, Open (System modules). When a slice is done, set **Next** to the following number (19 -> 20 ... 24 -> nothing queued).
@@ -116,7 +116,11 @@ Audit logs. Each slice follows `docs/workflow.md` (plan with a query table, then
   - Only create a code for a feature that exists (`vouchers.resend` and `requests.close`, reject and reopen, need a decision first).
   - Done when: every existing screen and route behaves exactly as before, tests green, `docs/rules.md` Roles and `docs/vouchify-phase1.md`
     (`permissions`) show the new codes. No routes, no screens.
-- [ ] 19. Items (`/items`, group Reference data, first in the group). Prototype: `itemsPage`, `itemRows`, `itemView`.
+- [x] 19. Items, in three parts (all done 2026-12-22) (user's decisions 2026-12-22: **read only**, no Active switch, no edit code, no PATCH; `items.view` Admin only; BOS code shown).
+  - [x] 19a. Data (done 2026-12-22): table `items` (migration `2026_12_22_000006`, also grants `items.view` to Admin; the seeder gives the same), `Item`, job `SyncItems` (nightly 02:30), `vouchify:sync-items`. No routes. First live load: 699 items in 2.7 s. 378 tests pass. Local database: only that migration was run (`000003` request_photos is still pending). Rules in `docs/rules.md`, Items.
+  - [x] 19b. The screen (done 2026-12-22, user's OK with the defaults for the claim numbers): `/items` shell (1 query; 2 on a cold role cache) and `GET /api/items` (3 queries; 26 to 42 ms with 4 to 6 ms in the database, in a throwaway SQLite database with 699 items and 80 lines; the same controller on the local MySQL: 2 data queries, 6 to 64 ms), `ItemController`, migration `2026_12_22_000007` (index on `request_lines.item_code`), nav entry (Items first in Reference data), four totals, search, chips All / Claimed, sortable table, drawer. 389 tests pass. Checked in headless Edge: desktop, 1000 px and phone, drawer, a sort, the chip and an empty search. `budget.log` got one line for `/api/items` (315.9 ms) during the headless run, when the machine was so loaded that a sign-in took 14 s; measured alone it was 26 to 42 ms and it did not repeat. Local database: only migration `000007` was run (`000003` is still pending). Rules in `docs/rules.md`, Items; look in `docs/design.md`, Items.
+  - [x] 19c. Sync from BOS and the latest claims (done 2026-12-22, user's OK; new permission `items.sync`, Admin only, migration `2026_12_22_000008`): `POST /api/items/sync` (3 queries; 38 to 45 ms warm; 1 query when a double click hits the 60 s lock), `GET /api/items/{code}/claims` (2 queries; 31 to 57 ms), `SyncItems` is now a queued job (the nightly run too, so it needs the cron's `queue:work`), `GET /api/items` gained `run` and `can.sync` (still 3 queries). The button queues, the page looks every 10 s for 2 minutes. Checked live in headless Edge: click, `queue:work` (2 s), "Items are up to date" and the "last synced" time moved; the drawer's latest claims; desktop and phone. Tests: the 19c ones were appended to `ItemListTest` (and `SyncItemsTest`), not new files. `budget.log`: one line, `POST /api/items/sync` 355.9 ms, the first request after the server started (the first `/login` took 728 ms the same way); warm it is 38 to 45 ms. Local database: only `000008` was run (after 000006 and 000007); `000003` is still pending. Rules in `docs/rules.md`, Items; look in `docs/design.md`, Items.
+  - Original proposal, kept for the record (`/items`, group Reference data, first in the group). Prototype: `itemsPage`, `itemRows`, `itemView`.
   - New table `items` (code, name, type, unit, pieces per unit, `active`, `synced_at`), filled by a job from the BOS item view `vw_items_dbase`
     (connection `bvap`, read only, nightly and on **Sync from BOS**). The button only queues the job: a page never calls BOS.
   - Screen: four totals (Items, Claims, Pieces claimed, Refunded), search, chips All / Active / Inactive / Claimed with counts, sortable
@@ -214,14 +218,21 @@ sign-in is decided. The user sets **Next**.
   - Who sees which vouchers follows who sees the request (an AS only their own, `VoucherRequest::mine`); see Open.
   - Routes: `GET /vouchers`, `GET /api/vouchers`, `GET /api/vouchers/customers` (the picker). Budget watch: 3 queries (auth, status totals in one
     grouped query, the page); the picker is its own request.
-- [ ] 27. Notifications (bell and Alerts tab; prototype `notes()`, `bell()`, `markRead()`). Staff first; customers reuse it in slice 35.
-  - Derived from `request_events`, never stored as their own rows, and worded per role. AS: new request from a customer, a customer fixed one,
-    Logistics returned one, one was approved or auto validated. Logistics: ready for a DR check, one was approved, one went back. Never about your
-    own actions. Each says what happened, the request, and opens it.
-  - One new thing is stored: when each person last read (and which they dismissed), one column or small table. The desktop bell beside the page pill
-    (design.md waits for it) and the phone **Alerts** tab with the unread count; "Mark all read".
-  - Live: the 30 second pulse (slice 7b) carries the unread count, so no new poll. Routes: `GET /api/notifications`, `POST /api/notifications/read`.
-    Budget watch: 3 queries (auth, the events the person may see, the read marker). Dashboard bell: the admin gets the bell too.
+- [ ] 27. Notification bell, one slice per role (prototype `notes()`, `bell()`, `markRead()`, `unread()`). Run 27a first: it builds the shared part. The customer's is slice 35.
+  - **Shared rules (built in 27a, the others only add wording):** a notification is derived from `request_events`, never stored as its own row,
+    never about your own action, limited to the requests that person may see (`VoucherRequest::mine` for an AS), newest 20, within 6 days. Each
+    says what happened and the request, and opens it. One thing is stored: when each person last read, and which single ones they dismissed
+    (one column or a small table). **Mark all read** and click-to-read. Live: the 30 second pulse (slice 7b) carries the unread count, so no
+    new poll. Routes: `GET /api/notifications`, `POST /api/notifications/read`. Budget watch: 3 queries (auth, the events, the read marker).
+    The desktop bell sits beside the page pill (`docs/design.md` waits for it); the phone gets the **Alerts** tab with the count, between Vouchers and Me.
+  - [ ] 27a. Account Specialist bell (also the shared base above). Hears: a new request from a customer, a customer fixed one, Logistics returned one
+    ("Logistics returned VR-..." with the note), one was approved, one was auto validated, and "New from RA: name" when RA started one for them.
+    Auto filed requests are skipped on "Filed". Does not hear Logistics-only events (ready for a DR check).
+  - [ ] 27b. Logistics bell. Hears: "Ready for a DR check" when an AS endorses (the same event also says "VR-... is approved" or "went back for a fix"
+    once its stage moved on). Does not hear new filings, RA starts or approvals it made itself.
+  - [ ] 27c. Admin bell. The admin can verify and approve, so it hears the union without RA starts and without "was approved" (the admin sees
+    those in the Dashboard): new request, fixed, ready for a DR check, Logistics returned. Needs a look once real traffic exists: if it is
+    too noisy, ask the user before narrowing it. The bell is added to the Dashboard top bar (the Dashboard has no bell today).
 - [ ] 28. RA records (`/ras`, `ras.view`; prototype `raPage`, `raFill`). The nav entry exists; the route does not.
   - A list of the returns the RA app sent (search by name, RA or DR; sort; 10 a page): the RA, reason and pieces, received, BOS amount, and whether a
     request was **Created** or the DR was **Already filed** (with the VR number, which opens it). Read only for now (`ras.edit` has nothing to do yet).
@@ -260,5 +271,5 @@ sign-in is decided. The user sets **Next**.
   - Shopify gives only recent orders to this app (no `read_all_orders`, `docs/shopify.md`) and DR numbers come from BOS. Needs: where orders are read
     from (a nightly job, never a page), what to keep (`orders`, `order_drs` in `docs/vouchify-phase1.md`), and the BOS endpoint. Until then the
     customer files with the DR typed (slice 33) and the Orders tab stays out.
-- [ ] 35. Customer notifications (slice 27 for customers; prototype `notes()` customer branch): "We started VR-... for you", "needs a fix",
+- [ ] 35. Customer bell (the customer role's notifications; needs 27a and slice 30; prototype `notes()` customer branch): "We started VR-... for you", "needs a fix",
   "passed the first check", "Your ₱X voucher is ready (crack your egg)", "Voucher used on order ...". Same bell, phone bar and live count.

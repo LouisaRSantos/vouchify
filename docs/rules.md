@@ -7,7 +7,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Code checks permissions, never role names.
 - Permission codes (slice 18a, user's decisions 2026-12-22): every code is `page.action` with the action `view`, `add` or `edit`, never
   `delete` (records are turned off or closed), plus a few extras that exist today: `requests.endorse` (endorse or return), `requests.approve`,
-  `requests.every`, `requests.close` (reject and reopen). Pages: dashboard, requests, vouchers, customers, ras, issues, reasons, settings,
+  `requests.every`, `requests.close` (reject and reopen). Pages: dashboard, requests, vouchers, customers, ras, items, issues, reasons, settings,
   users, roles, logs. The list is `RoleAndPermissionSeeder::PERMISSIONS`; a code is created only when its feature exists. Admin holds all of
   them. Built-in rules, enforced in the server (`App\Support\PermissionRules`, `TeamController::setPermission`), not switches: granting Add,
   Edit or an extra also grants the page's View; turning View off turns the page's other actions off; nobody loses `requests.view`; the Admin
@@ -175,6 +175,28 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - A DR is found from the Shopify order reference (CRS number) through the company BOS API.
   One CRS order can have several DRs.
 
+## Items (slice 19, user's decisions 2026-12-22)
+- Items are a **read-only** copy of the BOS item master (view `vw_items_dbase`, connection `bvap`): no Active or Inactive, no edit code, no
+  edit route. `items.view` (Admin only by default) is the only code. The key is the BOS item code (`i_bositemcode`), the code that
+  `request_lines.item_code` holds; the readable EBT code is not stored. 699 items on 2026-12-22, all active in BOS.
+- Job `SyncItems` (scheduler, nightly 02:30; by hand `php artisan vouchify:sync-items`) reads the view once and upserts `items` (`name` =
+  `i_ebtitemdesc`, `type` = `i_class` without `TE_` in words, `unit` = `i_uom`, `pcs_per_unit` = `i_pcsperuom`, `synced_at`). It keeps an
+  item that left the view and writes a `sync_runs` row (`items`). The screen (19b) never reads BOS.
+- The screen (slice 19b, `GET /api/items`, `items.view`): the claim numbers per item come from `request_lines` of requests that are not rejected,
+  not covered and not deleted, counting only lines with returned pieces (as the Dashboard's "Which eggs"). **Claims** is the number of such
+  requests with a line for the item, **Pieces** the sum of those lines, **Last claimed** the newest such request's filed date. **Amount** adds the BOS
+  `request_lines.amount` of those requests that are `issued` or `used` (a voucher covers a whole request that can hold several items, so BOS's per-line
+  amount is the only split; an amount Logistics typed differently is not reflected). The Claims total counts a request once, even with several
+  items; the Items, Pieces and Amount totals are sums over the items. The numbers are system-wide: only whoever holds `items.view` sees them.
+- Sync from BOS (slice 19c, permission `items.sync`, an extra of the Items page, Admin only by default; user's decision 2026-12-22): the button
+  in the page header. `POST /api/items/sync` reads nothing: it writes an `item.sync_requested` log row (who) and puts `SyncItems` on the queue
+  (the cron's `queue:work --stop-when-empty` runs it, so within about a minute; the nightly 02:30 run is on the queue too). A second click within
+  60 seconds (a file-cache lock) answers 202 `queued: false` and writes nothing. The page then looks at `GET /api/items` every 10 s, for 2 minutes
+  at most, until a newer run has finished: "Items are up to date" or "The sync failed". `GET /api/items` carries `run` (`status` and `at` of the
+  last `items` run in `sync_runs`) and `can.sync`. A failed last run shows in the footer: "The last sync failed. Try again." The job tries once.
+- Latest claims (`GET /api/items/{code}/claims`, `items.view`): the newest 5 requests that count for the item (same rule as the numbers), each with
+  its ticket (a link to the request), customer, pieces and stage chip. A request that holds the item on two lines is one row.
+
 ## Money
 - DECIMAL in the database, never float. No float arithmetic in PHP either.
 - Price per piece = `dr_unit_price` x `dr_net_qty` / `dr_net_pcs`, per ERP line.
@@ -254,9 +276,6 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
 - **Extra staff roles.** Finance, read-only viewer, others?
 - **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.
 - **System modules (slices 18 to 24, asked 2026-12-22).** Answer the one that touches the slice you start:
-  - *Items (19):* what `vw_items_dbase` holds besides code and name (type, unit, pieces per unit; no pack size is ever assumed, see
-    Money). What does Inactive do, since a claim never names an item? Proposal: only hides it from the Items filters and the Dashboard's
-    "Which eggs", past claims never change.
   - *Settings (20):* which of the prototype's extra fields are real: system name, company name, voucher expiry (30, 60, 90 days or never),
     "combine with order discounts" (today codes never expire and combine), "flag requests with no move after N days" (and what it
     flags), returned-request reminder days (same as the item above), email on/off, sender name, reply-to (the mailbox address is `MAIL_*`

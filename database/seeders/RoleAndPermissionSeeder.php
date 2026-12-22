@@ -24,6 +24,8 @@ class RoleAndPermissionSeeder extends Seeder
         'customers.edit' => ['Map BOS codes to customers', 'Work'],
         'ras.view' => ['View RA records', 'Work'],
         'ras.edit' => ['Edit RA records', 'Work'],
+        'items.view' => ['View items', 'Reference data'],
+        'items.sync' => ['Sync items from BOS', 'Reference data'],
         'issues.view' => ['View issue types', 'Reference data'],
         'issues.add' => ['Add issue types', 'Reference data'],
         'issues.edit' => ['Edit issue types', 'Reference data'],

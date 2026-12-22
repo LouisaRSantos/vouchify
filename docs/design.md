@@ -176,8 +176,12 @@ code in monospace, the type, "CAS of 360", claims, "25 pcs", the amount and the 
 "Showing 1–25 of 699. Product info comes from the BOS item master, last synced 22 Dec, 1:45 pm. Claim info is counted from Vouchify requests."
 Under 1100 px the Type and Last claimed columns go; on a phone a row is two lines (item and amount, then code and "2 claims"). A row opens a drawer
 (a bottom sheet on a phone): the item, Product info (code, name, type, unit "CAS, 360 eggs") and Claim info (times claimed, pieces, total amount, last
-claimed). Differences from the prototype, by the user's decisions: no Active or Inactive (no chips, no Status column, no switch), no Sync from BOS
-button and no "Latest claims" yet (slice 19c). Amount says what the rules say (BOS line amounts, `docs/rules.md`, Items).
+claimed). Differences from the prototype, by the user's decisions: no Active or Inactive (no chips, no Status column, no switch).
+The Sync from BOS button shows only for the Admin's `items.sync`. Amount says what the rules say (BOS line amounts, `docs/rules.md`, Items).
+**Sync from BOS** (slice 19c, `items.sync`): an outline button at the right of the title; while a sync is on its way it reads "Syncing…", is disabled
+and its icon turns (still with reduced motion). A toast says "Sync queued. It runs within a minute." and later "Items are up to date" (or "The sync
+failed"); the footer turns red after a failed run. The drawer ends with **Latest claims**: up to 5 rows of ticket (a link), "customer · 12 pcs" and the
+stage chip, shown only when the item has claims.
 
 ## People and roles
 `/team`, the prototype's `team()` (slice 14a): one card, Name (avatar, name, email), Role, an Active switch and a pencil; the row opens a

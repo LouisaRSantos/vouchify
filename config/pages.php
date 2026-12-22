@@ -20,6 +20,7 @@ return [
         ['key' => 'customers', 'label' => 'Customers', 'group' => 'Work', 'permission' => 'customers.view', 'route' => 'customers.index'],
         ['key' => 'ras', 'label' => 'RA records', 'group' => 'Work', 'permission' => 'ras.view', 'route' => 'ras.index'],
         ['key' => 'file', 'label' => 'File a request', 'group' => 'Work', 'permission' => 'requests.add', 'route' => 'requests.create'],
+        ['key' => 'items', 'label' => 'Items', 'group' => 'Reference data', 'permission' => 'items.view', 'route' => 'items.index'],
         ['key' => 'issues', 'label' => 'Issue types', 'group' => 'Reference data', 'permission' => 'issues.view', 'route' => 'issues.index'],
         ['key' => 'reasons', 'label' => 'Return reasons', 'group' => 'Reference data', 'permission' => 'reasons.view', 'route' => 'reasons.index'],
         ['key' => 'team', 'label' => 'People and roles', 'group' => 'System', 'permission' => 'users.view', 'route' => 'team.index'],

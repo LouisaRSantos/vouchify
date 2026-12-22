@@ -62,7 +62,7 @@ Vouchify’s own database holds 17 tables in four groups: access, master data, r
 | Column | Type | Note |
 | --- | --- | --- |
 | id | int, PK |  |
-| code | varchar(60), unique | `page.action`, e.g. requests.view, requests.add, requests.edit, requests.endorse, requests.approve, requests.every, requests.close, vouchers.view, customers.view, customers.edit, ras.view, issues.add, users.edit, roles.edit, settings.edit, dashboard.view, logs.view. The full list is `RoleAndPermissionSeeder::PERMISSIONS`; the rules are in `docs/rules.md`, Roles |
+| code | varchar(60), unique | `page.action`, e.g. requests.view, requests.add, requests.edit, requests.endorse, requests.approve, requests.every, requests.close, vouchers.view, customers.view, customers.edit, ras.view, items.view, items.sync, issues.add, users.edit, roles.edit, settings.edit, dashboard.view, logs.view. The full list is `RoleAndPermissionSeeder::PERMISSIONS`; the rules are in `docs/rules.md`, Roles |
 | name | varchar(100) |  |
 | group | varchar(40) | Work, Reference data, System: groups the checkboxes on screen |
 
@@ -74,6 +74,18 @@ Vouchify’s own database holds 17 tables in four groups: access, master data, r
 | permission\_id | FK permissions |  |
 
 The code checks permissions, never role names, so a new role needs no code change. Customers are not in `users`: they sign in on their own guard and only ever see their own data.
+
+### items: the BOS item master (slice 19a, read only)
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| code | varchar(30), unique | BOS item code (`i_bositemcode`); `request_lines.item_code` holds the same |
+| name | varchar(255) | `i_ebtitemdesc` |
+| type | varchar(40), null | `i_class` without `TE_`, in words (White, Brown, Quail, Salted, Liquid Eggs, White Brown) |
+| unit | varchar(20), null | `i_uom` (PC, TRA, CAS, DOZ, PAC, BDL, KG, TRY) |
+| pcs\_per\_unit | decimal(12,3), null | `i_pcsperuom`, from BOS, never assumed |
+| synced\_at | timestamp, null | Last time `SyncItems` saw it |
 
 ### customers: the customer masterlist
 
@@ -339,6 +351,7 @@ Each job runs on Laravel’s queue or scheduler, writes a `sync_runs` row, and a
 | SyncVoucherUsage | Every hour | Asks Shopify which active codes were used, and on which order | `vouchers.used_at`, `used_order_name` |
 | CoverRaRequests | Every minute | Closes an RA request or a claim that the other one covers (replaces ScanErpReturns: RA posts its own requests, `docs/rules.md`, RA) | `voucher_requests` (`stage`, `covered_by_id`) |
 | RefreshShopifyCustomers | Every night | Adds new Shopify customers and updates names and emails | `customers` |
+| SyncItems | Every night (02:30), and when an admin presses Sync from BOS (queued; `queue:work` runs it) | Copies the BOS item master (read only) | `items` |
 
 Because the voucher code comes from the DR (`MAD004902`), a retry can never create a second code: the job finds the first one and carries on.
 

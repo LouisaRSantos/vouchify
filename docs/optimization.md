@@ -64,7 +64,11 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `POST /api/requests/{id}/photos` (`requests.add`, one file, 2 MB) | 1 | one guarded `INSERT ... SELECT` (right stage, allowed person, under 6 files; 0 rows = 409, the file is removed). A refusal by the file checks (type, size) is 1 | 2 (1 for a refused file) |
 | `GET /api/requests/{id}/photos` (`requests.view`) | 1 | the uploaded files joined to the request's visibility 1 (a hidden request gives an empty list) | 2 |
 | `GET /api/photos/{id}` (`requests.view`; the file is read from disk, no cache header: `no-store` stays) | 1 | the file joined to visibility 1; 404 for a hidden, deleted or missing file | 2 |
+| `/items` shell | 1 | 0 | 1 |
+| `GET /api/items` (`items.view`) | 1 | the totals, chip counts and last sync: `items` joined to the claim counts grouped by `item_code` (indexed) 1, one page of 25 with the same join 1 | 3 |
 | `GET /api/staff/home` (`requests.view`; the Up next card, slice 25b) | 1 | the oldest request that needs this person, joined to its customer, with the first image proof as a subselect 1 (none for someone who cannot act) | 2 (1) |
+| `GET /api/items/{code}/claims` (`items.view`) | 1 | the newest 5 counted requests joined to lines and customers 1 | 2 |
+| `POST /api/items/sync` (`items.sync`) | 1 | log row 1, the queue row 1 (the 60 s lock is in the file cache). A second click inside the lock: 0 | 3 (1 when locked) |
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 
 - Auth is 1 query: the user row, by session id.
@@ -115,7 +119,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - ERP queries use the `erp` connection and count toward the same budget.
 - Jobs are outside the 3-query budget but still batch: one BOS read per 200 claims (`whereIn` on the indexed `dr_no`), never
   one per claim; connections are lazy, so a run with nothing to do never touches BOS; a claim whose result did not
-  change costs one update and no event. `CreateShopifyVoucher`: 1 query when nothing is approved, at most 10 codes a run. `CoverRaRequests`: 1 query when there is no pair, 2 per cover. `SendRequestEmails`: 1 query when nothing is to send, at most 10 mails a run (about 3 queries each). `CheckDrInErp` over the network: about 0.9 s to connect and 0.4 s a query to BOS.
+  change costs one update and no event. `CreateShopifyVoucher`: 1 query when nothing is approved, at most 10 codes a run. `SyncItems` (a queued job: the scheduler and the Items button put it on the `jobs` table): 6 queries plus one upsert per 200 items (1 read of BOS, 1 `items` count either side). `CoverRaRequests`: 1 query when there is no pair, 2 per cover. `SendRequestEmails`: 1 query when nothing is to send, at most 10 mails a run (about 3 queries each). `CheckDrInErp` over the network: about 0.9 s to connect and 0.4 s a query to BOS.
 
 ## Enforcement
 Built in slice 0.
