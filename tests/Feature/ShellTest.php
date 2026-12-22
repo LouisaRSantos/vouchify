@@ -153,19 +153,22 @@ class ShellTest extends TestCase
         $as = $this->userWithRole('account_specialist');
         $logistics = $this->userWithRole('logistics');
 
-        // Home, Requests, Vouchers and File a request are built, and the Account Specialist holds the permissions for them
+        // Home, Requests, Vouchers, RA records and File a request are built, and the Account Specialist holds the permissions for them
         $this->signedIn($as)->getJson('/api/me')->assertOk()
             ->assertJsonPath('name', $as->name)
             ->assertJsonPath('email', $as->email)
             ->assertJsonPath('role', 'Account Specialist')
-            ->assertJsonCount(4, 'pages')
+            ->assertJsonCount(5, 'pages')
             ->assertJsonPath('pages.0', ['key' => 'home', 'label' => 'Home', 'group' => 'Work', 'icon' => 'home', 'url' => '/home'])
-            ->assertJsonPath('pages.3', ['key' => 'file', 'label' => 'File a request', 'group' => 'Work', 'icon' => 'file', 'url' => '/requests/new']);
+            ->assertJsonPath('pages.4', ['key' => 'file', 'label' => 'File a request', 'group' => 'Work', 'icon' => 'file', 'url' => '/requests/new']);
         $this->assertSame(['home', 'requests', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
 
-        // a screen appears in the nav as soon as its route exists, for the roles that hold its permission
-        $this->screen('/ras', 'ras.index');
+        // a screen appears in the nav as soon as its route exists, for the roles that hold its permission (Audit logs is not built yet)
+        $admin = $this->userWithRole('admin');
+        $this->assertNotContains('logs', $this->signedIn($admin)->getJson('/api/me')->json('pages.*.key'));
+        $this->screen('/logs', 'logs.index');
 
+        $this->assertContains('logs', $this->signedIn($admin)->getJson('/api/me')->json('pages.*.key'));
         $this->assertSame(['home', 'requests', 'vouchers', 'ras', 'file'], $this->signedIn($as)->getJson('/api/me')->json('pages.*.key'));
         $this->assertSame(['home', 'requests', 'vouchers'], $this->signedIn($logistics)->getJson('/api/me')->json('pages.*.key'));
     }

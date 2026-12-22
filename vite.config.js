@@ -31,6 +31,7 @@ export default defineConfig({
                 'resources/js/settings.js',
                 'resources/js/users.js',
                 'resources/js/vouchers.js',
+                'resources/js/ras.js',
             ],
             refresh: true,
         }),

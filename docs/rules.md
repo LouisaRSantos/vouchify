@@ -107,6 +107,10 @@ Business rules, one place each. Tables, columns, the stage table, background job
   chooses with "Keep this, cover the other" (`POST /api/requests/{id}/cover {other}`, `requests.endorse`): `other` closes as covered by this
   request. Only an open request (filed, returned, endorsed) is closed; both events say who or what covered it. The claim is not marked
   auto-validated by a match with RA (the BOS check does that). The customer is not emailed.
+- RA records screen (slice 28, `ras.view`, read only; user's decision 2026-12-22): `/ras` lists the requests with `source = ra`, one row per request, so it has
+  no table of its own. A return the RA app sent for a DR that already had a request is answered 200 and **not stored**, so it is not listed (no "Already
+  filed" rows). Who sees which row is the Requests list's rule (`VoucherRequest::mine`: an AS their own and the unassigned ones, `requests.every` all). `ras.edit` has
+  nothing to do yet. Search: customer name, RA number, DR or request number. The BOS amount is `amount_computed`.
 - Review actions (user's decisions, 2026-12-21). A customer request goes customer > account specialist > Logistics:
   - The AS (`requests.endorse`) endorses it to Logistics, or returns it to the customer with remarks (required).
   - Logistics (`requests.approve`) approves it with an amount above 0 (the BOS amount is prefilled, any amount may be

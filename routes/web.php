@@ -10,6 +10,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\PulseController;
+use App\Http\Controllers\RaController;
 use App\Http\Controllers\ReferenceController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RequestDetailController;
@@ -74,6 +75,12 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::view('/vouchers', 'vouchers')->name('vouchers.index');
         Route::get('/api/vouchers', [VoucherController::class, 'index']);
         Route::get('/api/vouchers/customers', [VoucherController::class, 'customers']); // the Customer picker (slice 26b)
+    });
+
+    // RA records (slice 28, read only). The page is a shell; the rows come from /api/ras.
+    Route::middleware('can:ras.view')->group(function () {
+        Route::view('/ras', 'ras')->name('ras.index');
+        Route::get('/api/ras', [RaController::class, 'index']);
     });
 
     // Reference data (docs/design.md, Components). The pages are shells; the lists come from /api/{kind}.

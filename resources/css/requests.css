@@ -344,3 +344,8 @@ td .src {
     .work .nxt { order: -1; }
     .upp img { aspect-ratio: 2 / 1; }
 }
+
+/* RA records (slice 28): the chip also names the request it made, until the card is too narrow for it */
+@media (max-width: 1100px) {
+    .mt.rq .st .wd { display: none; }
+}

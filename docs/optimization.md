@@ -80,6 +80,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `/vouchers` shell | 1 | 0 | 1 |
 | `GET /api/vouchers` (`vouchers.view`; slices 26a and 26b: also `?customers=`, `?days=`, `?per=`, and `?view=customers` for one row per customer, then 10 a page) | 1 | the status totals and the match count in one aggregate over `vouchers` joined to requests and customers 1, one page of 10 with the same joins and the approver 1; scoped to the person's own requests without `requests.every` | 3 |
 | `GET /api/vouchers/customers?q=` (`vouchers.view`; the Customer picker, slice 26b) | 1 | the customers that have a visible voucher with what is still usable, at most 30, 1 | 2 |
+| `/ras` shell | 1 | 0 | 1 |
+| `GET /api/ras` (`ras.view`; slice 28) | 1 | how many RA requests match the search 1, one page of 10 joined to the customer 1; scoped to the person's own without `requests.every`; issue names from the cache | 3 |
 | `POST /api/items/sync` (`items.sync`) | 1 | log row 1, the queue row 1 (the 60 s lock is in the file cache). A second click inside the lock: 0 | 3 (1 when locked) |
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 
