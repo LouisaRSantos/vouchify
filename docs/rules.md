@@ -84,6 +84,11 @@ Business rules, one place each. Tables, columns, the stage table, background job
   do neither has no "Needs you". It drives the staff Home (heading, chip, list `?stage=me`, the **Up next** card = the oldest such request by filing
   date) and the phone's Home badge (`counts.home` in `/api/me`; the admin's Home is the Dashboard, so no badge). The Dashboard's "need you" is the same rule.
   Not applied: the prototype hides an RA request while a customer claim on the same DR is open (`CoverRaRequests` already closes one of such a pair).
+- **Find** (slice 29, `GET /api/requests/find?q=`, `requests.view`): up to 8 requests whose ticket (the "VR number"), DR, order, RA number, customer
+  name or customer email contains `q` (60 characters at most; `%`, `_` and `!` are literal). An empty `q` gives the newest. Those that **need this person**
+  (the rule above) come first, then newest. Scoped exactly as the list is (without `requests.every` only `VoucherRequest::mine`); deleted requests are
+  never found; rejected and covered ones are. The answer carries no BOS field. The recent searches the Find sheet shows are kept in the browser only
+  (`localStorage`, the last 5), never on the server.
 - Stages: filed (To verify) -> returned or endorsed -> approved -> issued (Ready) -> used.
   Side exits: covered, rejected. RA requests go straight to approved.
 - Fix and resend (slice 6d): a returned request is corrected by staff for the customer (`requests.edit`; an AS only their own)

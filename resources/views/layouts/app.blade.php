@@ -106,7 +106,7 @@
             </template>
         </div>
         <template x-if="me?.find">
-            <button class="cta" type="button" aria-label="Find a request by DR, VR or name" @click="$el.querySelector('.egg').animate([{ transform: 'none' }, { transform: 'scale(1.1,.86)', offset: .3 }, { transform: 'scale(.95,1.08) translateY(-.2rem)', offset: .6 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' })">
+            <button class="cta" type="button" aria-label="Find a request by DR, VR or name" @click="$dispatch('find-open'); $el.querySelector('.egg').animate([{ transform: 'none' }, { transform: 'scale(1.1,.86)', offset: .3 }, { transform: 'scale(.95,1.08) translateY(-.2rem)', offset: .6 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' })">
                 <svg class="egg" viewBox="0 0 60 72" aria-hidden="true"><circle cx="30" cy="36" r="26" fill="#ff9a00"/><path d="M56 36A26 26 0 0 1 10 52.600 26 26 0 0 0 51.500 21.500 26 26 0 0 1 56 36Z" fill="#e98300"/><ellipse cx="19" cy="25" rx="3.200" ry="6" transform="rotate(40 19 25)" fill="#ffc877"/></svg>
                 <span class="ei"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.search"/></svg></span>
                 <b>Find</b>
@@ -196,11 +196,44 @@
         </template>
     </div>
 
+    {{-- Find (slice 29), the phone egg: the prototype's "Find a request" sheet. Drawn by the `finder` component, no data here. --}}
+    <dialog class="menu fd" x-data="finder" x-ref="dlg" @find-open.window="open()" @click="$event.target === $el && $el.close()" aria-label="Find a request">
+        <div class="np">
+            <div class="nh">
+                <h2>Find a request</h2>
+                <button type="button" @click="$refs.dlg.close()">Close</button>
+            </div>
+            <div class="pq">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.search"/></svg>
+                <input x-ref="q" type="search" x-model="q" @input="type()" @keydown="key($event)" placeholder="DR, VR number or name" aria-label="DR, VR number or name" autocomplete="off"
+                       role="combobox" aria-controls="fl" aria-expanded="true">
+            </div>
+            <div class="fc" x-show="!q.trim() && recent.length">
+                <template x-for="r in recent" :key="r">
+                    <button type="button" @click="refind(r)"><span x-text="r"></span></button>
+                </template>
+            </div>
+            <ul class="fl" id="fl" role="listbox" aria-label="Requests">
+                <li class="fh" x-show="!q.trim() && items.length" x-text="heading"></li>
+                <template x-for="(r, n) in items" :key="r.id">
+                    <li>
+                        <a :href="'/requests/' + r.id" role="option" :aria-selected="n === i ? 'true' : 'false'" @mousemove="i = n" @click="remember()">
+                            <span class="pic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="r.waiting ? 'M5 12h14M13 6l6 6-6 6' : 'M7 3.500h7l5 5V18.500a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM14 3.500v5h5M9 13h6M9 16.500h4'"/></svg></span>
+                            <span><b x-text="r.customer"></b><small class="ids" x-text="r.ticket + ' · ' + r.dr"></small></span>
+                            <span class="fr"><span class="st" :class="chip(r.stage)" x-text="r.status"></span><small x-text="r.pcs + ' pcs'"></small></span>
+                        </a>
+                    </li>
+                </template>
+            </ul>
+            <p class="pe" x-show="loaded && !items.length" role="status">No request matches that.</p>
+        </div>
+    </dialog>
+
     {{-- Page search: opens from the pill, or with / or Ctrl+K --}}
     <dialog class="pal" x-ref="pal" aria-label="Search pages" @click="$event.target === $el && $el.close()">
         <div class="pq">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.search"/></svg>
-            <input x-ref="palq" x-model="palQ" @input="palI = 0" @keydown="palKey($event)" placeholder="Search pages" aria-label="Search pages" autocomplete="off"
+            <input x-ref="palq" x-model="palQ" @input="palType()" @keydown="palKey($event)" placeholder="Search pages and requests" aria-label="Search pages and requests" autocomplete="off"
                    role="combobox" aria-controls="pl" aria-expanded="true">
             <kbd>Esc</kbd>
         </div>
@@ -208,15 +241,25 @@
             <template x-for="(p, i) in palList" :key="p.key">
                 <div style="display: contents">
                     <h3 x-show="i === 0 || palList[i - 1].group !== p.group" x-text="p.group"></h3>
-                    <a :href="p.url" role="option" :aria-selected="i === palI ? true : null" @mousemove="palI = i">
+                    <a :href="p.url" role="option" :aria-selected="i === palI ? 'true' : 'false'" @mousemove="palI = i">
                         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[p.icon]"/></svg>
                         <span x-text="p.label"></span>
                         <small x-show="p.key === key">You are here</small>
                     </a>
                 </div>
             </template>
+            <template x-for="(r, j) in reqs" :key="r.id">
+                <div style="display: contents">
+                    <h3 x-show="j === 0">Requests</h3>
+                    <a :href="'/requests/' + r.id" role="option" :aria-selected="palList.length + j === palI ? 'true' : 'false'" @mousemove="palI = palList.length + j">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.requests"/></svg>
+                        <span x-text="r.customer + ' · ' + r.ticket"></span>
+                        <small x-text="r.status"></small>
+                    </a>
+                </div>
+            </template>
         </div>
-        <p class="pe" x-show="!palList.length">No page matches</p>
+        <p class="pe" x-show="!palList.length && !reqs.length">No page matches</p>
     </dialog>
 
     {{-- "More" on a phone: the pages that did not fit in the bar --}}

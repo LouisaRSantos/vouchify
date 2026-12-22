@@ -69,6 +69,11 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   With the sidebar, a pill sits above the page (`#hub`): the path ("Dashboard / Requests"), which slides up to
   "Search pages" on hover. It opens page search (also `/` or Ctrl+K): the pages by group, arrow keys and Enter.
   The bell sits beside it (slice 27a, see The bell).
+  **Find requests (slice 29):** the page search also finds requests: once something is typed, a "Requests" group lists up to 5 under the pages
+  (customer, ticket, status; 200 ms after typing). Arrow keys run through pages then requests; Enter or a click opens `/requests/{id}` (the full page,
+  not the popup, which only some screens carry). The placeholder reads "Search pages and requests". A list that marks the current row uses
+  `aria-selected="true"` / `"false"` and the CSS matches `[aria-selected='true']`: Alpine leaves the string `"null"` on an attribute that was set and
+  then cleared, so a bare `[aria-selected]` would mark every row that was ever selected.
 - **Phone (820 px and under):** a top bar (logo, page title, back, bell, avatar) and one full-width bar at the bottom.
   - Customer tabs: Home, Orders, Requests, Vouchers. Staff tabs: Requests, Vouchers, Alerts, Me.
     A role with more than 3 pages gets its first 3 plus More, so the bar never has more than 4 tabs beside the egg
@@ -77,7 +82,10 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
     Count badges sit on Requests. The bell is in the top bar beside the avatar, not a tab (the bar is full at 4 tabs and the egg).
   - **Egg dock:** the bar is cut with a round notch in the middle and the tabs split around it. An orange egg
     sits in the notch with an icon inside it and a bold label under it, and it hops when it appears.
-    **File** for customers who can file, **Find** (find a request by DR, VR or name) for staff and admin.
+    **File** for customers who can file, **Find** (find a request by DR, VR or name) for staff and admin. The egg hops, then opens the prototype's
+    "Find a request" sheet (`find.js`, `finder`; a bottom sheet at 600 px and under, a centred dialog above): the input "DR, VR number or name", the
+    last 5 searches as chips while it is empty, up to 8 rows (arrow icon when it waits for you, else the file icon; customer, `VR · DR`, status chip, pcs),
+    the heading "Waiting for you, then recent" (or "Recent"), "No request matches that." Waiting first, then newest. A row opens the request page.
   - The bar hides while the keyboard is open and during the file wizard, which has its own Back / Next dock.
 - Admin lists on a phone: tables turn into clean two-line rows. Vouchers has status counts, search, pickers and
   filter chips. Customers has expandable rows with the usable vouchers inside.

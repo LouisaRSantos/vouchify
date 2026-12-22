@@ -17,6 +17,7 @@ use App\Http\Controllers\RaController;
 use App\Http\Controllers\ReferenceController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RequestDetailController;
+use App\Http\Controllers\RequestFindController;
 use App\Http\Controllers\RequestFixController;
 use App\Http\Controllers\RequestPhotoController;
 use App\Http\Controllers\RequestResendController;
@@ -178,6 +179,7 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::get('/api/notifications', [NotificationController::class, 'index']);
         Route::post('/api/notifications/read', [NotificationController::class, 'read']);
         Route::get('/api/requests', [RequestController::class, 'index']);
+        Route::get('/api/requests/find', RequestFindController::class); // Find, the phone egg and page search (slice 29)
         Route::get('/api/requests/{id}', [RequestDetailController::class, 'show'])->whereNumber('id');
         Route::get('/api/requests/{id}/history', [RequestDetailController::class, 'history'])->whereNumber('id');
         // The proof photos (slice 4d-2): the list, and the file itself

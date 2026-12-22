@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import { stopPulse } from './pulse.js';
 import { bell } from './bell.js';
+import { finder, lookup } from './find.js';
 import './scrollbar.js';
 
 /*
@@ -77,10 +78,22 @@ Alpine.data('shell', () => ({
     // page search (the pill at the top, with the sidebar): the pages that match what was typed, in nav order
     palQ: '',
     palI: 0,
+    reqs: [], // requests that match what was typed (slice 29), listed under the pages: up to 5
+    askReqs: null,
 
     get palList() {
         const q = this.palQ.trim().toLowerCase();
         return this.pages.filter((p) => !q || p.label.toLowerCase().includes(q));
+    },
+
+    palType() {
+        this.palI = 0;
+        const q = this.palQ.trim();
+        if (q && this.me?.find) this.askReqs(q);
+        else {
+            this.askReqs.stop(); // a search still on its way
+            this.reqs = [];
+        }
     },
 
     openPalette() {
@@ -88,20 +101,22 @@ Alpine.data('shell', () => ({
         if (d.open) return;
         this.palQ = '';
         this.palI = 0;
+        this.reqs = [];
         d.showModal();
         this.$refs.palq.focus();
     },
 
     palKey(e) {
-        const n = this.palList.length;
+        const pages = this.palList.length;
+        const n = pages + this.reqs.length;
         if (/^Arrow(Up|Down)$/.test(e.key) && n) {
             e.preventDefault();
             this.palI = (this.palI + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
-            this.$nextTick(() => this.$refs.pal.querySelector('[aria-selected]')?.scrollIntoView({ block: 'nearest' }));
-        } else if (e.key === 'Enter' && this.palList[this.palI]) {
+            this.$nextTick(() => this.$refs.pal.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
+        } else if (e.key === 'Enter' && this.palI < n) {
             e.preventDefault();
             this.$refs.pal.close();
-            dispatchEvent(new CustomEvent('go', { detail: this.palList[this.palI].url }));
+            dispatchEvent(new CustomEvent('go', { detail: this.palI < pages ? this.palList[this.palI].url : `/requests/${this.reqs[this.palI - pages].id}` }));
         }
     },
 
@@ -141,6 +156,7 @@ Alpine.data('shell', () => ({
 
     async init() {
         this.key = this.$root.dataset.k;
+        this.askReqs = lookup((items) => (this.reqs = this.palQ.trim() ? items.slice(0, 5) : []));
         const field = (e) => e.target.closest('input:not([type=checkbox],[type=radio],[type=button],[type=submit]), textarea, select');
         addEventListener('focusin', (e) => (this.typing = !!field(e)));
         addEventListener('focusout', () => (this.typing = false));
@@ -309,5 +325,6 @@ Alpine.data('shell', () => ({
     },
 }));
 
+Alpine.data('finder', finder);
 Alpine.store('bell', bell);
 Alpine.start();

@@ -41,6 +41,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `POST /api/customers` (only "Add a new customer" on the filing form) | 1 | new: insert + log. Existing: failed insert + select | 3 |
 | `POST /api/requests` | 1 | insert request + event. A DR already filed: failed insert + select its ticket | 3 |
 | `GET /api/requests` | 1 | counts per stage (and matches for the search, and "Needs you" via `?stage=me`) 1, one page of 10 (sorted, filtered) 1; scoped to the user's own requests without `requests.every` | 3 |
+| `GET /api/requests/find?q=` (Find, slice 29) | 1 | up to 8 matches with the "needs you" flag and order in one select, scoped as the list is | 2 (3 on a cold role cache) |
 | `GET /api/requests/{id}` | 1 | the request joined with customer and specialist 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |
 | `GET /api/requests/{id}/history` | 1 | visibility and Previous / Next position in one query 1, the events 1 | 3 (2 for a hidden id: 404) |
 | `POST /api/requests/{id}/review` | 1 | one guarded update (stage, who may see it, endorser) 1, event 1. Refused: update 0 rows + 1 read | 3 |
