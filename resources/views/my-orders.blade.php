@@ -56,47 +56,52 @@
                 <p class="err pad" role="alert" x-show="err" x-text="err"></p>
             </div>
 
-            <dialog class="ocm" x-ref="card" @click="$event.target === $el && $el.close()" aria-label="Order">
+            {{-- The order card as a shop receipt (user's OK 2026-12-23): torn paper, receipt type, a status stamp, a barcode drawn from the number --}}
+            <dialog class="ocm" x-ref="card" @click="$event.target === $el && $el.close()" aria-label="Order receipt">
                 <template x-if="o">
-                    <div>
-                        <div class="mhd">
-                            <b x-text="'Order ' + o.name"></b>
-                            <button class="rnd" type="button" @click="$refs.card.close()" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-                        </div>
-                        <div class="ocd">
-                            <p class="row"><span class="st" :class="o.state === 'way' ? 's-logistics' : 's-review'" x-text="o.state === 'way' ? 'On the way' : 'Packing'"></span><span class="mute" x-text="'Placed ' + time(o.placed_at)"></span></p>
-                            <ol class="otl">
-                                <template x-for="(s, n) in steps(o)" :key="n">
-                                    <li :class="n < o.at ? 'on' : n === o.at ? 'now' : ''"><b x-text="s[0]"></b><small x-text="s[1]"></small></li>
-                                </template>
-                            </ol>
-                            <table class="oit">
-                                <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
-                                <tbody>
-                                    <template x-for="(it, n) in o.items" :key="n">
-                                        <tr><td x-text="it.title"></td><td class="num" x-text="it.qty"></td><td class="num" x-text="peso(it.price)"></td><td class="num" x-text="peso(it.amount)"></td></tr>
-                                    </template>
-                                </tbody>
-                                <tfoot>
-                                    <tr><th colspan="3">Subtotal</th><td class="num" x-text="peso(o.subtotal)"></td></tr>
-                                    <tr x-show="o.discounts !== '0.00'"><th colspan="3"><span x-text="o.codes.length ? 'Voucher ' : 'Discount'"></span><span class="ids" x-text="o.codes.join(', ')"></span></th><td class="num" x-text="'−' + peso(o.discounts)"></td></tr>
-                                    <tr class="tot"><th colspan="3">Total</th><td class="num" x-text="peso(o.total)"></td></tr>
-                                </tfoot>
-                            </table>
-                            <template x-if="o.request">
-                                <div class="stack">
-                                    <div class="say2 ok"><b>Problem reported</b><p x-text="o.request.ticket + ', ' + o.request.pcs + (o.request.pcs === 1 ? ' pc ' : ' pcs ') + o.request.issue.toLowerCase() + '.'"></p></div>
-                                    <a class="btn alt" :href="'/my-requests/' + o.request.id" x-text="'Open ' + o.request.ticket"></a>
-                                </div>
+                    <div class="rcw">
+                        <button class="rcx" type="button" @click="$refs.card.close()" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                        <article class="rc" :aria-label="'Order ' + o.name">
+                            <header class="rch">
+                                <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>
+                                <b>BF EGG RESELLER</b>
+                                <small>Official order receipt</small>
+                            </header>
+                            <hr class="cut">
+                            <p class="kv"><span>Order</span><i></i><b x-text="o.name"></b></p>
+                            <p class="kv"><span>Placed</span><i></i><span x-text="time(o.placed_at)"></span></p>
+                            <p class="kv"><span>Payment</span><i></i><span x-text="o.paid ? 'Paid' : 'Not yet'"></span></p>
+                            <p class="kv" x-show="who"><span>Customer</span><i></i><span x-text="who"></span></p>
+                            <hr class="cut">
+                            <template x-for="(s, n) in steps(o)" :key="n">
+                                <p class="kv tr" :class="n < o.at ? 'ok' : n === o.at ? 'now' : 'no'"><span x-text="(n < o.at ? '[✓] ' : n === o.at ? '[▸] ' : '[ ] ') + s[0]"></span><i></i><span x-text="s[1]"></span></p>
                             </template>
-                            <template x-if="!o.request && o.can_report">
-                                <div class="stack">
-                                    <a class="btn" :href="report(o)">Report a problem</a>
-                                    <p class="mute">We fill in the order number for you.</p>
-                                </div>
+                            <hr class="cut">
+                            <template x-for="(it, n) in o.items" :key="n">
+                                <div class="rci"><b x-text="it.title"></b><p class="kv"><span x-text="it.qty + ' × ' + num(it.price)"></span><i></i><span x-text="num(it.amount)"></span></p></div>
                             </template>
-                            <p class="mute" x-show="!o.request && !o.fulfilled_at">You can report a problem once it ships.</p>
-                        </div>
+                            <hr class="cut">
+                            <p class="kv"><span>Subtotal</span><i></i><span x-text="num(o.subtotal)"></span></p>
+                            <p class="kv vc" x-show="o.discounts !== '0.00'"><span x-text="o.codes.length ? 'Voucher ' + o.codes.join(', ') : 'Discount'"></span><i></i><span x-text="'−' + num(o.discounts)"></span></p>
+                            <hr class="dbl">
+                            <p class="rct"><span>Total</span><b x-text="peso(o.total)"></b></p>
+                            <p class="save" x-show="o.codes.length && o.discounts !== '0.00'" x-text="'★ You saved ' + peso(o.discounts) + ' with your voucher ★'"></p>
+                            <p class="stamp" :class="o.state" aria-hidden="true"><span x-text="o.state === 'way' ? 'On the way' : 'Packing'"></span><small x-text="o.state === 'way' ? 'Shipped ' + time(o.fulfilled_at) : o.paid ? 'Paid, being packed' : 'Order placed'"></small></p>
+                            <hr class="cut">
+                            <footer class="rcf">
+                                <b>Thank you, suki!</b>
+                                <span x-text="units(o)"></span>
+                                <svg class="bars" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true" x-html="bars(o.name)"></svg>
+                                <small x-text="o.name"></small>
+                            </footer>
+                        </article>
+                        <template x-if="o.request">
+                            <div class="rca ok"><p>Problem reported<small x-text="o.request.ticket + ', ' + o.request.pcs + (o.request.pcs === 1 ? ' pc ' : ' pcs ') + o.request.issue.toLowerCase() + '.'"></small></p><a class="btn alt" :href="'/my-requests/' + o.request.id" x-text="'Open ' + o.request.ticket"></a></div>
+                        </template>
+                        <template x-if="!o.request && o.can_report">
+                            <div class="rca"><p>Eggs broken or missing?<small>We fill in the order number for you.</small></p><a class="btn" :href="report(o)">Report a problem</a></div>
+                        </template>
+                        <p class="rca mute" x-show="!o.request && !o.fulfilled_at">You can report a problem once it ships.</p>
                     </div>
                 </template>
             </dialog>

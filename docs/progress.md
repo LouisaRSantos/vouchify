@@ -387,6 +387,13 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     column is `utf8mb4_bin` on MariaDB (JSON), so a plain LIKE was case-sensitive there ("brown eggs" 0, "Brown Eggs" 302): it compares in lower
     case. Live on the local MariaDB (6 to 34 ms, 1 statement after auth). Tests: `MyOrdersTest` +2; 737 pass, pint passes. Checked in headless Edge
     (desktop and 390 px phone dark: box, a match, counts following it, no match); no console errors.
+  - [x] 34r. The order card as a receipt (done 2026-12-23, the user's OK on the sample `order-receipt-sample.html`, "keep suki and BF EGG
+    RESELLER"): `my-orders.blade.php`, `my-orders.js` (`steps` with dates, `units`, `bars`, `num`, `short`; opening again replays the print),
+    `my-orders.css` (the old `.ocd` / `.otl` / `.oit` card rules gone), and `customer` (the name, or the previewed customer's) on
+    `GET /api/my/orders` (no new query; still 2). Look in `docs/design.md`, Orders. Tests: `MyOrdersTest` +2 assertions; 737 pass, pint passes.
+    Checked in headless Edge, desktop and 390 px phone, light and dark: on the way with a voucher, packing, not paid, problem reported, Report a
+    problem, 4 items, the tester's preview; no console errors. **Caught:** the shared phone rule made every dialog a bottom sheet, which pinned the
+    slip to the left and the bottom: `dialog.ocm` opts out on a phone.
   - A list of the customer's orders (All, On the way, Delivered) with a four-step progress and total, and an order card (timeline, items, subtotal,
     voucher used, total, DR number). **Report a problem** on a delivered order opens the filing form with the DR and delivery date filled in.
   - Shopify gives only recent orders to this app (no `read_all_orders`, `docs/shopify.md`) and DR numbers come from BOS. Needs: where orders are read

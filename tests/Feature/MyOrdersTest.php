@@ -133,7 +133,9 @@ class MyOrdersTest extends TestCase
         $this->setting('preview_customer', 'gabriel@example.com');
         $this->acting($tester)->postJson('/api/my/preview', ['on' => true])->assertOk();
 
-        $this->assertSame(['CRS45500'], array_column($this->acting($tester)->getJson('/api/my/orders?q=CRS')->json('orders'), 'name'));
+        $res = $this->acting($tester)->getJson('/api/my/orders?q=CRS');
+        $this->assertSame(['CRS45500'], array_column($res->json('orders'), 'name'));
+        $this->assertSame($real->name, $res->json('customer')); // the receipt's Customer line names the previewed customer
     }
 
     public function test_a_customer_with_no_shopify_id_has_no_orders_for_one_query(): void
@@ -142,6 +144,7 @@ class MyOrdersTest extends TestCase
         $this->order('CRS1', ['shopify_customer_id' => null]);
 
         $this->assertSame([], $this->orders($c, 1));
+        $this->assertSame($c->name, $this->acting($c)->getJson('/api/my/orders')->json('customer'));
     }
 
     public function test_staff_reach_neither_the_page_nor_the_list_and_never_see_the_tab(): void

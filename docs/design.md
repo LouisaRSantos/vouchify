@@ -364,10 +364,16 @@ once; the filters and the card work on that answer). The prototype's `ordPage`, 
 way to report broken or missing eggs."), a card "Your orders" with All / On the way / Delivered and counts; a row is "Order CRS…" (opens the card),
 "Dec 21, 2026, 2 items" (one item: "Title × qty", Shopify units, never pieces), four dots and a line ("Placed", "Paid, being packed", "Shipped Dec 22",
 plus ", problem reported on RTV-…"), the total, a chevron, and the coral "Eggs broken or missing? **Report a problem**" box while it may report.
-The card is a dialog (a bottom sheet on a phone): the `.mhd` header "Order CRS…", the chip (Packing / On the way) and "Placed …", the four steps with
-their times (Packed has none: Shopify gives no paid time), the items table (Item, Qty, Price, Amount), Subtotal, "Voucher CODE" or "Discount", Total,
-then "Problem reported" with **Open RTV-…**, or **Report a problem** with "We fill in the order number for you.", or "You can report a problem once it
-ships." **Search** (slice 34s, user's OK 2026-12-23): past 8 orders the card's "Your orders" title becomes the Requests list's `.find` box, "Search order, item or voucher" (a phone puts the filters on their own line under it); typing asks the server again after 0.3 s, the counts follow the matches, and none shows "No orders match “…”." Not shown until slice 34c: the DR number and a Delivered date (the Delivered filter stays at 0). `#CRS…` in the address opens that card.
+The card is a shop receipt (slice 34r, user's OK 2026-12-23; `.rc` in `my-orders.css`), a dialog centred on desktop and phone alike (not the phone bottom
+sheet). A strip of paper with torn zigzag ends, printed out top to bottom when it opens; the paper keeps its own cream colours and dark ink in dark mode.
+Receipt type is the system monospace; "BF EGG RESELLER", Total and "Thank you, suki!" stay Anybody. Top to bottom: the mark, "BF EGG RESELLER",
+"Official order receipt"; Order, Placed, Payment and Customer (the previewed customer in a preview) on dotted leaders; the four steps as `[✓]` done
+(orange), `[▸]` now (blue), `[ ]` still to come (faded), with their dates (Packed shows Paid / Not yet: Shopify gives no paid time); each item, then
+"qty × price …… amount"; Subtotal, "Voucher CODE" or "Discount" in green; a double rule and the Total; "★ You saved ₱X with your voucher ★" when a
+voucher was used; a tilted rubber stamp (blue "On the way" with the ship time, orange "Packing") that thumps on after the paper; "Thank you, suki!",
+items and units, and a barcode drawn from the order number. The round close button sits on the paper's top right corner. Under the paper, a box rises in:
+"Problem reported" with **Open RTV-…**, or "Eggs broken or missing?" with **Report a problem** ("We fill in the order number for you."; stacked with a
+full-width button on a phone), or "You can report a problem once it ships." **Search** (slice 34s, user's OK 2026-12-23): past 8 orders the card's "Your orders" title becomes the Requests list's `.find` box, "Search order, item or voucher" (a phone puts the filters on their own line under it); typing asks the server again after 0.3 s, the counts follow the matches, and none shows "No orders match “…”." Not shown until slice 34c: the DR number and a Delivered date (the Delivered filter stays at 0). `#CRS…` in the address opens that card.
 The customer's phone bar has four tabs (Home, Orders, the File egg, Requests, Vouchers) and keeps the avatar in the top bar (`#app.metab` hides it
 only when a Me tab is there).
 

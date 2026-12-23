@@ -33,7 +33,7 @@ class MyOrderController extends Controller
         $customerId = $preview['id'] ?? $me->id;
         $shopifyId = $preview ? $preview['shopify'] : $me->shopify_customer_id;
         if ($shopifyId === null) {
-            return response()->json(['orders' => []]);
+            return response()->json(['orders' => [], 'customer' => $preview['name'] ?? $me->name]);
         }
 
         // the request on each order: the newest of the customer's own that is not closed (the prototype's reqOf)
@@ -65,7 +65,8 @@ class MyOrderController extends Controller
         $canFile = ! $preview && Route::has('my.file') && $me->hasPermission('requests.add'); // never as the previewed customer
         $types = $rows->contains(fn ($o) => $o->rid) ? array_column(IssueType::cached(), 'name', 'id') : []; // only when a request shows
 
-        return response()->json(['orders' => $rows->map(fn ($o) => self::row($o, $types, $canFile, $since))->values()]);
+        // `customer`: the name on the receipt (the previewed customer's in a preview); no query
+        return response()->json(['orders' => $rows->map(fn ($o) => self::row($o, $types, $canFile, $since))->values(), 'customer' => $preview['name'] ?? $me->name]);
     }
 
     /** @param array<int, string> $types issue type names by id */

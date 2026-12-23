@@ -1,6 +1,6 @@
 /*
- * The customer's Orders (slice 34b): the prototype's `.ord` rows and order card (`.ocd`, `.otl`, `.oit`). The rows, dots and remark box are
- * the Requests list's (my-requests.css); the card's header is the request pop-up's `.mhd` shape.
+ * The customer's Orders (slice 34b): the prototype's `.ord` rows, and the order card drawn as a shop receipt (`.rc`, slice 34r). The rows, dots and
+ * remark box are the Requests list's (my-requests.css).
  */
 .ord li { grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) 6.5rem auto; }
 .ord .rqw small { font-size: 0.875rem; }
@@ -12,61 +12,125 @@
 
 .cap h2 { margin: 0; font-size: 1rem; }
 
-/* the order card */
-dialog.ocm { width: min(40rem, calc(100vw - 1.5rem)); padding: 0; container-type: inline-size; }
-dialog.ocm::backdrop { background: #2b1a0db8; }
+/* the order card: a shop receipt (user's OK 2026-12-23). The paper keeps its own light colours in dark mode, like a real slip under a lamp.
+   Receipt type is the system monospace; the shop name and total keep Anybody. */
+dialog.ocm { width: min(26rem, calc(100vw - 1.5rem)); max-height: none; padding: 0; overflow: visible; background: none; box-shadow: none; }
+dialog.ocm::backdrop { background: light-dark(#2b1a0db8, #0b0704e6); }
 
-.ocm .mhd {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.7rem 1rem 0.7rem 1.5rem;
-    border-bottom: 1px solid var(--line);
-    background: var(--sheet);
+.rcw { position: relative; display: grid; gap: 0.8rem; }
+
+.rc {
+    --z: 14px;
+    --pi: #2b1a0d;
+    --pf: #7d6a5b;
+    --pr: #2b1a0d40;
+    max-height: calc(100dvh - 9rem);
+    overflow: auto;
+    padding: 1.9rem 1.6rem 2.1rem;
+    background: light-dark(#fffdf7, #f4ecdf);
+    color: var(--pi);
+    font: 0.86rem/1.55 ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+    filter: drop-shadow(0 1.2rem 1.6rem #0007);
+    mask:
+        conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--z) 51% repeat-x,
+        conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--z) 51% repeat-x;
+    scrollbar-width: none;
+    animation: rc-feed 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.rc p { margin: 0; }
+
+@keyframes rc-feed {
+    from { clip-path: inset(0 0 100% 0); translate: 0 -1.5rem; }
+    to { clip-path: inset(0); translate: 0 0; }
 }
 
-.ocm .mhd > b { flex: 1; overflow-wrap: anywhere; font-family: var(--disp); font-size: 1rem; font-stretch: 112%; font-weight: 800; }
+.rcx { position: absolute; top: -0.6rem; right: -0.6rem; z-index: 2; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: #2b1a0d; color: #fff; box-shadow: 0 0.4rem 1rem #0006; }
 
-.ocm .rnd { display: grid; flex: none; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--soft); transition: background-color 0.2s ease-in-out; }
-.ocm .rnd:hover { background: light-dark(#ffe3ba, #5a3a12); }
+.rch { display: grid; justify-items: center; gap: 0.2rem; text-align: center; }
+.rch svg { width: 3rem; height: 3rem; }
+.rch b { font: 800 1.15rem/1.1 var(--disp); font-stretch: 125%; letter-spacing: 0.04em; }
+.rch small { color: var(--pf); font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; }
 
-.ocd { display: grid; gap: 1.1rem; padding: 1.1rem 1.5rem 1.5rem; }
-.ocd .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0; }
-.ocd .mute { margin: 0; color: var(--mute); }
-.ocd .stack { display: grid; gap: 0.7rem; }
-.ocd .say2 p { margin: 0.2rem 0 0; }
+.rc .cut { margin: 0.9rem 0; border: 0; border-top: 2px dashed var(--pr); }
+.rc .dbl { margin: 0.7rem 0; border: 0; border-top: 3px double var(--pi); }
 
-.otl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
-.otl li { display: grid; padding-top: 0.5rem; border-top: 0.35rem solid light-dark(#eee5da, #46362a); border-radius: 0.2rem; }
-.otl .on { border-color: #ff9a00; }
-.otl .now { border-image: linear-gradient(90deg, #ff9a00 50%, light-dark(#ffdca8, #6b4713) 50%) 1; }
-.otl b { font-size: 0.9375rem; }
-.otl small { color: var(--mute); font-size: 13px; }
+/* a label, dots, a value */
+.rc .kv { display: flex; align-items: baseline; gap: 0.5rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.rc .kv > :first-child { flex: none; }
+.rc .kv > :last-child { text-align: right; }
+.rc .kv i { flex: 1; min-width: 1rem; border-bottom: 2px dotted var(--pr); translate: 0 -0.3rem; }
+.rc .tr { padding: 0.1rem 0; font-weight: 700; }
+.rc .tr.ok { color: #c56a00; }
+.rc .tr.now { color: #2f6fb0; }
+.rc .tr.no { color: var(--pf); font-weight: 400; }
+.rc .vc { color: #2f7d32; }
 
-.oit { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
-.oit th, .oit td { padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--line); text-align: left; }
-.oit thead th { color: var(--mute); font-size: 0.8125rem; font-weight: 600; }
-.oit .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.oit tfoot th { font-weight: 600; }
-.oit tfoot tr:not(.tot) > * { border-bottom: 0; padding-block: 0.3rem; }
-.oit .tot > * { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 800; }
-.oit .ids { font-family: ui-monospace, monospace; font-size: 0.8125rem; }
+.rci { padding: 0.35rem 0; }
+.rci b { display: block; }
+.rci .kv { padding-left: 1.1rem; color: var(--pf); text-transform: none; }
+.rci .kv > :last-child { color: var(--pi); }
+
+.rct { display: flex; justify-content: space-between; align-items: baseline; font: 800 1.5rem/1.2 var(--disp); font-variant-numeric: tabular-nums; }
+.rct span { font-size: 1rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.rc .save { margin-top: 0.4rem; padding: 0.25rem 0.5rem; border: 1.5px dashed #2f7d32; border-radius: 0.4rem; color: #2f7d32; font-weight: 700; text-align: center; }
+
+/* the rubber stamp: thumps on after the paper is out */
+.rc .stamp {
+    width: max-content;
+    max-width: 100%;
+    margin: 1.1rem auto 0.2rem;
+    padding: 0.25rem 0.7rem;
+    border: 3px solid currentColor;
+    border-radius: 0.45rem;
+    color: #c56a00;
+    font: 800 1rem/1.1 var(--disp);
+    font-stretch: 120%;
+    letter-spacing: 0.08em;
+    text-align: center;
+    text-transform: uppercase;
+    rotate: -9deg;
+    opacity: 0.82;
+    mix-blend-mode: multiply;
+    mask: repeating-radial-gradient(circle at 30% 40%, #000 0 2px, #000c 2px 3px, #000 3px 5px);
+    animation: rc-thump 0.35s 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.rc .stamp.way { color: #2f6fb0; }
+.rc .stamp small { display: block; font: 700 0.62rem/1.2 ui-monospace, Consolas, monospace; letter-spacing: 0.06em; }
+
+@keyframes rc-thump {
+    from { scale: 1.8; opacity: 0; }
+    to { scale: 1; opacity: 0.82; }
+}
+
+.rcf { display: grid; justify-items: center; text-align: center; color: var(--pf); }
+.rcf b { color: var(--pi); font: 800 0.95rem/1.3 var(--disp); font-stretch: 120%; letter-spacing: 0.1em; }
+.rcf .bars { width: 78%; height: 3rem; margin: 0.8rem 0 0.2rem; fill: var(--pi); }
+.rcf small { color: var(--pi); letter-spacing: 0.35em; }
+
+/* below the paper: Report a problem, or the request already filed */
+.rca { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin: 0; padding: 0.75rem 0.8rem 0.75rem 1.1rem; border-radius: 1rem; background: light-dark(#fff0f2, #3a2226); color: var(--ink); animation: rc-rise 0.4s 0.75s both; }
+.rca.ok { background: light-dark(#e8f3e6, #1f3320); }
+.rca.mute { justify-content: center; background: var(--sheet); color: var(--mute); }
+.rca p { margin: 0; font-weight: 600; line-height: 1.3; }
+.rca small { display: block; font-size: 0.8rem; font-weight: 500; opacity: 0.75; }
+.rca .btn { flex: none; margin: 0; }
+
+@keyframes rc-rise { from { opacity: 0; translate: 0 0.6rem; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .rc, .rc .stamp, .rca { animation: none; }
+}
 
 @container (max-width: 560px) {
     .ord li { grid-template-columns: minmax(0, 1fr) auto auto; }
     .ord .rqp { grid-column: 1 / -1; order: 2; }
     .ord .orp { order: 3; }
-    .otl { gap: 0.25rem; }
-    .otl b { font-size: 13px; }
-    .ocd { padding: 1rem 1.1rem 1.3rem; }
-    .oit { font-size: 0.875rem; }
-    .oit th, .oit td { padding-inline: 0.25rem; }
 }
 
 @media (max-width: 600px) {
-    dialog.ocm { width: 100vw; max-height: 94dvh; }
-    .ocm .mhd { padding-left: 1.1rem; }
+    /* not the phone bottom sheet (shell.css): the slip floats in the middle, its own feed animation brings it in */
+    dialog.ocm { inset: 0 !important; width: calc(100vw - 1.5rem); max-width: none; max-height: none !important; margin: auto; border-radius: 0; padding-bottom: 0; transform: none !important; }
+    .rc { max-height: calc(100dvh - 9.5rem); padding: 1.8rem 1.2rem 2rem; }
+    .rcx { right: 0; }
+    .rca { flex-direction: column; align-items: stretch; padding: 0.9rem; text-align: center; }
 }

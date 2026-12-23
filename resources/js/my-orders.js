@@ -17,6 +17,7 @@ Alpine.data('myOrders', () => ({
     of: '', // the filter: '', 'open' or 'delivered'
     segs: [['', 'All'], ['open', 'On the way'], ['delivered', 'Delivered']],
     o: null, // the order on the card
+    who: '', // the customer's name for the receipt (the previewed one in a preview)
     err: '',
     q: '',
     many: false, // more than 8 orders: the search box shows (decided on the first answer, so a search never hides it)
@@ -38,6 +39,7 @@ Alpine.data('myOrders', () => ({
         if (seq !== this.seq || !r) return;
         this.err = r.ok ? '' : 'Could not load your orders. Reload the page.';
         this.orders = r.ok ? r.data.orders : (this.orders ?? []);
+        if (r.ok) this.who = r.data.customer ?? '';
     },
 
     search() {
@@ -53,9 +55,13 @@ Alpine.data('myOrders', () => ({
         return this.fit(this.of);
     },
 
+    // a fresh receipt each time, so it prints again (the animation runs when the paper is drawn)
     open(o) {
-        this.o = o;
-        this.$nextTick(() => this.$refs.card.showModal());
+        this.o = null;
+        this.$nextTick(() => {
+            this.o = o;
+            this.$nextTick(() => this.$refs.card.showModal());
+        });
     },
 
     // "Ordinary White Eggs - Medium 30s (Iloilo) × 25", or "3 items": Shopify's units, never pieces (docs/rules.md, Orders)
@@ -68,14 +74,32 @@ Alpine.data('myOrders', () => ({
         return o.request ? `${base}, problem reported on ${o.request.ticket}` : base;
     },
 
-    // the card's four steps: name and the time under it (Packed has none: Shopify gives no paid time)
+    // the receipt's four tracking lines: name and what goes after the dots (Packed has no time: Shopify gives no paid time)
     steps(o) {
         return [
-            ['Placed', this.time(o.placed_at)],
-            ['Packed', o.at === 1 ? 'Now' : ''],
-            ['On the way', o.fulfilled_at ? this.time(o.fulfilled_at) : ''],
-            ['Delivered', ''],
+            ['Placed', this.short(o.placed_at)],
+            ['Packed', o.paid ? 'Paid' : 'Not yet'],
+            ['On the way', o.fulfilled_at ? this.time(o.fulfilled_at) : 'Not yet'],
+            ['Delivered', 'Not yet'], // the BOS date, slice 34c
         ];
+    },
+
+    // "4 items · 70 units": Shopify's units, never pieces or trays (docs/rules.md, Orders)
+    units(o) {
+        const n = o.items.reduce((a, it) => a + it.qty, 0);
+        return `${o.items.length} ${o.items.length === 1 ? 'item' : 'items'} · ${n} ${n === 1 ? 'unit' : 'units'}`;
+    },
+
+    // a barcode drawn from the order number: looks only, nobody scans it
+    bars(name) {
+        let seed = [...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 2147483648, 7);
+        const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+        let svg = '';
+        for (let x = 0, w; x < 200; x += w + 1) {
+            w = 1 + Math.floor(rnd() * 3.2);
+            if (rnd() > 0.38) svg += `<rect x="${x}" width="${w}" height="40"/>`;
+        }
+        return svg;
     },
 
     report(o) {
@@ -83,6 +107,8 @@ Alpine.data('myOrders', () => ({
     },
 
     peso: (v) => '₱' + money.format(Number(v)),
+    num: (v) => money.format(Number(v)),
+    short: (iso) => new Date(iso).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }),
     day: (iso) => new Date(iso).toLocaleDateString('en-PH', DAY),
     time: (iso) => new Date(iso).toLocaleString('en-PH', TIME),
 }));
