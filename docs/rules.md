@@ -385,7 +385,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `source = import`; `erp_status` stays `pending`), never mailed. Unknown customers are created (Shopify ID as text, left empty when
   another customer has it); unknown AS and approver emails become inactive users (roles Account Specialist and Logistics, activated
   in slice 14). A row with no ticket or a bad email is skipped and counted. The old photo links stay in the `imported` event until
-  slice 12c copies them (planned, not built: `docs/progress.md`). Issue types are the sheet's: Returned breakages, Un-served, Wrong SKU delivered, Underweight, Others
+  slice 12c shows them from Google Drive (planned, not built: `docs/progress.md`). Issue types are the sheet's: Returned breakages, Un-served, Wrong SKU delivered, Underweight, Others
   (`breakages` switched off, not deleted).
 - Sync (slice 12b-2, user's decisions 2026-12-21): job `SyncSheetRequests`, scheduler every 15 minutes, runs the same importer. Off until
   `php artisan vouchify:set-setting sheet_sync_on on` (default off; 1 query and no Google call while off). A run that created or
