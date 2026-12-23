@@ -25,9 +25,10 @@
                 <h1 x-text="heading">&nbsp;</h1>
                 <p class="lead" x-show="!ready && lead" x-cloak x-text="lead"></p>
                 <p class="hv" x-show="ready" x-cloak><b x-text="peso(readyAmt)"></b><span>ready to spend</span></p>
-                {{-- Track the request being checked, else File a request (only for a customer who may file, me.file); See all vouchers once there are any --}}
-                <div class="row" x-show="(!ready && wait) || me?.file || hasVouchers" x-cloak>
-                    <a class="btn" x-show="(!ready && wait) || me?.file" x-cloak :href="!ready && wait ? '/my-requests/' + wait.id : me?.file" x-text="!ready && wait ? 'Track ' + wait.ticket : 'File a request'"></a>
+                {{-- Fix the request sent back (its screen carries the remarks and Fix and resend), else Track the request being checked, else File a
+                     request (only for a customer who may file, me.file); See all vouchers once there are any --}}
+                <div class="row" x-show="(!ready && (fixing || wait)) || me?.file || hasVouchers" x-cloak>
+                    <a class="btn" x-show="(!ready && (fixing || wait)) || me?.file" x-cloak :href="mainReq ? '/my-requests/' + mainReq.id : me?.file" x-text="!ready && fixing ? 'Fix ' + fixing.ticket : !ready && wait ? 'Track ' + wait.ticket : 'File a request'"></a>
                     <a class="btn alt" x-show="hasVouchers" x-cloak href="/my-vouchers">See all vouchers</a>
                 </div>
             </div>

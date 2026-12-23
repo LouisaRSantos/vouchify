@@ -81,16 +81,33 @@ Alpine.data('customerHome', () => ({
         return this.data?.progress.find((r) => r.stage !== 'returned') ?? null;
     },
 
+    // the request sent back to the customer: the newest returned one (they come first). With no voucher to crack, it is the heading
+    // (the user's choice, 2026-12-23): "RTV-… needs a fix", the staff's remarks under it, and Fix RTV-… opening that request
+    get fixing() {
+        return this.data?.progress.find((r) => r.stage === 'returned') ?? null;
+    },
+
+    // the request the hero's main button opens: the one to fix, else the one being checked (none while a voucher is ready)
+    get mainReq() {
+        return this.ready ? null : (this.fixing ?? this.wait);
+    },
+
     get heading() {
         if (!this.data) return '';
         if (this.ready) return `${this.ready} voucher${this.ready > 1 ? 's' : ''} waiting in your egg`;
+        if (this.fixing) return this.needsYou > 1 ? `${this.needsYou} requests need a fix` : `${this.fixing.ticket} needs a fix`;
         return this.wait ? 'Your egg isn’t ready yet' : this.usedN ? 'Your egg is empty' : 'No vouchers yet';
     },
 
     get lead() {
         if (!this.data) return '';
         const w = this.wait;
+        const f = this.fixing;
         if (this.ready) return 'Crack it open to see every code you can still use.';
+        if (f) {
+            const say = f.remarks || 'Open it to see what to change, then send it again.';
+            return this.needsYou > 1 ? `${f.ticket}: ${say}` : say;
+        }
         if (w?.stage === 'approved') return `${w.ticket} is approved. Your voucher is being made and lands here.`;
         if (w) return `${w.ticket} is being checked by ${w.stage === 'endorsed' ? 'Logistics' : 'your account specialist'}. If it’s approved, your voucher lands here.`;
         return this.usedN
