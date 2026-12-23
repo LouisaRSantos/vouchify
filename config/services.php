@@ -43,6 +43,12 @@ return [
         'api_version' => env('SHOPIFY_API_VERSION', '2026-10'),
     ],
 
+    // BOS remittance-advice OData behind Azure API Management (read-only): po_no (the CRS number) gives the DR_Number. Jobs only.
+    'azure_ra' => [
+        'url' => env('AZURE_RA_BASE_URL'),
+        'key' => env('AZURE_SUBSCRIPTION_KEY'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

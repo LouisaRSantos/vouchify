@@ -188,21 +188,35 @@ class MyOrdersTest extends TestCase
         $this->assertSame([null, true], [$two['request'], $two['can_report']]);
     }
 
-    public function test_report_a_problem_follows_the_window_and_turns_off(): void
+    public function test_report_a_problem_counts_from_the_latest_delivery_and_turns_off(): void
     {
         $c = $this->customer();
-        $this->order('CRS7', ['fulfilled_at' => '2026-12-16 12:00:00']); // 7 days ago: still in
-        $this->order('CRS8', ['fulfilled_at' => '2026-12-16 11:59:00']); // just past 7 days
-        $this->order('CRS9', ['fulfilled_at' => '2025-12-01 12:00:00']); // a year ago
+        $this->order('CRS7', ['fulfilled_at' => '2026-11-01 12:00:00', 'delivered_on' => '2026-11-03', 'last_delivered_on' => '2026-12-16']); // a later part 7 days ago: in
+        $this->order('CRS8', ['fulfilled_at' => '2026-12-10 12:00:00', 'delivered_on' => '2026-12-15', 'last_delivered_on' => '2026-12-15']); // 8 days ago: out
+        $this->order('CRS9', ['fulfilled_at' => '2026-06-01 12:00:00']); // half a year ago, BOS never had it
+        $this->order('CRS10', ['fulfilled_at' => '2026-11-01 12:00:00']); // no delivery yet, still looked for (under 60 days): in
 
-        $this->assertSame(['CRS7' => true, 'CRS8' => false, 'CRS9' => false], array_column($this->orders($c), 'can_report', 'name'));
+        $this->assertSame(['CRS7' => true, 'CRS8' => false, 'CRS9' => false, 'CRS10' => true], array_column($this->orders($c), 'can_report', 'name'));
 
         $this->setting('report_window_on', false);
-        $this->assertSame(['CRS7' => true, 'CRS8' => true, 'CRS9' => true], array_column($this->orders($c), 'can_report', 'name'));
+        $this->assertSame(['CRS7' => true, 'CRS8' => true, 'CRS9' => true, 'CRS10' => true], array_column($this->orders($c), 'can_report', 'name'));
 
         $this->setting('report_window_on', true);
         $this->setting('report_window_days', 30);
-        $this->assertSame(['CRS7' => true, 'CRS8' => true, 'CRS9' => false], array_column($this->orders($c), 'can_report', 'name'));
+        $this->assertSame(['CRS7' => true, 'CRS8' => true, 'CRS9' => false, 'CRS10' => true], array_column($this->orders($c), 'can_report', 'name'));
+
+        $this->setting('report_window_days', 365);
+        $this->assertTrue(array_column($this->orders($c), 'can_report', 'name')['CRS9']); // never found: counted from the shipping
+    }
+
+    public function test_a_delivered_order_lights_all_four_steps_from_the_first_dr(): void
+    {
+        $c = $this->customer();
+        $this->order('CRS1', ['delivered_on' => '2026-12-22', 'last_delivered_on' => '2026-12-23']);
+
+        $o = $this->orders($c)[0];
+
+        $this->assertSame(['delivered', 4, '2026-12-22T00:00:00+08:00'], [$o['state'], $o['at'], $o['delivered_on']]);
     }
 
     public function test_no_report_button_when_the_customer_role_may_not_file(): void

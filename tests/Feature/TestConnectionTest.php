@@ -81,7 +81,7 @@ class TestConnectionTest extends TestCase
     {
         Queue::fake();
 
-        $this->as('admin')->postJson('/api/settings/connections/bos_api/test')->assertNotFound();
+        $this->as('admin')->postJson('/api/settings/connections/sheets/test')->assertNotFound();
 
         Queue::assertNothingPushed();
     }
@@ -143,7 +143,7 @@ class TestConnectionTest extends TestCase
         $admin = $this->as('admin');
         $admin->getJson('/api/settings'); // warms the role and settings caches
 
-        foreach (['usage', 'customers', 'items', 'sheet', 'orders'] as $key) {
+        foreach (['usage', 'customers', 'items', 'sheet', 'orders', 'drs'] as $key) {
             if ($key === 'sheet') {
                 $admin->putJson('/api/settings/sheet_sync_on', ['value' => true])->assertOk();
             }
@@ -151,7 +151,7 @@ class TestConnectionTest extends TestCase
             Queue::assertPushed(RunJobNow::class, fn ($j) => $j->key === $key);
         }
 
-        $this->assertSame(['usage', 'customers', 'items', 'sheet', 'orders'], ActivityLog::where('action', 'settings.job_requested')->orderBy('id')->get()->map(fn ($l) => $l->meta['job'])->all());
+        $this->assertSame(['usage', 'customers', 'items', 'sheet', 'orders', 'drs'], ActivityLog::where('action', 'settings.job_requested')->orderBy('id')->get()->map(fn ($l) => $l->meta['job'])->all());
         $this->assertSame(0, SyncRun::count()); // the page ran nothing
     }
 
@@ -185,6 +185,35 @@ class TestConnectionTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_the_delivery_check_is_refused_while_off(): void
+    {
+        Queue::fake();
+        $admin = $this->as('admin');
+        $admin->getJson('/api/settings');
+        $admin->putJson('/api/settings/drs_sync_on', ['value' => false])->assertOk();
+
+        $admin->postJson('/api/settings/jobs/drs/run')->assertStatus(422)->assertJsonPath('message', 'Turn the delivery check on first.');
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_the_bos_api_test_asks_for_one_order_and_the_card_follows_it_without_the_key(): void
+    {
+        config(['services.azure_ra' => ['url' => 'https://ra.example.test/Get', 'key' => 'test-key']]);
+        Http::fake(['ra.example.test/*' => Http::response([])]);
+
+        TestConnection::dispatchSync('bos_api');
+
+        $this->assertSame('done', SyncRun::where('type', 'test_bos_api')->sole()->status);
+        Http::assertSent(fn ($r) => str_contains(urldecode($r->url()), "po_no eq 'CRS0'") && $r->hasHeader('Ocp-Apim-Subscription-Key', 'test-key'));
+        $r = $this->as('admin')->getJson('/api/settings');
+        $r->assertJsonPath('connections.bos_api.last.status', 'done')->assertJsonPath('connections.bos_api.set', true);
+        $this->assertStringNotContainsString('test-key', $r->getContent());
+
+        config(['services.azure_ra.key' => null]);
+        $this->as('admin')->getJson('/api/settings')->assertJsonPath('connections.bos_api.set', false);
+    }
+
     public function test_run_now_on_the_order_sync_skips_the_wait_between_runs(): void
     {
         config(['services.shopify' => ['shop' => 'test-shop', 'client_id' => 'id', 'client_secret' => 'secret', 'api_version' => '2026-10']]);
@@ -215,7 +244,7 @@ class TestConnectionTest extends TestCase
     {
         $jobs = collect($this->as('admin')->getJson('/api/settings')->json('jobs'))->pluck('runnable', 'key')->all();
 
-        $this->assertSame(['check_dr' => false, 'voucher' => false, 'email' => false, 'cover' => false, 'usage' => true, 'customers' => true, 'items' => true, 'sheet' => true, 'orders' => true], $jobs);
+        $this->assertSame(['check_dr' => false, 'voucher' => false, 'email' => false, 'cover' => false, 'usage' => true, 'customers' => true, 'items' => true, 'sheet' => true, 'orders' => true, 'drs' => true], $jobs);
     }
 
     public function test_the_job_runs_the_real_one_and_it_records_its_own_run(): void

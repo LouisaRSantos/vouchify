@@ -6,7 +6,7 @@ import { call } from './http.js';
  * The customer's Orders (slice 34b, the prototype's ordPage, ordRow, orderCard). The Blade page carries no data; this reads
  * GET /api/my/orders (the server words nothing here: the rows are the copy SyncShopifyOrders keeps). The filters and the card work
  * on that answer, with no second request; a search (slice 34s, shown past 8 orders) asks again with ?q=. Loaded before shell.js.
- * Delivered comes from BOS in slice 34c: until then a shipped order stays "On the way" and the Delivered filter is empty.
+ * Delivered is the first DR BOS received (slice 34c, `delivered_on`); until the job finds one a shipped order stays "On the way".
  */
 const money = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // display only; the server does the sums
 const DAY = { month: 'short', day: 'numeric', year: 'numeric' };
@@ -70,7 +70,8 @@ Alpine.data('myOrders', () => ({
     },
 
     line(o) {
-        const base = o.state === 'way' ? 'Shipped ' + this.day(o.fulfilled_at).replace(/, \d+$/, '') : o.paid ? 'Paid, being packed' : 'Placed';
+        const base = o.state === 'delivered' ? 'Delivered ' + this.short(o.delivered_on)
+            : o.state === 'way' ? 'Shipped ' + this.short(o.fulfilled_at) : o.paid ? 'Paid, being packed' : 'Placed';
         return o.request ? `${base}, problem reported on ${o.request.ticket}` : base;
     },
 
@@ -80,7 +81,7 @@ Alpine.data('myOrders', () => ({
             ['Placed', this.short(o.placed_at)],
             ['Packed', o.paid ? 'Paid' : 'Not yet'],
             ['On the way', o.fulfilled_at ? this.time(o.fulfilled_at) : 'Not yet'],
-            ['Delivered', 'Not yet'], // the BOS date, slice 34c
+            ['Delivered', o.delivered_on ? this.short(o.delivered_on) : 'Not yet'], // the first DR BOS received (no time: BOS keeps the date only)
         ];
     },
 

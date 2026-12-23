@@ -68,9 +68,15 @@ Alpine.data('filing', (opt = {}) => ({
     failed: 0, // photos that did not upload
     full: 0, // egg tray: full trays before the one in view
     hit: [], // egg tray: the eggs marked on the one in view (0 to 29)
+    // "Which delivery?" (slice 34d, a customer only): the order's DRs from GET /api/my/orders/{name}/drs, asked 0.4 s after the order changes
+    drs: [],
+    other: false, // "Another DR": the typed field shows
+    ownDr: '', // Fix and resend: the request's own DR is not "already filed"
+    drTimer: 0,
 
     async init() {
         this.$watch('f.pcs', () => this.sync());
+        this.$watch('f.order', () => this.lookDrs());
         this.onPhone = () => (this.phone = PHONE.matches);
         PHONE.addEventListener('change', this.onPhone);
         this.$watch('wiz', (on) => dispatchEvent(new CustomEvent('wizard', { detail: on })));
@@ -128,9 +134,40 @@ Alpine.data('filing', (opt = {}) => ({
         this.locked = false;
         this.ticket = r.ticket;
         this.remarks = r.remarks ?? '';
+        this.ownDr = r.dr;
         this.f = { order: r.order ?? '', dr: r.dr, date: r.delivered, pcs: r.pcs, name: r.customer ?? '', email: r.email, issue: r.issue_id, as: r.specialist_id ?? '', notes: r.notes ?? '' };
         if (!this.mine) this.picked = { id: null, name: r.customer, email: r.email, store_code: null }; // already a customer; found again by email when sent
     },
+
+    // the order's DRs, once the typing stops; a DR typed earlier that is not on the list stays typed ("Another DR")
+    lookDrs() {
+        clearTimeout(this.drTimer);
+        const name = String(this.f.order ?? '').trim().replace(/^#/, '').toUpperCase();
+        if (!this.mine || !/^[A-Z0-9-]{3,20}$/.test(name)) return (this.drs = []);
+        this.drTimer = setTimeout(async () => {
+            const r = await call('GET', `/api/my/orders/${encodeURIComponent(name)}/drs`);
+            if (!r?.ok || String(this.f.order ?? '').trim().replace(/^#/, '').toUpperCase() !== name) return;
+            this.drs = r.data.drs.map((d) => ({ ...d, filed: d.filed && d.dr !== this.ownDr }));
+            this.other = !!this.f.dr && !this.drs.some((d) => d.dr === this.f.dr);
+            const free = this.drs.filter((d) => !d.filed);
+            if (!this.f.dr && free.length === 1) this.pickDr(free[0]);
+        }, 400);
+    },
+
+    // a picked DR fills the DR and BOS's date; the date stays editable (a different date never blocks, docs/rules.md)
+    pickDr(d) {
+        this.other = false;
+        this.f.dr = d.dr;
+        if (d.received) this.f.date = d.received;
+    },
+
+    typeDr() {
+        this.other = true;
+        this.f.dr = '';
+        this.$nextTick(() => document.getElementById('f-dr')?.focus());
+    },
+
+    drLine: (d) => (d.filed ? 'Already filed' : d.received ? 'Received ' + new Date(d.received + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date not in BOS yet'),
 
     reset() {
         const as = this.f.as;
@@ -337,7 +374,7 @@ Alpine.data('filing', (opt = {}) => ({
         const f = this.f, t = (x) => String(x ?? '').trim();
         return [
             [1, 'f-order', 'Enter the order reference, like CRS45500.', !t(f.order)],
-            [1, 'f-dr', 'Enter the DR number from your delivery receipt.', !t(f.dr)],
+            [1, this.drs.length && !this.other ? 'f-drs' : 'f-dr', this.drs.length && !this.other ? 'Pick the delivery, or type its DR number.' : 'Enter the DR number from your delivery receipt.', !t(f.dr)],
             [1, 'f-date', 'Pick the delivery date.', !f.date],
             [1, 'f-date', 'The delivery date cannot be in the future.', f.date > (this.opts?.today ?? '')],
             [2, 'f-pcs', 'Enter how many pcs, as a whole number.', !(Number.isInteger(+f.pcs) && +f.pcs > 0)],

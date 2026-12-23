@@ -7,6 +7,7 @@ use App\Jobs\RefreshShopifyCustomers;
 use App\Jobs\SendInvites;
 use App\Jobs\SendRequestEmails;
 use App\Jobs\SyncItems;
+use App\Jobs\SyncOrderDrs;
 use App\Jobs\SyncSheetRequests;
 use App\Jobs\SyncShopifyOrders;
 use App\Jobs\SyncVoucherUsage;
@@ -52,6 +53,10 @@ Schedule::job(new SyncSheetRequests)->name('sync-sheet-requests')->everyFifteenM
 // Shopify orders (docs/rules.md, Orders): copies new and changed orders for the customer's Orders page. Only reads Shopify. Wakes every
 // 15 minutes; the job itself waits `orders_sync_minutes` between runs and does nothing while `orders_sync_on` is off.
 Schedule::job(new SyncShopifyOrders)->name('sync-shopify-orders')->everyFifteenMinutes()->withoutOverlapping(10);
+
+// Order deliveries (slice 34c, docs/rules.md, Orders): the DRs behind each shipped order and their BOS received dates. Only reads. The job
+// picks what is due (3 days after shipping, every 6 hours, until complete or 60 days) and does nothing while `drs_sync_on` is off.
+Schedule::job(new SyncOrderDrs)->name('sync-order-drs')->hourly()->withoutOverlapping(30);
 
 // One delivery, one voucher (docs/rules.md, Covered): closes an RA request or a claim that the other one covers.
 Schedule::job(new CoverRaRequests)->name('cover-ra-requests')->everyMinute()->withoutOverlapping(10);

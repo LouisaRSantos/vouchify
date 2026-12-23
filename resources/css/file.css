@@ -79,6 +79,15 @@
 
 .seg label:has(:focus-visible) { outline: 3px solid var(--ink); }
 
+/* "Which delivery?" (slice 34d): one DR a row, its date under it; a filed one is faded and cannot be picked */
+.seg.drs { grid-template-columns: 1fr; }
+.seg.drs label { place-items: center start; padding: 0.55rem 0.9rem; text-align: left; }
+.seg.drs b { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.seg.drs small { margin: 0; }
+.seg.drs label:has(:checked) small { color: #2b1a0dcc; }
+.seg.drs label:has(:disabled) { opacity: 0.5; }
+.seg.drs label:has(:disabled) input { cursor: not-allowed; }
+
 /* the pieces stepper */
 .qty {
     display: grid;

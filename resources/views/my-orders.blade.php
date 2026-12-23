@@ -86,7 +86,7 @@
                             <hr class="dbl">
                             <p class="rct"><span>Total</span><b x-text="peso(o.total)"></b></p>
                             <p class="save" x-show="o.codes.length && o.discounts !== '0.00'" x-text="'★ You saved ' + peso(o.discounts) + ' with your voucher ★'"></p>
-                            <p class="stamp" :class="o.state" aria-hidden="true"><span x-text="o.state === 'way' ? 'On the way' : 'Packing'"></span><small x-text="o.state === 'way' ? 'Shipped ' + time(o.fulfilled_at) : o.paid ? 'Paid, being packed' : 'Order placed'"></small></p>
+                            <p class="stamp" :class="o.state" aria-hidden="true"><span x-text="o.state === 'delivered' ? 'Delivered' : o.state === 'way' ? 'On the way' : 'Packing'"></span><small x-text="o.state === 'delivered' ? 'Received ' + day(o.delivered_on) : o.state === 'way' ? 'Shipped ' + time(o.fulfilled_at) : o.paid ? 'Paid, being packed' : 'Order placed'"></small></p>
                             <hr class="cut">
                             <footer class="rcf">
                                 <b>Thank you, suki!</b>

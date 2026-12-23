@@ -95,6 +95,7 @@ dialog.ocm::backdrop { background: light-dark(#2b1a0db8, #0b0704e6); }
     animation: rc-thump 0.35s 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
 .rc .stamp.way { color: #2f6fb0; }
+.rc .stamp.delivered { color: #2f7d32; }
 .rc .stamp small { display: block; font: 700 0.62rem/1.2 ui-monospace, Consolas, monospace; letter-spacing: 0.06em; }
 
 @keyframes rc-thump {

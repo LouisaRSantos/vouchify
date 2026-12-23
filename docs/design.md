@@ -139,6 +139,10 @@ prototype, until the slice that needs them:
   (`/my-requests/{id}/fix`, the request screen's "Fix and resend" button): "What to fix" (the remarks, `.say2`) on top, the form filled, Proof
   optional with "(optional, N files already sent)". The phone egg is **File** for a customer who may file (`me.file`); desktop has no nav entry
   (the prototype's customer nav): Home's hero and the Requests header carry **File a request**. The staff form keeps one scrolling form on a phone.
+  **Which delivery?** (slice 34d, user's OK 2026-12-23, not in the prototype): under Order reference, once the order's DRs are known, one
+  full-width block per DR in the issue type's `.seg` style (one column, left aligned): the DR in bold, "Received Dec 18, 2026" or "Date not in BOS
+  yet" under it; a filed one is faded with "Already filed" and cannot be picked; the last block is "Another DR / Type it below", which shows the DR
+  field. A pick is yolk like a picked issue type. No list: the DR field as before.
 - **Requests** (the prototype's admin list): title and subtitle, search, stage chips with counts (All, To verify,
   Logistics, Returned, Ready, Used; a select instead with the top-bar layout), sortable headers (Request, Issue, Filed,
   Amount, Status), an avatar per row, "Auto validated" under what was claimed, "Today / 1 day ago" for the age, "Not set"
@@ -366,7 +370,7 @@ The customer's nav (slice 31a, `pages.customer` in `config/pages.php`) is Home, 
 `my-orders.blade.php` + `my-orders.js` + `my-orders.css` (with `my-requests.css`'s `.rqs` rows), a shell with no data (`GET /api/my/orders`, read
 once; the filters and the card work on that answer). The prototype's `ordPage`, `ordRow`, `orderCard`: title "Orders" ("Your deliveries, and a quick
 way to report broken or missing eggs."), a card "Your orders" with All / On the way / Delivered and counts; a row is "Order CRS…" (opens the card),
-"Dec 21, 2026, 2 items" (one item: "Title × qty", Shopify units, never pieces), four dots and a line ("Placed", "Paid, being packed", "Shipped Dec 22",
+"Dec 21, 2026, 2 items" (one item: "Title × qty", Shopify units, never pieces), four dots and a line ("Placed", "Paid, being packed", "Shipped Dec 22", "Delivered Dec 18" with all four lit,
 plus ", problem reported on RTV-…"), the total, a chevron, and the coral "Eggs broken or missing? **Report a problem**" box while it may report.
 The card is a shop receipt (slice 34r, user's OK 2026-12-23; `.rc` in `my-orders.css`), a dialog centred on desktop and phone alike (not the phone bottom
 sheet). A strip of paper with torn zigzag ends, printed out top to bottom when it opens; the paper keeps its own cream colours and dark ink in dark mode.
@@ -374,10 +378,10 @@ Receipt type is the system monospace; "BF EGG RESELLER", Total and "Thank you, s
 "Official order receipt"; Order, Placed, Payment and Customer (the previewed customer in a preview) on dotted leaders; the four steps as `[✓]` done
 (orange), `[▸]` now (blue), `[ ]` still to come (faded), with their dates (Packed shows Paid / Not yet: Shopify gives no paid time); each item, then
 "qty × price …… amount"; Subtotal, "Voucher CODE" or "Discount" in green; a double rule and the Total; "★ You saved ₱X with your voucher ★" when a
-voucher was used; a tilted rubber stamp (blue "On the way" with the ship time, orange "Packing") that thumps on after the paper; "Thank you, suki!",
+voucher was used; a tilted rubber stamp (green "Delivered" with "Received" and the date, blue "On the way" with the ship time, orange "Packing") that thumps on after the paper; "Thank you, suki!",
 items and units, and a barcode drawn from the order number. The round close button sits on the paper's top right corner. Under the paper, a box rises in:
 "Problem reported" with **Open RTV-…**, or "Eggs broken or missing?" with **Report a problem** ("We fill in the order number for you."; stacked with a
-full-width button on a phone), or "You can report a problem once it ships." **Search** (slice 34s, user's OK 2026-12-23): past 8 orders the card's "Your orders" title becomes the Requests list's `.find` box, "Search order, item or voucher" (a phone puts the filters on their own line under it); typing asks the server again after 0.3 s, the counts follow the matches, and none shows "No orders match “…”." Not shown until slice 34c: the DR number and a Delivered date (the Delivered filter stays at 0). `#CRS…` in the address opens that card.
+full-width button on a phone), or "You can report a problem once it ships." **Search** (slice 34s, user's OK 2026-12-23): past 8 orders the card's "Your orders" title becomes the Requests list's `.find` box, "Search order, item or voucher" (a phone puts the filters on their own line under it); typing asks the server again after 0.3 s, the counts follow the matches, and none shows "No orders match “…”." The Delivered date (slice 34c) is the first DR's, on the row, the receipt's Delivered line (date only, no time) and the stamp; DR numbers are not shown. `#CRS…` in the address opens that card.
 The customer's phone bar has four tabs (Home, Orders, the File egg, Requests, Vouchers) and keeps the avatar in the top bar (`#app.metab` hides it
 only when a Me tab is there).
 

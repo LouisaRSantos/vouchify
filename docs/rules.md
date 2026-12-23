@@ -88,6 +88,13 @@ Business rules, one place each. Tables, columns, the stage table, background job
   delivery was already filed. See your Requests, or ask your account specialist." without the ticket (it may be another customer's). 10 filings
   and fixes a minute per customer, 30 photo uploads a minute. `/api/me` carries `file` (the page's address, or null without `requests.add`): the
   phone egg and the File a request buttons follow it.
+  **Which delivery?** (slice 34d, user's decisions 2026-12-23): 0.4 s after the order reference changes, the form asks
+  `GET /api/my/orders/{name}/drs` (`requests.form`; a leading # and any letter case are fine). It lists the DRs `SyncOrderDrs` found for **their
+  own** order (another customer's or an unknown order is an empty list, never a 404), dated first, oldest first, each marked **already filed** when
+  a request holds it as `customer_dr` (deleted ones too, as the unique index does; no ticket is sent). Picking one fills the DR and the BOS
+  received date; the date stays editable. One DR still free is picked by itself. "Another DR" types one, since the API is about a week behind.
+  On Fix and resend the request's own DR is not "already filed". The server's checks on filing do not change: a typed DR is accepted.
+  The staff File a request form has no list.
 - Ticket number: `RTV-` + the order reference's digits + `-` + the DR's last digits without leading zeros
   (`CRS45500` + `MADBDR0000037690` = `RTV-45500-37690`). Built when the request is filed and stored in `ticket_no`.
   The order reference is required when filing.
@@ -303,7 +310,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `bos_price_check_on` (default on), `bos_max_price_per_pc` (default 50.00), `bos_recheck_times` (default 08:00 and
   13:00), `bos_recheck_days` (default 7). New claims are checked within a minute; `no_data` and `no_match` claims
   that are still filed and younger than `bos_recheck_days` are rechecked once a recheck time has passed.
-- A DR is found from the Shopify order reference (CRS number) through the company BOS API.
+- A DR is found from the Shopify order reference (CRS number) through the BOS remittance API (slice 34c, see Orders, Deliveries).
   One CRS order can have several DRs.
 
 ## Items (slice 19, user's decisions 2026-12-22)
@@ -412,15 +419,27 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Settings: `orders_sync_on` (default on; off: no Shopify call) and `orders_sync_minutes` (15 to 1440, default 60: the wait between runs;
   the scheduler wakes the job every 15 minutes).
   Both are on Settings, Background jobs (34a-2); its **Run now** skips the wait, never the switch, and is refused while the sync is off.
-- Steps (34b): Placed, Packed (paid), On the way (fulfilled), Delivered (the BOS received date of the order's DR, slice 34c).
-  Shopify has no delivery event. **Report a problem** shows once an order is fulfilled.
-- Report window (34b): settings `report_window_on` (default on) and `report_window_days` (default 7, 1 to 365), counted from the shipping
-  (fulfilled) time, on Settings, General. Off = no time limit. The button also needs the Customer role's `requests.add` and no open request on the order.
-  The window only hides the shortcut: the File egg still files at any time.
+- Steps (34b): Placed, Packed (paid), On the way (fulfilled), Delivered (the **first** DR BOS received, slice 34c: an order often arrives
+  in parts, each its own DR, and the first is when eggs arrived). Shopify has no delivery event. **Report a problem** shows once an order is fulfilled.
+- Report window (34b, counted from delivery since 34c, user's decision 2026-12-23): settings `report_window_on` (default on) and
+  `report_window_days` (default 7, 1 to 365), on Settings, General. The button shows until the **latest** DR's received date + the days (a later
+  part can have broken eggs too); while no DR date is known and the order is still being looked for (under 60 days since shipping) it shows; an
+  order BOS never had counts from the shipping. Off = no time limit. The button also needs the Customer role's `requests.add` and no open
+  request on the order. The window only hides the shortcut: the File egg still files at any time.
+- Deliveries (slice 34c, user's decisions 2026-12-23): job `SyncOrderDrs`, hourly, only reads. The BOS remittance API (Azure API Management,
+  `services.azure_ra`: `AZURE_RA_BASE_URL`, header `Ocp-Apim-Subscription-Key` from `AZURE_SUBSCRIPTION_KEY`) needs `$filter`:
+  `po_no in ('CRS…',…)` (`eq` for one; `$select` breaks `in`); it answers a plain JSON array, one row per sales invoice with `pO_No` and
+  `dR_Number` (`uuid` changes every call). 25 orders a call (50 has hit its 30 s timeout), 200 a run; a failed call is left for the next run.
+  It is about a week behind the shipping (a DR appears once invoiced). Then one `net_delivered` read gives each DR's received date and
+  delivered value (`dr_unit_price` × (`dr_net_qty` + `dr_ret_qty`)); a date after today is not a delivery yet.
+  An order is asked from 3 days after shipping, every 6 hours, until **complete** (delivered value ≥ 99.5% of the Shopify subtotal; quantities
+  cannot be compared: BOS counts pieces) or 60 days after shipping; an order never asked is asked once, however old. Setting `drs_sync_on`
+  (default on) on Settings, Background jobs; **Run now** skips the 3-day and 6-hour waits, never the switch. Settings, Connections has a
+  **BOS order API** card with Test (one order that does not exist).
 - Quantities show as Shopify units ("Medium 30s × 25"), never as pieces: Shopify SKUs are not BOS item codes.
 - Cancelled orders are kept in `orders` and hidden on the page.
-- Until the BOS API (Open) gives an order's DRs, Report a problem fills in the order number only ("We fill in the order number for you")
-  and the customer types the DR.
+- Report a problem fills in the order number ("We fill in the order number for you"); the form then lists the order's DRs (Requests,
+  "Which delivery?", slice 34d).
 
 ## Customer preview (user's decisions 2026-12-23)
 - One tester customer account (setting `preview_tester`, default `systembfpartner@bvapcloud.com`) can switch to see one real customer's
@@ -434,7 +453,6 @@ Business rules, one place each. Tables, columns, the stage table, background job
 
 ## Open: do not decide these silently
 When a task touches one, stop and ask. Once answered, move the rule into a section above and delete it here.
-- **BOS API.** Endpoint, how it signs in, a sample response for one CRS number and for an order with two DRs.
 - **AS per customer.** Is each customer assigned one fixed AS?
 - **Returned-request reminder.** 14 days is a suggested default, kept as a setting. Confirm.
 - **System modules (slices 18 to 24, asked 2026-12-22).** Answer the one that touches the slice you start:
@@ -451,4 +469,4 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
   - *RA records (28):* list only RA requests Vouchify made, or also RA returns that made no request (needs RA to send them)?
   - *Customer sign-in (30):* answered 2026-12-22, see Roles. The Customer role exists (slice 22a) and its three boxes are editable on the Roles screen.
   - *Customer filing (33):* answered 2026-12-23, see Requests ("A customer files their own").
-  - *Orders (34):* answered 2026-12-23, see Orders. The DRs of an order still wait for the BOS API item above (slice 34c).
+  - *Orders (34):* answered 2026-12-23, see Orders. The BOS API was answered 2026-12-23 (slice 34c, Orders, Deliveries).

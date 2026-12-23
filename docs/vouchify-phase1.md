@@ -137,6 +137,10 @@ The codes are filled in three steps. First, every Shopify customer is imported w
 | subtotal, discounts, total | decimal(12,2) | Shopify's current amounts |
 | items | json | `[{title, sku, qty, price}]`, display only (15 lines an order at most are read) |
 | shopify\_updated\_at, synced\_at | datetime |  |
+| delivered\_on | date, null | The first DR BOS received: "Delivered" (slice 34c) |
+| last\_delivered\_on | date, null | The latest DR BOS received: the report window counts from it |
+| drs\_complete | boolean | Delivered value reached the subtotal: never asked again |
+| drs\_checked\_at | datetime, null | When SyncOrderDrs last asked |
 
 ### order\_drs: which DRs belong to a Shopify order
 
@@ -145,10 +149,11 @@ The codes are filled in three steps. First, every Shopify customer is imported w
 | id | bigint, PK |  |
 | shopify\_order\_name | varchar(20), index | e.g. `CRS39175` |
 | dr\_no | varchar(50) | One order can have several DRs |
-| source | enum: bos\_api, erp | The BOS API today; `net_delivered` once it has the CRS column |
-| fetched\_at | timestamp |  |
+| received\_on | date, null | BOS `dr_received_date`; null until BOS has the DR, or while its date is after today |
+| delivered\_value | decimal(14,2) | price × (net + returned qty) over the DR's lines |
+| fetched\_at | datetime |  |
 
-Unique on `shopify_order_name` + `dr_no`. Vouchify asks BOS once per order and keeps the answer, so filing stays fast and the claim form can list an order’s DRs for the customer to pick.
+Unique on `shopify_order_name` + `dr_no` (slice 34c). Filled by SyncOrderDrs from the BOS remittance API; never deleted. The claim form will list an order's DRs from here (slice 34d).
 
 ### issue\_types: reference list
 
@@ -338,7 +343,7 @@ After the import, one background job asks Shopify for each imported code’s usa
 
 ## Questions to answer before Phase 2
 
-1. **BOS API:** the endpoint, how it signs in (key, token or network only), and a sample response for one CRS number, including an order with two DRs.
+1. **BOS API:** answered 2026-12-23 (slice 34c): the remittance API, `docs/rules.md`, Orders, Deliveries.
 2. **Which SKU broke?** When a DR has several SKUs, does the customer say which item, or does staff split the pieces? This decides whether the claim form asks for the item.
 3. **Account specialist:** is each customer assigned to one fixed AS? If yes, `customers.account_specialist_id` fills it automatically.
 4. **RA:** are the ERP’s `dr_ret_*` columns the RA (returns encoded at the warehouse)? If yes, “auto-create from RA” means: a DR with `dr_ret_pcs > 0` and no request yet.
@@ -378,16 +383,16 @@ Each job runs on Laravel’s queue or scheduler, writes a `sync_runs` row, and a
 
 | Job | When it runs | What it does | Writes |
 | --- | --- | --- | --- |
-| LookupOrderDrs | Customer opens the claim form for an order | Asks the BOS API for the CRS order’s DRs (later: reads `net_delivered`) | `order_drs` |
 | CheckDrInErp | Every minute for new or resent claims; waiting claims at the admin’s recheck times | Reads the DR’s BOS rows, compares returned pieces with the claim (rules: `docs/rules.md`, BOS) | `request_lines`, `pcs_erp`, `amount_computed`, `auto_validated`, `erp_status` |
 | CreateShopifyVoucher | A request is approved | Checks Shopify for the DR’s code first, then creates it: fixed amount, this customer only, 1 use, combines with order discounts, no end date | `vouchers` (pending → active, or failed) |
 | SendVoucherEmail | The code is active | Emails the code and amount to the customer | `vouchers.emailed_at` |
 | SyncVoucherUsage | Every hour | Asks Shopify which active codes were used, and on which order | `vouchers.used_at`, `used_order_name` |
 | SyncShopifyOrders | Wakes every 15 minutes; runs once `orders_sync_minutes` have passed (default 60), never while `orders_sync_on` is off | Reads the Shopify orders changed since the last run (a first run: 60 days back), then fills older orders newest first back to `orders_history_months` or every order (`orders_history_all`); every 15 minutes until the fill is done (slice 34h). Only reads | `orders`, `shopify_orders_since`, `shopify_orders_backfill` |
+| SyncOrderDrs | Every hour, and Run now; never while `drs_sync_on` is off or the API is not configured | Asks the BOS remittance API for the DRs of shipped orders (25 a call, 200 a run), then `net_delivered` for their dates and value (rules: `docs/rules.md`, Orders). Only reads | `order_drs`, `orders.delivered_on`, `last_delivered_on`, `drs_complete`, `drs_checked_at` |
 | CoverRaRequests | Every minute | Closes an RA request or a claim that the other one covers (replaces ScanErpReturns: RA posts its own requests, `docs/rules.md`, RA) | `voucher_requests` (`stage`, `covered_by_id`) |
 | RefreshShopifyCustomers | Every night | Adds new Shopify customers and updates names and emails | `customers` |
-| RunJobNow | When an admin presses Run now on Settings, Background jobs (queued; `queue:work` runs it) | Runs one of SyncVoucherUsage, RefreshShopifyCustomers, SyncItems, SyncSheetRequests once | what the wrapped job writes |
-| TestConnection | When an admin presses Test on Settings, Connections (queued; `queue:work` runs it) | One harmless read of Shopify (shop name) or BOS (`select 1`) | `sync_runs` (`test_shopify`, `test_erp`) |
+| RunJobNow | When an admin presses Run now on Settings, Background jobs (queued; `queue:work` runs it) | Runs one of SyncVoucherUsage, RefreshShopifyCustomers, SyncItems, SyncSheetRequests, SyncShopifyOrders, SyncOrderDrs once | what the wrapped job writes |
+| TestConnection | When an admin presses Test on Settings, Connections (queued; `queue:work` runs it) | One harmless read of Shopify (shop name), BOS (`select 1`) or the BOS remittance API (one order that does not exist) | `sync_runs` (`test_shopify`, `test_erp`, `test_bos_api`) |
 | SyncItems | Every night (02:30), and when an admin presses Sync from BOS (queued; `queue:work` runs it) | Copies the BOS item master (read only) | `items` |
 
 Because the voucher code comes from the DR (`MAD004902`), a retry can never create a second code: the job finds the first one and carries on.

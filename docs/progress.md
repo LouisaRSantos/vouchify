@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** none queued; the user sets it (34c waits for the BOS API). (slice 35, the customer bell, and slice 33, customer filing, are done; slice 37, a crack egg in the customer's phone bar, was dropped by the user on 2026-12-23: the bar's egg stays File, as in the prototype) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Export CSV (23b) and Retry on API calls (24c) were removed by the user (2026-12-23). Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
+**Next:** none queued; the user sets it. 34c (Delivered from BOS) and 34d (Which delivery? on the filing form) are done. (slice 35, the customer bell, and slice 33, customer filing, are done; slice 37, a crack egg in the customer's phone bar, was dropped by the user on 2026-12-23: the bar's egg stays File, as in the prototype) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Export CSV (23b) and Retry on API calls (24c) were removed by the user (2026-12-23). Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
 Slices 18 to 24 are the system modules of `docs/design/prototype-v2.html`, to be done in that order (19 to 24 need 18's permission
 codes). Post the plan and wait for the user's OK, as always. Before planning a slice, ask the user the matching questions in
 `docs/rules.md`, Open (System modules). When a slice is done, set **Next** to the following number (19 -> 20 ... 24 -> nothing queued).
@@ -330,7 +330,7 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     underlined (a link; fixed). **Not done:** the wizard for staff, "Report a problem" from an order (slice 34), removing photos while fixing.
 - [ ] 34. Customer Orders and "Report a problem" (prototype `ordPage`, `ordRow`, `orderCard`). Re-planned 2026-12-23 with the user's answers (rules in
   `docs/rules.md`, Orders): build now without DRs; customers only; steps from Shopify, Delivered from BOS later; report window and order sync are Settings.
-  Split: 34a-1 (table, job, settings), 34a-2 (the Settings row), 34b (the Orders page), 34c (DRs, **blocked** by the Open item "BOS API").
+  Split: 34a-1 (table, job, settings), 34a-2 (the Settings row), 34b (the Orders page), 34c (DRs and Delivered, done), 34d (the DR picker, done).
   - [x] 34a-1. Order copy, server side (done 2026-12-23): migration `2026_12_23_000002_create_orders_table` (**run on the local database**),
     `Shopify::ordersPage` (read only, 50 orders x 15 lines a page), job `SyncShopifyOrders` (scheduler every 15 minutes; waits `orders_sync_minutes`,
     does nothing while `orders_sync_on` is off; `force` skips the wait, not the switch, for a run by hand and for Run now in 34a-2; one upsert a page;
@@ -395,6 +395,33 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     Checked in headless Edge, desktop and 390 px phone, light and dark: on the way with a voucher, packing, not paid, problem reported, Report a
     problem, 4 items, the tester's preview; no console errors. **Caught:** the shared phone rule made every dialog a bottom sheet, which pinned the
     slip to the left and the bottom: `dialog.ocm` opts out on a phone.
+  - [x] 34c. Delivered from BOS (done 2026-12-23, plan approved after test calls with the user's answers: Delivered = the first DR; the report
+    window counts from the latest DR; asked from 3 days after shipping every 6 hours until the delivered value reaches the subtotal or 60 days;
+    Run now skips the waits). The BOS API Open item is answered (`docs/rules.md`, Orders, Deliveries). Migration
+    `2026_12_23_000003_add_deliveries_to_orders` (`order_drs`; `orders.delivered_on`, `last_delivered_on`, `drs_complete`, `drs_checked_at`;
+    **run on the local database**), job `SyncOrderDrs` (hourly in `routes/console.php`; `ask()` for one call, `reportOpen()` for the page),
+    `config/services.php` `azure_ra` (url, key), setting `drs_sync_on`, Settings job row `drs` with Run now (`RunJobNow`, forced), the BOS order
+    API card with Test (`TestConnection` `bos_api`), `MyOrderController` (`delivered_on`, state `delivered`, `at` 4, `can_report`), `my-orders.js`,
+    `my-orders.blade.php` (green Delivered stamp, "Received" date), `my-orders.css`, `settings.js` / `settings.blade.php`.
+    Tests: `SyncOrderDrsTest` 9 (new), `MyOrdersTest` (the window test now counts from delivery, +1 delivered), `TestConnectionTest` +2 and
+    counts, `SettingsTest` counts (22 values, 10 jobs); **750 pass**, pint passes. Budgets unchanged: `GET /api/my/orders` 2 queries
+    (23 to 36 ms in a sandbox), `GET /api/settings` 2 (39 to 106 ms). Live on the local database (read only): 5 runs, 32 API calls, none failed,
+    13.7 to 18.3 s a run; 884 orders asked, 870 delivered, 844 complete, 996 DRs; a sixth run found nothing due and made no call.
+    Checked in headless Edge against a sandbox (desktop and 390 px phone, light and dark): rows "Delivered Dec 18" with four bars, the receipt's
+    four ticks and green stamp, a split order (first DR on the label, Report a problem still open from the later part), Settings Connections and
+    Background jobs; no console errors; real cache 22 files before and after, no real session. **Caught:** the sandbox copied stale compiled
+    views (showed the old stamp; cleared); the receipt's Delivered line showed the year while the others do not (now the short date).
+    **Known:** `budget.log` in the sandbox has slow lines from the headless runs (first sign-ins up to 6 s, `/home` up to 17 s while Edge drew the
+    3D egg; `/api/my/orders` twice at 204 and 281 ms at that moment), none over 3 queries. The DR numbers are not shown to the customer yet.
+  - [x] 34d. "Which delivery?" on the customer's filing form (done 2026-12-23, plan approved with the recommendations: the list in the form's
+    own style, filed DRs shown faded, no list on the staff form). `GET /api/my/orders/{name}/drs` (`MyOrderController::drs`, `requests.form`),
+    `file.js` (`lookDrs`, `pickDr`, `typeDr`, `drLine`; the step-1 check asks to pick or type), `file.blade.php` (`#f-drs`, the DR field shows
+    with no list or "Another DR"), `file.css` (`.seg.drs`). No change to filing on the server. Tests: `MyOrderDrsTest` 6 (new); **756 pass**,
+    pint passes. Measured in a sandbox: 2 queries, 23 to 104 ms. Checked in headless Edge (390 px phone light and dark, desktop): Report a
+    problem's `?order=` lists 4 DRs with one faded "Already filed", a pick fills the DR and its date, "Another DR" shows the typed field, an order
+    with one free DR picks it, `#crs45999` finds the order, an order with no DRs shows the plain field; no console errors; real cache 22 files
+    before and after, no real session. **Known:** after "Another DR" the DR field did not take the focus in headless Edge (not checked on a
+    real browser).
   - A list of the customer's orders (All, On the way, Delivered) with a four-step progress and total, and an order card (timeline, items, subtotal,
     voucher used, total, DR number). **Report a problem** on a delivered order opens the filing form with the DR and delivery date filled in.
   - Shopify gives only recent orders to this app (no `read_all_orders`, `docs/shopify.md`) and DR numbers come from BOS. Needs: where orders are read

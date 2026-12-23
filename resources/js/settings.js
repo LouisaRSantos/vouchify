@@ -29,8 +29,8 @@ const fields = [
     { key: 'orders_sync_minutes', sec: 'jobs', type: 'number', unit: 'minutes', label: 'Sync Shopify orders every', help: 'How long the order sync waits between runs (15 to 1440, a day). While older orders are still being fetched it runs every 15 minutes.' },
     { key: 'orders_history_months', sec: 'jobs', type: 'number', unit: 'months', label: 'Keep orders from the last', help: 'How far back the order sync copies orders for the customers\' Orders page (2 to 36). Raising it fetches the older ones over the next runs; lowering it keeps what is already copied.' },
     { key: 'orders_history_all', sec: 'jobs', type: 'switch', label: 'Fetch every order', help: 'On: every order since the store began, and the months above are ignored. The first fill takes some hours.' },
-    { key: 'report_window_on', sec: 'general', type: 'switch', label: 'Limit when customers can report a problem', help: 'On: "Report a problem" shows on an order only for the days below after it ships. Off: no time limit. Customers can still file from the File button at any time.' },
-    { key: 'report_window_days', sec: 'general', type: 'number', unit: 'days', label: 'Report a problem shows for', help: 'Days after an order ships (1 to 365). Used only while the limit is on.' },
+    { key: 'report_window_on', sec: 'general', type: 'switch', label: 'Limit when customers can report a problem', help: 'On: "Report a problem" shows on an order only for the days below after it is delivered. Off: no time limit. Customers can still file from the File button at any time.' },
+    { key: 'report_window_days', sec: 'general', type: 'number', unit: 'days', label: 'Report a problem shows for', help: 'Days after the latest delivery BOS records (1 to 365). Until BOS has a delivery it stays open, up to 60 days after shipping. Used only while the limit is on.' },
     { key: 'preview_on', sec: 'general', type: 'switch', label: 'Customer preview', help: 'On: the tester account below can switch, from its account menu, to see the preview customer\'s orders, vouchers and requests, read only. Off: nobody can.' },
     { key: 'preview_tester', sec: 'general', type: 'email', label: 'Tester account', help: 'The customer account that may preview (its sign-in email). Leave empty for none.' },
     { key: 'preview_customer', sec: 'general', type: 'email', label: 'Preview customer', help: 'The real customer whose pages the tester sees (their email). A change ends a preview that is open.' },
@@ -38,7 +38,7 @@ const fields = [
 ];
 
 // which section a changed value belongs to (for the dot on the section list)
-const home = { preview_on: 'general', preview_tester: 'general', preview_customer: 'general', report_window_on: 'general', report_window_days: 'general', sheet_sync_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', orders_history_months: 'jobs', orders_history_all: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
+const home = { preview_on: 'general', preview_tester: 'general', preview_customer: 'general', report_window_on: 'general', report_window_days: 'general', sheet_sync_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', orders_history_months: 'jobs', orders_history_all: 'jobs', drs_sync_on: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
 
 // a plain copy: the page's reactive objects cannot go through structuredClone
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -184,7 +184,7 @@ Alpine.data('settings', () => ({
     },
 
     test(name) {
-        const label = name === 'erp' ? 'ERP test' : 'Shopify test';
+        const label = { erp: 'ERP test', bos_api: 'BOS order API test' }[name] ?? 'Shopify test';
         return this.ask(name, `/api/settings/connections/${name}/test`, label, () => this.conn[name].last, 'passed', 'No result yet. The background worker may not be running.');
     },
 

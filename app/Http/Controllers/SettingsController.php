@@ -32,10 +32,11 @@ class SettingsController extends Controller
         ['items', 'Sync items from BOS', 'Every night, 2:30 AM', ['items'], null],
         ['sheet', 'Copy old sheet rows', 'Every 15 minutes', ['sheet_import'], 'sheet_sync_on'],
         ['orders', 'Sync Shopify orders', null, ['shopify_orders'], 'orders_sync_on'], // when: from `orders_sync_minutes` (slice 34a-2)
+        ['drs', 'Find order deliveries in BOS', 'Every hour', ['order_drs'], 'drs_sync_on'], // slice 34c
     ];
 
     /** What Run now says when the job's switch is off. */
-    private const OFF = ['sheet' => 'Turn the sheet copy on first.', 'orders' => 'Turn the order sync on first.'];
+    private const OFF = ['sheet' => 'Turn the sheet copy on first.', 'orders' => 'Turn the order sync on first.', 'drs' => 'Turn the delivery check on first.'];
 
     /** The scopes granted to the Vouchify app (docs/shopify.md), until a Shopify Test reports the live list. Public facts, never a secret. */
     private const SCOPES = ['read_customers', 'read_orders', 'read_all_orders', 'write_discounts'];
@@ -43,7 +44,7 @@ class SettingsController extends Controller
     public function index(Request $request): JsonResponse
     {
         // the latest run of each job type, in one query; nothing here calls Shopify or BOS
-        $types = array_values(array_unique([...array_merge(...array_column(self::JOBS, 3)), 'test_shopify', 'test_erp']));
+        $types = array_values(array_unique([...array_merge(...array_column(self::JOBS, 3)), 'test_shopify', 'test_erp', 'test_bos_api']));
         $latest = SyncRun::whereIn('id', SyncRun::selectRaw('max(id)')->whereIn('type', $types)->groupBy('type'))->get()->keyBy('type');
         $last = fn (array $of) => collect($of)->map(fn ($t) => $latest[$t] ?? null)->filter()->sortByDesc('started_at')->first();
         $run = fn (?SyncRun $r) => $r ? ['at' => $r->started_at->toIso8601String(), 'status' => $r->status] : null;
@@ -66,6 +67,8 @@ class SettingsController extends Controller
                 'shopify' => ['last' => $run($shopify), 'shop' => config('services.shopify.shop'), 'version' => config('services.shopify.api_version'),
                     'scopes' => $scopes ?? self::SCOPES, 'all_orders' => $scopes === null ? null : in_array('read_all_orders', $scopes, true)],
                 'erp' => ['last' => $run($erp)],
+                // the remittance API (slice 34c): `set` false until its URL and key are in the config; never the key itself
+                'bos_api' => ['last' => $run($last(['order_drs', 'test_bos_api'])), 'set' => (bool) (config('services.azure_ra.url') && config('services.azure_ra.key'))],
             ],
         ]);
     }
@@ -102,7 +105,7 @@ class SettingsController extends Controller
     }
 
     /**
-     * POST /api/settings/connections/{name}/test (settings.run): asks for a test of `shopify` or `erp`. Nothing is called here: it logs
+     * POST /api/settings/connections/{name}/test (settings.run): asks for a test of `shopify`, `erp` or `bos_api`. Nothing is called here: it logs
      * who asked and puts `TestConnection` on the queue (the cron's queue:work runs it within about a minute). 3 queries (auth, log, the
      * queue row). A second click within 60 seconds is answered 202 `queued: false` with no write: the lock lives in the file cache.
      */
@@ -122,9 +125,9 @@ class SettingsController extends Controller
     }
 
     /**
-     * POST /api/settings/jobs/{key}/run (settings.run): asks for one run of `usage`, `customers`, `items`, `sheet` or `orders`. Nothing runs here:
+     * POST /api/settings/jobs/{key}/run (settings.run): asks for one run of `usage`, `customers`, `items`, `sheet`, `orders` or `drs`. Nothing runs here:
      * it logs who asked and puts `RunJobNow` on the queue (the cron's queue:work runs it within about a minute). 3 queries (auth, log, the queue row).
-     * `sheet` and `orders` do nothing while their switch is off, so they are refused (422) then, and a cold settings cache answers 409 `reload` rather than
+     * `sheet`, `orders` and `drs` do nothing while their switch is off, so they are refused (422) then, and a cold settings cache answers 409 `reload` rather than
      * spend a 4th query. A second click on the same job within 60 seconds is answered 202 `queued: false` with no write.
      */
     public function run(Request $request, string $key): JsonResponse

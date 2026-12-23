@@ -91,10 +91,12 @@
                         <div class="conn">
                             <span class="pi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h8M8 12h8M8 17h5M5 3h14v18H5z"/></svg></span>
                             <div>
-                                <p><b>BOS order API</b><span class="st s-review">Not set up</span></p>
-                                <small>Finds the DR numbers behind a Shopify order</small>
-                                <p class="mute sm">Until it is set up, staff type the DR number by hand.</p>
+                                <p><b>BOS order API</b><span class="st" :class="conn?.bos_api?.set === false ? 's-review' : link(conn?.bos_api?.last).cls" x-text="conn?.bos_api?.set === false ? 'Not set up' : link(conn?.bos_api?.last).text"></span></p>
+                                <small>Read only · remittance advice, by order number</small>
+                                <p class="mute sm" x-text="conn?.bos_api?.set === false ? 'Its address and key are not in the server settings yet.' : lastLine(conn?.bos_api?.last)"></p>
+                                <p class="mute sm">Finds the DR numbers behind a Shopify order. The key stays on the server, never on this page.</p>
                             </div>
+                            <button type="button" class="btn alt" x-show="can.run && conn?.bos_api?.set" x-cloak :disabled="!!busy.bos_api" @click="test('bos_api')" x-text="busy.bos_api ? 'Testing…' : 'Test'">Test</button>
                         </div>
                     </section>
 

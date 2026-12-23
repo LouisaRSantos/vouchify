@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SyncOrderDrs;
 use App\Models\IssueType;
 use App\Support\Preview;
 use App\Support\SettingRules;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Route;
  * The tester's customer preview (`Preview::of`) swaps in another customer's orders, with no Report a problem.
  * `?q=` (slice 34s) searches every kept order of the customer, in the same statement: order number ("CRS45500", "45500", "#CRS45500"),
  * an item name, or a Vouchify code used on it. % and _ are taken literally.
- * Steps: Placed, Packed (paid), On the way (fulfilled), Delivered (the BOS date of its DR, slice 34c: never yet).
+ * Steps: Placed, Packed (paid), On the way (fulfilled), Delivered (the first DR BOS received, kept by SyncOrderDrs, slice 34c).
  */
 class MyOrderController extends Controller
 {
@@ -55,7 +56,7 @@ class MyOrderController extends Controller
                 ->orWhereRaw("exists (select 1 from vouchers v where v.customer_id = ? and v.used_order_name = o.name and v.code like ? escape '!')", [$customerId, $like])))
             ->orderByDesc('o.placed_at')
             ->limit(self::MAX)
-            ->select(['o.name', 'o.placed_at', 'o.financial_status', 'o.fulfilled_at', 'o.subtotal', 'o.discounts', 'o.total', 'o.items',
+            ->select(['o.name', 'o.placed_at', 'o.financial_status', 'o.fulfilled_at', 'o.delivered_on', 'o.last_delivered_on', 'o.subtotal', 'o.discounts', 'o.total', 'o.items',
                 'r.id as rid', 'r.ticket_no', 'r.stage', 'r.pcs_claimed', 'r.issue_type_id'])
             ->selectRaw('(select group_concat(v.code) from vouchers v where v.customer_id = ? and v.used_order_name = o.name) as codes', [$customerId])
             ->get();
@@ -69,6 +70,29 @@ class MyOrderController extends Controller
         return response()->json(['orders' => $rows->map(fn ($o) => self::row($o, $types, $canFile, $since))->values(), 'customer' => $preview['name'] ?? $me->name]);
     }
 
+    /**
+     * GET /api/my/orders/{name}/drs (slice 34d): the DRs of one of the customer's own orders, for the filing form's "Which delivery?". 2 queries
+     * (auth, one select); no Shopify ID: 1. Another customer's or an unknown order is an empty list, never a 404, so nobody learns it exists.
+     * `filed`: a request already holds that DR as `customer_dr` (deleted ones too: the unique index still blocks them); no ticket, it may be another's.
+     */
+    public function drs(Request $request, string $name): JsonResponse
+    {
+        $me = $request->user();
+        if ($me->shopify_customer_id === null) {
+            return response()->json(['drs' => []]);
+        }
+
+        $rows = DB::table('order_drs as d')
+            ->join('orders as o', 'o.name', '=', 'd.shopify_order_name')
+            ->where('o.shopify_customer_id', $me->shopify_customer_id)
+            ->where('d.shopify_order_name', strtoupper(ltrim($name, '#')))
+            ->orderByRaw('d.received_on is null, d.received_on, d.dr_no') // dated first, oldest first
+            ->selectRaw('d.dr_no, d.received_on, exists (select 1 from voucher_requests v where v.customer_dr = d.dr_no) as filed')
+            ->get();
+
+        return response()->json(['drs' => $rows->map(fn ($d) => ['dr' => $d->dr_no, 'received' => $d->received_on ? substr((string) $d->received_on, 0, 10) : null, 'filed' => (bool) $d->filed])->values()]);
+    }
+
     /** @param array<int, string> $types issue type names by id */
     private static function row(object $o, array $types, bool $canFile, ?Carbon $since): array
     {
@@ -80,9 +104,11 @@ class MyOrderController extends Controller
             'placed_at' => Carbon::parse($o->placed_at)->toIso8601String(),
             'fulfilled_at' => $fulfilled?->toIso8601String(),
             'paid' => $paid,
-            // the dots that are lit, the next one is "now" (as on the Requests list): fulfilled lights Placed and Packed, On the way is now
-            'at' => $fulfilled ? 2 : 1,
-            'state' => $fulfilled ? 'way' : 'packing',
+            'delivered_on' => $o->delivered_on ? Carbon::parse($o->delivered_on)->toIso8601String() : null,
+            // the dots that are lit, the next one is "now" (as on the Requests list): fulfilled lights Placed and Packed, On the way is now;
+            // delivered lights all four
+            'at' => $o->delivered_on ? 4 : ($fulfilled ? 2 : 1),
+            'state' => $o->delivered_on ? 'delivered' : ($fulfilled ? 'way' : 'packing'),
             'subtotal' => bcadd((string) $o->subtotal, '0', 2), // DECIMAL as a string: no float touches the money
             'discounts' => bcadd((string) $o->discounts, '0', 2),
             'total' => bcadd((string) $o->total, '0', 2),
@@ -90,8 +116,9 @@ class MyOrderController extends Controller
             // title, qty, price and amount only: the SKU stays in the copy (slice 34h)
             'items' => array_map(fn ($i) => ['title' => $i['title'], 'qty' => $i['qty'], 'price' => $i['price'], 'amount' => bcmul((string) $i['price'], (string) $i['qty'], 2)], json_decode($o->items, true)),
             'request' => $o->rid ? ['id' => $o->rid, 'ticket' => $o->ticket_no, 'stage' => $o->stage, 'pcs' => $o->pcs_claimed, 'issue' => $types[$o->issue_type_id] ?? ''] : null,
-            // Report a problem: fulfilled, nothing filed on it yet, inside the window (or the window is off), and the Customer role may file
-            'can_report' => $canFile && $fulfilled !== null && ! $o->rid && ($since === null || $fulfilled->gte($since)),
+            // Report a problem: fulfilled, nothing filed on it yet, inside the window from the latest delivery (or the window is off), and the
+            // Customer role may file
+            'can_report' => $canFile && $fulfilled !== null && ! $o->rid && SyncOrderDrs::reportOpen($o->last_delivered_on, $fulfilled, $since),
         ];
     }
 }

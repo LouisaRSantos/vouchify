@@ -54,7 +54,19 @@
                         <input id="f-order" x-model="f.order" placeholder="CRS45500" autocapitalize="characters" autocomplete="off" required>
                         <small>{{ $mine ? 'Your order number, like CRS45500.' : 'The Shopify order the eggs came with.' }}</small>
                     </label>
-                    <label class="s1" for="f-dr">DR number
+                    @if ($mine)
+                    {{-- "Which delivery?" (slice 34d): the order's DRs from BOS; a pick fills the DR and the date --}}
+                    <fieldset class="w s1" id="f-drs" tabindex="-1" x-show="drs.length" x-cloak>
+                        <legend class="lab">Which delivery?</legend>
+                        <div class="seg drs">
+                            <template x-for="d in drs" :key="d.dr">
+                                <label><input type="radio" name="dr-pick" :value="d.dr" :checked="!other && f.dr === d.dr" :disabled="d.filed" @change="pickDr(d)"><span><b x-text="d.dr"></b><small x-text="drLine(d)"></small></span></label>
+                            </template>
+                            <label><input type="radio" name="dr-pick" :checked="other" @change="typeDr()"><span><b>Another DR</b><small>Type it below</small></span></label>
+                        </div>
+                    </fieldset>
+                    @endif
+                    <label class="s1" for="f-dr" x-show="!drs.length || other">DR number
                         <input id="f-dr" x-model="f.dr" placeholder="MADBDR0000037690" autocapitalize="characters" autocomplete="off" required>
                         <small>{{ $mine ? 'Printed at the top of your delivery receipt. A DR can only be filed once.' : 'At the top of the delivery receipt. A DR can only be filed once.' }}</small>
                     </label>

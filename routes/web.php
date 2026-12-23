@@ -98,6 +98,8 @@ Route::middleware(['auth:customer', 'active', 'no-store', 'can:requests.view'])-
 // The customer is the signed-in one; photos share the staff controller, which scopes a customer to their own requests.
 Route::middleware(['auth:customer', 'active', 'no-store'])->group(function () {
     Route::get('/api/my/file/options', [MyFileController::class, 'options'])->middleware('can:requests.form');
+    // the filing form's "Which delivery?" (slice 34d): the DRs of one of their own orders
+    Route::get('/api/my/orders/{name}/drs', [MyOrderController::class, 'drs'])->where('name', '#?[A-Za-z0-9-]{1,20}')->middleware('can:requests.form');
     Route::middleware('can:requests.add')->group(function () {
         Route::view('/file', 'file', ['mine' => true])->name('my.file');
         Route::post('/api/my/requests', [MyFileController::class, 'store'])->middleware('throttle:10,1,my-file');

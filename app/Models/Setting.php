@@ -44,6 +44,8 @@ class Setting extends Model
         // how far back the order copy reaches (slice 34h): months, or every order Shopify has (needs read_all_orders past 60 days)
         'orders_history_months' => 3,
         'orders_history_all' => false,
+        // the DRs behind each shipped order, from the BOS remittance API (slice 34c, docs/rules.md, Orders): on
+        'drs_sync_on' => true,
         // the customer's Orders page (docs/rules.md, Orders): how long after an order ships Report a problem shows; off = no limit
         'report_window_on' => true,
         'report_window_days' => 7,
