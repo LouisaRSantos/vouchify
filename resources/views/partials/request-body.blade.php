@@ -204,15 +204,26 @@
             </div>
         </div>
 
-        {{-- The photo viewer, a full-screen lightbox: the whole picture fitted to the screen, the arrows (and the arrow keys) step through the
-             request's photos. Esc, the X or a click on the dark around it closes it. --}}
-        <dialog class="lb" x-ref="lb" @click="$event.target === $el && $el.close()" @close="view = null" @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)" aria-label="Proof photo">
+        {{-- The photo viewer, a full-screen lightbox: the whole picture fitted to the screen; zoom (buttons, wheel, double-click, pinch, drag
+             when zoomed), rotate by 90°, download; the arrows (and the arrow keys) step through the request's photos. Keys: + - 0 R.
+             Esc, the X or a click on the dark around it closes it. --}}
+        <dialog class="lb" x-ref="lb" @click="outside($event) && $el.close()" @close="view = null" @keydown.window="keys($event)" @resize.window="fitPic()" aria-label="Proof photo">
             <div class="lbh">
                 <b x-text="view ? view.name + (pics.length > 1 ? ' · ' + (pics.indexOf(view) + 1) + ' of ' + pics.length : '') : ''"></b>
+                <div class="lbt" role="toolbar" aria-label="Photo tools">
+                    <button class="lbb" type="button" @click="zoom(-1)" :disabled="z <= 1" aria-label="Zoom out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+                    <button class="lbz" type="button" @click="resetPic()" x-text="Math.round(z * 100) + '%'" aria-label="Reset zoom and rotation"></button>
+                    <button class="lbb" type="button" @click="zoom(1)" :disabled="z >= 4" aria-label="Zoom in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+                    <button class="lbb" type="button" @click="rotate()" aria-label="Rotate"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+                    <a class="lbb" :href="view?.url" :download="dlName()" aria-label="Download photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
+                </div>
                 <button class="lbb" type="button" @click="$refs.lb.close()" aria-label="Close photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>
-            <template x-if="view"><img :src="view.url" :alt="view.name"></template>
+            <div class="lbs" x-ref="stage" :class="{ drag: pts.size }" @wheel.prevent="zoomTo(z * ($event.deltaY < 0 ? 1.2 : 1 / 1.2))" @dblclick="onPic($event) && (z > 1 ? resetPic(false) : zoomTo(2))"
+                 @pointerdown="down($event)" @pointermove="move($event)" @pointerup="up($event)" @pointercancel="up($event)">
+                <template x-if="view"><img x-ref="pic" :src="view.url" :alt="view.name" draggable="false" @load="fitPic()"
+                     :style="`transform: translate(${px}px, ${py}px) rotate(${rot}deg) scale(${z * fit})`" :class="{ zoomed: z > 1 }"></template>
+            </div>
             <button class="lbb lbn" type="button" x-show="pics.length > 1" @click="step(-1)" aria-label="Previous photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
             <button class="lbb lbn nx" type="button" x-show="pics.length > 1" @click="step(1)" aria-label="Next photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-            <a class="lbo" :href="view?.url" target="_blank" rel="noopener">Open full size ↗</a>
         </dialog>

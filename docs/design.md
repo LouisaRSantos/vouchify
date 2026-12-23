@@ -159,8 +159,13 @@ The BOS card is green only when the pieces match and the delivery dates agree; o
 row. Staff see the word BOS; customers never will. **Proof** (slice 4d-2): the prototype's picture grid (2 columns on a phone), a card per file
 with its name; a photo opens in a full-screen lightbox (2026-12-23, the user's request after trying it; not in the prototype): opaque near-black brown
 (`#1c1108`, nothing of the screen behind shows), the whole photo fitted to the screen, the name and "1 of 3" top left, a round ✕ top right,
-‹ › arrows (and the arrow keys) through the request's photos when there are two or more (beside the photo on a desktop, at the bottom on a phone),
-"Open full size ↗" below (a new tab, to zoom). Esc, the ✕ or a click on the dark closes only the lightbox, never the request popup under it.
+‹ › arrows (and the arrow keys) through the request's photos when there are two or more (beside the photo on a desktop, at the bottom on a phone).
+Tools (2026-12-23, the user's request): − 100% + (steps 100, 150, 200, 300, 400 %; the % resets zoom and rotation), mouse wheel, double-click
+100 % ↔ 200 %, two-finger pinch, drag to move a zoomed photo; ↻ turns 90° and a turned photo is scaled to fill the screen as an upright one would;
+⬇ downloads (an upload keeps its name, an old Drive photo is `<ticket>-photo-<n>.jpg`). Keys + − 0 R. On a desktop the tools sit top right
+before the ✕; on a phone in a row at the bottom between the arrows, and the photo stops above them. Stepping to another photo resets zoom and
+rotation. A turn is only the view, the file is never changed. Esc, the ✕ or a click on the dark (not on the photo, not at the end of a drag)
+closes only the lightbox, never the request popup under it.
 On a phone it is full screen and fades in (not the bottom sheet other dialogs are). A PDF opens in a new tab; filled in after the
 rest of the screen, never holding it up. An old form photo from Google Drive (slice 12c) is captioned "Old form photo" and reads "Loading photo…"
 until it arrives (about 1 to 2 s the first time), or "Photo unavailable"; it has no ✕ on the Fix page. Empty: "No photos yet." (an RA request says it came from the RA, an imported one from the old sheet). The grid

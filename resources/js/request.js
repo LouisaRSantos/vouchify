@@ -49,6 +49,9 @@ Alpine.data('request', (opt = {}) => ({
     events: null,
     photos: null, // the proof files: null while loading, then [{ id, name, pdf, url }]
     view: null, // the photo open in the viewer
+    z: 1, rot: 0, fit: 1, px: 0, py: 0, // the viewer's zoom (1 to 4), rotation in degrees, fit for a turned photo, pan in px
+    pts: new Map(), // the fingers or mouse on the photo, for drag and pinch
+    moved: false, // the last press dragged, so its click does not close the viewer
     nav: null, // { newer, older, pos, total }
     gone: false,
     err: '',
@@ -120,6 +123,7 @@ Alpine.data('request', (opt = {}) => ({
         if (p.pdf) return;
         e.preventDefault();
         this.view = p;
+        this.resetPic();
         this.$refs.lb.showModal();
     },
 
@@ -131,6 +135,91 @@ Alpine.data('request', (opt = {}) => ({
     step(d) {
         const n = this.pics.length;
         if (n > 1) this.view = this.pics[(this.pics.indexOf(this.view) + d + n) % n];
+        this.resetPic();
+    },
+
+    // The viewer's zoom, rotate and download (2026-12-23). Steps 100, 150, 200, 300, 400 %; a turned photo is scaled to still fit.
+    resetPic(turn = true) {
+        this.z = 1;
+        this.px = this.py = 0;
+        if (turn) (this.rot = 0), (this.fit = 1);
+    },
+
+    zoomTo(z) {
+        this.z = Math.min(4, Math.max(1, z));
+        if (this.z === 1) this.px = this.py = 0;
+    },
+
+    zoom(d) {
+        const steps = [1, 1.5, 2, 3, 4];
+        this.zoomTo(d > 0 ? steps.find((s) => s > this.z + 0.01) ?? 4 : steps.findLast((s) => s < this.z - 0.01) ?? 1);
+    },
+
+    rotate() {
+        this.rot += 90;
+        this.px = this.py = 0;
+        this.fitPic();
+    },
+
+    fitPic() {
+        const i = this.$refs.pic, s = this.$refs.stage;
+        if (!i || !s) return;
+        const c = getComputedStyle(s), w = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), h = s.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom);
+        this.fit = this.rot % 180 ? Math.min(w / i.offsetHeight, h / i.offsetWidth) : 1; // a turned photo fills the screen as an upright one would
+    },
+
+    // on the window, so the keys work wherever focus is while the viewer is open
+    keys(e) {
+        if (!this.$refs.lb?.open || e.ctrlKey || e.metaKey || e.altKey) return;
+        const k = { ArrowLeft: () => this.step(-1), ArrowRight: () => this.step(1), '+': () => this.zoom(1), '=': () => this.zoom(1), '-': () => this.zoom(-1), 0: () => this.resetPic(), r: () => this.rotate(), R: () => this.rotate() }[e.key];
+        if (k) e.preventDefault(), k();
+    },
+
+    // the press was on the photo itself (the stage holds the pointer while it is down, so events land on the stage)
+    onPic(e) {
+        const r = this.$refs.pic?.getBoundingClientRect();
+        return !!r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    },
+
+    // a click on the dark around the photo closes the viewer; not on the photo, and not at the end of a drag
+    outside(e) {
+        return (e.target === this.$refs.lb || e.target === this.$refs.stage) && !this.moved && !this.onPic(e);
+    },
+
+    // drag to move a zoomed photo; two fingers pinch to zoom
+    down(e) {
+        if (e.target !== this.$refs.pic) return;
+        this.$refs.stage.setPointerCapture(e.pointerId);
+        this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        this.moved = false;
+        this.pinch = null;
+    },
+
+    move(e) {
+        const last = this.pts.get(e.pointerId);
+        if (!last) return;
+        this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.pts.size === 2) {
+            const [a, b] = [...this.pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+            this.pinch ??= { d, z: this.z };
+            this.zoomTo((this.pinch.z * d) / this.pinch.d);
+        } else if (this.z > 1) {
+            this.px += e.clientX - last.x;
+            this.py += e.clientY - last.y;
+        }
+        if (Math.abs(e.clientX - last.x) + Math.abs(e.clientY - last.y) > 2) this.moved = true;
+    },
+
+    up(e) {
+        this.pts.delete(e.pointerId);
+        if (this.pts.size < 2) this.pinch = null;
+        setTimeout(() => (this.moved = false)); // after this press's click
+    },
+
+    // the saved file's name: an upload keeps its own; an old Drive photo is named after the request
+    dlName() {
+        if (!this.view) return '';
+        return this.view.drive ? `${this.r?.ticket ?? 'photo'}-photo-${this.pics.indexOf(this.view) + 1}.jpg` : this.view.name;
     },
 
     mapEvents: (events) => events.map((e) => ({
