@@ -5,8 +5,12 @@ Voucher creation order (look up the DR's code first, then create) is in the Crea
 
 ## Access
 - Admin GraphQL API, version `2026-10`. App "Vouchify" in the Dev Dashboard.
-- Scopes granted: `read_customers`, `read_orders`, `write_discounts` (it also covers reading a code by name, checked live
-  2026-12-21). Protected customer data: Level 1, plus name and email.
+- Scopes granted: `read_customers`, `read_orders`, `read_discounts`, `write_discounts` (it also covers reading a code by name, checked live
+  2026-12-21), and `read_all_orders` (orders older than 60 days, added 2026-12-23). Protected customer data: Level 1, plus name and email.
+- The app ("Vouchify v2") belongs to the store's own organization, so a scope needs no Shopify approval: add it in the Dev Dashboard, create and
+  release a version, then **open the app in the store admin** (Apps, Vouchify v2, Open app) and accept. Until then the token keeps the old scopes.
+  Check with Settings, Connections, Shopify, **Test** (it lists the live scopes) or `currentAppInstallation { accessScopes { handle } }`.
+- Send `variables` as `{}` when there are none: Shopify refuses `[]` ("Invalid variables parameter"); `Shopify::graphql` does this.
 - Token: client credentials grant.
   `POST https://{shop}.myshopify.com/admin/oauth/access_token`, form body
   `grant_type=client_credentials&client_id=...&client_secret=...`.
@@ -31,7 +35,7 @@ A used-up code stays `status: ACTIVE`. Decide by `asyncUsageCount`:
 0 = usable, 1 or more = used. It can lag a little, so the hourly sync is fine.
 Read many at once with `nodes(ids: [...])` (up to 100, `... on DiscountCodeNode { codeDiscount { ... on DiscountCodeBasic
 { asyncUsageCount } } }`, checked live 2026-12-21). An unknown id comes back `null`. The order that used a code comes from
-`orders(query: "discount_code:CODE")`; the app sees only recent orders (no `read_all_orders`), so an old code can return none.
+`orders(query: "discount_code:CODE")`; with `read_all_orders` every order is searchable.
 
 ## Customers
 Read with `customers(first: 250, sortKey: UPDATED_AT, query: "updated_at:>='...'")` and the `pageInfo` cursor (`Shopify::customersPage`).
@@ -40,7 +44,10 @@ the app has no approval for it, so never ask for it.
 
 ## Orders
 Read with `orders(first: 50, sortKey: UPDATED_AT, query: "updated_at:>='...'")` and the `pageInfo` cursor (`Shopify::ordersPage`, checked live
-2026-12-23: 246 orders from 2026-10-25, 5 pages, about 1 s a page). The app sees about 60 days. Orders are named `CRS45524`.
+2026-12-23: 246 orders from 2026-10-25, 5 pages, about 1 s a page). Orders are named `CRS45524`.
+Older orders (the history fill, `Shopify::olderOrdersPage`): `orders(sortKey: CREATED_AT, reverse: true, query: "created_at:<='…' AND created_at:>='…'")`.
+With `read_all_orders` the store has 44,270 orders before 2026-10-24, back to CRS1001 (2021-06-25), and 1,377 in the 6 months to 2026-12-23
+(`ordersCount`, checked live). A 3-month fill took one run: 378 orders, 9 pages, 9 s.
 No DR is on the order (not in tags, note or attributes), and a fulfilled order has no delivery date (`deliveredAt` stays null).
 50 orders x 15 line items keeps a page under the query cost limit; the largest order seen had 11 lines.
 

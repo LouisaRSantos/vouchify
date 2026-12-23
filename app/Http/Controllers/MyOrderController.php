@@ -77,7 +77,8 @@ class MyOrderController extends Controller
             'discounts' => bcadd((string) $o->discounts, '0', 2),
             'total' => bcadd((string) $o->total, '0', 2),
             'codes' => $o->codes ? explode(',', $o->codes) : [],
-            'items' => array_map(fn ($i) => [...$i, 'amount' => bcmul((string) $i['price'], (string) $i['qty'], 2)], json_decode($o->items, true)),
+            // title, qty, price and amount only: the SKU stays in the copy (slice 34h)
+            'items' => array_map(fn ($i) => ['title' => $i['title'], 'qty' => $i['qty'], 'price' => $i['price'], 'amount' => bcmul((string) $i['price'], (string) $i['qty'], 2)], json_decode($o->items, true)),
             'request' => $o->rid ? ['id' => $o->rid, 'ticket' => $o->ticket_no, 'stage' => $o->stage, 'pcs' => $o->pcs_claimed, 'issue' => $types[$o->issue_type_id] ?? ''] : null,
             // Report a problem: fulfilled, nothing filed on it yet, inside the window (or the window is off), and the Customer role may file
             'can_report' => $canFile && $fulfilled !== null && ! $o->rid && ($since === null || $fulfilled->gte($since)),

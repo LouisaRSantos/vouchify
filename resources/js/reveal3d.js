@@ -295,9 +295,14 @@ export function createEgg(cv) {
         ry += (px * 0.25 - ry) * 0.07;
         let gap = 0;
         let shake = 0;
-        for (const [i, h] of [[0, 0.7], [1, 1.05], [2, 1.4]]) {
+        for (const [i, h] of [[0, 0.7], [1, 1.05], [2, 1.4], [3, BOOM]]) {
             const q = st - h;
-            if (q > 0) {
+            // a sound on each crack and on the burst; one a tap skipped past stays quiet
+            if (q > 0 && !v.heard?.[i]) {
+                (v.heard ??= [])[i] = true;
+                if (q < 0.1) v.sfx?.(i);
+            }
+            if (q > 0 && i < 3) {
                 gap += 0.016 * ease(q * 9);
                 shake += Math.sin(q * 46) * Math.exp(-9 * q) * (0.05 + i * 0.035);
             }
@@ -357,11 +362,11 @@ export function createEgg(cv) {
         py = (ev.clientY / innerHeight) * 2 - 1;
     };
 
-    // amts: the amounts to curl out of the egg (the newest three); out(): called once the codes may slide in
-    function play(host, amts, out, reduce) {
+    // amts: the amounts to curl out of the egg (the newest three); out(): called once the codes may slide in; sfx(i): crack i (0-2), burst 3
+    function play(host, amts, out, reduce, sfx) {
         home();
         still = reduce;
-        show = { host, out, t: 0 };
+        show = { host, out, t: 0, sfx };
         host.append(cv);
         amts.forEach((a) => loot.add(coupon(a)));
         rx = ry = 0;

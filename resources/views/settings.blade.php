@@ -102,6 +102,7 @@
                     <section class="card ss" x-show="sec === 'jobs'" x-cloak aria-labelledby="sh-jobs">
                         <div class="shd"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="sections[4].icon"/></svg></span><div><h2 id="sh-jobs">Background jobs</h2><p>Work Vouchify does on its own.</p></div></div>
                         @include('partials.setting-fields', ['sec' => 'jobs'])
+                        <div class="srow"><div><span class="sl">Shopify lets the sync read</span><small x-text="conn?.shopify?.all_orders === false ? 'Older orders need the read_all_orders scope on the Shopify app (docs/shopify.md). Test Shopify again after adding it.' : 'From the latest Test on Connections, Shopify.'"></small></div><div class="sc2"><span class="ro" x-text="reach"></span></div></div>
                         <table class="mt jb">
                             <thead><tr><th>Job</th><th class="wh">Runs</th><th>Last run</th><th class="n"><span class="vh">Action</span></th></tr></thead>
                             <tbody>

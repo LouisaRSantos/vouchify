@@ -63,11 +63,13 @@
                 </section>
             </template>
 
-            <template x-if="data?.wallet?.used.n">
+            {{-- always on the side, with an empty state when nothing is used yet (the user's choice, 2026-12-23; the prototype hides it) --}}
+            <template x-if="data?.wallet">
                 <section class="card">
                     <div class="hmh"><h2>Vouchers used</h2><a href="/my-vouchers" x-show="data.wallet.used.n > 5">See all</a></div>
-                    <p class="hmt"><b x-text="peso(data.wallet.used.amt)"></b> <span x-text="'across ' + data.wallet.used.n + (data.wallet.used.n === 1 ? ' order' : ' orders')"></span></p>
-                    <ul class="usd">
+                    <p class="hmt" x-show="data.wallet.used.n"><b x-text="peso(data.wallet.used.amt)"></b> <span x-text="'across ' + data.wallet.used.n + (data.wallet.used.n === 1 ? ' order' : ' orders')"></span></p>
+                    <p class="hme" x-show="!data.wallet.used.n"><b>Nothing used yet.</b><br>Use a voucher code at checkout and the order shows here.</p>
+                    <ul class="usd" x-show="data.wallet.used.n">
                         <template x-for="v in data.used" :key="v.id">
                             <li>
                                 <span><a href="/my-vouchers" x-text="v.order ? 'Order ' + v.order : 'Used'"></a><small x-text="v.used_at ? day(v.used_at) : ''"></small></span>

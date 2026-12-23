@@ -39,6 +39,46 @@ const hasWebGL = () => {
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pesos = (v) => '₱' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+// The crack sounds, made in the browser like the bell's chime (no file), on the bell's AudioContext and its Sound On / Off.
+// i 0-2: a dry shell crack, each a little louder; 3: the burst, a soft pop and a rising sparkle (C6 E6 G6 C7).
+const sfx = (i) => {
+    const bell = Alpine.store('bell');
+    if (!bell?.sound) return;
+    try {
+        const ctx = (bell.ctx ??= new AudioContext());
+        const t = ctx.currentTime;
+        const noise = (len, type, freq, vol) => {
+            const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / d.length) ** 4;
+            const src = ctx.createBufferSource();
+            const f = ctx.createBiquadFilter();
+            const g = ctx.createGain();
+            src.buffer = buf;
+            f.type = type;
+            f.frequency.value = freq;
+            g.gain.value = vol;
+            src.connect(f).connect(g).connect(ctx.destination);
+            src.start(t);
+        };
+        if (i < 3) return noise(0.07, 'bandpass', 2400 - i * 300, 0.35 + i * 0.15);
+        noise(0.25, 'lowpass', 1400, 0.6);
+        [1046.5, 1318.5, 1568, 2093].forEach((f, k) => {
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            const d = 0.05 + k * 0.07;
+            o.type = 'sine';
+            o.frequency.value = f;
+            g.gain.setValueAtTime(0, t + d);
+            g.gain.linearRampToValueAtTime(0.07, t + d + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.4);
+            o.connect(g).connect(ctx.destination);
+            o.start(t + d);
+            o.stop(t + d + 0.42);
+        });
+    } catch {} // no audio in this browser: the reveal is enough
+};
+
 // the egg and its load stay out of Alpine's reactive store: a proxy around a three.js scene would only slow it down
 let egg = null;
 let loading = null; // resolves to the egg, or to null when 3D is not available
@@ -84,6 +124,11 @@ Alpine.store('reveal', {
         document.documentElement.style.setProperty('--sb', innerWidth - document.documentElement.clientWidth + 'px');
         dlg.showModal();
         this.warm();
+        // still inside the tap: a browser lets audio start only then (from /home#crack there is no tap, so no sound)
+        const bell = Alpine.store('bell');
+        try {
+            if (bell?.sound) (bell.ctx ??= new AudioContext()).resume?.();
+        } catch {}
 
         const [r, three] = await Promise.all([
             call('GET', '/api/my/vouchers?ready=50&used=1'),
@@ -101,6 +146,7 @@ Alpine.store('reveal', {
 
         const still = reduce();
         const finish = () => this.finish(seq, still);
+        if (!three || still) sfx(3); // no 3D shake to follow: just the burst
         if (!three) {
             this.flat = true;
             return void setTimeout(finish, still ? 0 : 450);
@@ -108,7 +154,7 @@ Alpine.store('reveal', {
         // the coupons are drawn on a canvas: wait for the fonts they use
         await Promise.all(['700 52px "Plus Jakarta Sans"', '800 100px "Plus Jakarta Sans"'].map((f) => document.fonts?.load(f))).catch(() => {});
         if (seq !== this.seq || !dlg.open) return;
-        three.play(dlg.querySelector('.stage'), this.items.slice(0, 3).map((v) => v.amount), finish, still);
+        three.play(dlg.querySelector('.stage'), this.items.slice(0, 3).map((v) => v.amount), finish, still, sfx);
         setTimeout(finish, 6000);
     },
 

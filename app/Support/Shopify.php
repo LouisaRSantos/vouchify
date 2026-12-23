@@ -64,7 +64,7 @@ class Shopify
         $send = function (string $token) use ($query, $variables, $call, $path): Response {
             $t = hrtime(true);
             try {
-                $r = Http::withHeaders(['X-Shopify-Access-Token' => $token])->timeout(20)->post('https://'.$this->shop().$path, ['query' => $query, 'variables' => $variables]);
+                $r = Http::withHeaders(['X-Shopify-Access-Token' => $token])->timeout(20)->post('https://'.$this->shop().$path, ['query' => $query, 'variables' => $variables ?: new \stdClass]); // {} not []: Shopify refuses an empty list
             } catch (ConnectionException $e) {
                 ApiLog::record('shopify', $call, "POST {$path} · {$call}", null, ApiLog::ms($t), false, $variables, ['error' => 'Could not reach Shopify.'], $this->requestId);
 
@@ -116,10 +116,20 @@ class Shopify
         return [$out, $ok];
     }
 
-    /** The shop's name. A read that proves the token and the shop address work (Settings, Test). */
-    public function shopName(): string
+    /**
+     * The shop's name and the scopes this app holds now. A read that proves the token and the shop address work (Settings, Test);
+     * the scopes tell Settings whether Shopify gives every order (`read_all_orders`) or only the last 60 days.
+     *
+     * @return array{name: string, scopes: list<string>}
+     */
+    public function shopInfo(): array
     {
-        return (string) ($this->graphql('{ shop { name } }', [], 'Get shop name')['shop']['name'] ?? throw new ShopifyException('Shopify gave no shop name.'));
+        $d = $this->graphql('{ shop { name } currentAppInstallation { accessScopes { handle } } }', [], 'Get shop name');
+
+        return [
+            'name' => (string) ($d['shop']['name'] ?? throw new ShopifyException('Shopify gave no shop name.')),
+            'scopes' => array_column($d['currentAppInstallation']['accessScopes'] ?? [], 'handle'),
+        ];
     }
 
     /** The discount code's node id (gid) when the code already exists, else null. */
@@ -182,23 +192,43 @@ class Shopify
         return ['nodes' => $c['nodes'] ?? [], 'next' => ($c['pageInfo']['hasNextPage'] ?? false) ? $c['pageInfo']['endCursor'] : null];
     }
 
+    /** What the order copy keeps of each order (docs/vouchify-phase1.md, orders): nothing personal. */
+    private const ORDER_FIELDS = 'id name createdAt updatedAt cancelledAt displayFinancialStatus displayFulfillmentStatus customer { id }
+        currentSubtotalPriceSet { shopMoney { amount } } currentTotalDiscountsSet { shopMoney { amount } } currentTotalPriceSet { shopMoney { amount } }
+        lineItems(first: 15) { nodes { title sku quantity originalUnitPriceSet { shopMoney { amount } } } }
+        fulfillments(first: 5) { createdAt status }';
+
     /**
-     * One page of orders, oldest change first (docs/shopify.md, Orders). `$since` (an ISO time) keeps only orders changed at or after it;
-     * without it Shopify gives every order it lets this app see (about 60 days, no read_all_orders). Read only.
+     * One page of orders, oldest change first (docs/shopify.md, Orders): those changed at or after `$since` (an ISO time). Read only.
      *
      * @return array{nodes: list<array<string, mixed>>, next: ?string} next is the following page's cursor, null at the end
      */
-    public function ordersPage(?string $after = null, ?string $since = null): array
+    public function ordersPage(?string $after, string $since): array
+    {
+        return $this->orders($after, 'UPDATED_AT', false, "updated_at:>='{$since}'", 'Sync orders');
+    }
+
+    /**
+     * One page of older orders, newest first (the history fill, docs/rules.md, Orders): placed at or before `$before` and, when given,
+     * at or after `$from` (ISO times). Past 60 days only with `read_all_orders`. Read only.
+     *
+     * @return array{nodes: list<array<string, mixed>>, next: ?string}
+     */
+    public function olderOrdersPage(?string $after, ?string $before, ?string $from): array
+    {
+        $q = implode(' AND ', array_filter([$before ? "created_at:<='{$before}'" : null, $from ? "created_at:>='{$from}'" : null]));
+
+        return $this->orders($after, 'CREATED_AT', true, $q ?: null, 'Fill older orders');
+    }
+
+    /** @return array{nodes: list<array<string, mixed>>, next: ?string} */
+    private function orders(?string $after, string $sort, bool $reverse, ?string $q, string $call): array
     {
         $o = $this->graphql(
-            'query($after: String, $q: String) { orders(first: 50, after: $after, sortKey: UPDATED_AT, query: $q) { nodes {
-                id name createdAt updatedAt cancelledAt displayFinancialStatus displayFulfillmentStatus customer { id }
-                currentSubtotalPriceSet { shopMoney { amount } } currentTotalDiscountsSet { shopMoney { amount } } currentTotalPriceSet { shopMoney { amount } }
-                lineItems(first: 15) { nodes { title sku quantity originalUnitPriceSet { shopMoney { amount } } } }
-                fulfillments(first: 5) { createdAt status }
-            } pageInfo { hasNextPage endCursor } } }',
-            ['after' => $after, 'q' => $since ? "updated_at:>='{$since}'" : null],
-            'Sync orders',
+            "query(\$after: String, \$q: String, \$reverse: Boolean) { orders(first: 50, after: \$after, sortKey: {$sort}, reverse: \$reverse, query: \$q) {
+                nodes { ".self::ORDER_FIELDS.' } pageInfo { hasNextPage endCursor } } }',
+            ['after' => $after, 'q' => $q, 'reverse' => $reverse],
+            $call,
         )['orders'] ?? [];
 
         return ['nodes' => $o['nodes'] ?? [], 'next' => ($o['pageInfo']['hasNextPage'] ?? false) ? $o['pageInfo']['endCursor'] : null];

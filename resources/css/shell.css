@@ -1630,6 +1630,7 @@ dialog.inst .np > p { margin: 0.2rem 0 0.8rem; color: var(--mute); font-size: 0.
 }
 
 .band.pvb { padding-bottom: 0; }
+#app:not(.side) #pv { max-width: none; }
 #app:has(#main .band.hero) .band.pvb { padding-bottom: 1rem; } /* Home's hero has no space above it */
 #pv > .ic { flex: none; width: 1.2rem; height: 1.2rem; color: #e0566a; }
 #pv > span { flex: 1; min-width: 0; }

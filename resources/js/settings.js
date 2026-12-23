@@ -26,7 +26,9 @@ const fields = [
     { key: 'reset_code_tries', sec: 'general', type: 'number', unit: 'tries', label: 'Wrong tries before a code stops', help: 'After this many wrong codes the person must ask for a new one (1 to 10).' },
     { key: 'reset_resend_seconds', sec: 'general', type: 'number', unit: 'seconds', label: 'Wait before a new code', help: 'How long someone waits before asking for another code (0 to 600; 0 means no wait).' },
     { key: 'reset_codes_per_hour', sec: 'general', type: 'number', unit: 'codes', label: 'Codes per email, per hour', help: 'The most codes one email address can ask for in an hour (1 to 20).' },
-    { key: 'orders_sync_minutes', sec: 'jobs', type: 'number', unit: 'minutes', label: 'Sync Shopify orders every', help: 'How long the order sync waits between runs (15 to 1440, a day). Shopify keeps about 60 days of orders, so a sync left off longer than that leaves a gap.' },
+    { key: 'orders_sync_minutes', sec: 'jobs', type: 'number', unit: 'minutes', label: 'Sync Shopify orders every', help: 'How long the order sync waits between runs (15 to 1440, a day). While older orders are still being fetched it runs every 15 minutes.' },
+    { key: 'orders_history_months', sec: 'jobs', type: 'number', unit: 'months', label: 'Keep orders from the last', help: 'How far back the order sync copies orders for the customers\' Orders page (2 to 36). Raising it fetches the older ones over the next runs; lowering it keeps what is already copied.' },
+    { key: 'orders_history_all', sec: 'jobs', type: 'switch', label: 'Fetch every order', help: 'On: every order since the store began, and the months above are ignored. The first fill takes some hours.' },
     { key: 'report_window_on', sec: 'general', type: 'switch', label: 'Limit when customers can report a problem', help: 'On: "Report a problem" shows on an order only for the days below after it ships. Off: no time limit. Customers can still file from the File button at any time.' },
     { key: 'report_window_days', sec: 'general', type: 'number', unit: 'days', label: 'Report a problem shows for', help: 'Days after an order ships (1 to 365). Used only while the limit is on.' },
     { key: 'preview_on', sec: 'general', type: 'switch', label: 'Customer preview', help: 'On: the tester account below can switch, from its account menu, to see the preview customer\'s orders, vouchers and requests, read only. Off: nobody can.' },
@@ -36,7 +38,7 @@ const fields = [
 ];
 
 // which section a changed value belongs to (for the dot on the section list)
-const home = { preview_on: 'general', preview_tester: 'general', preview_customer: 'general', report_window_on: 'general', report_window_days: 'general', sheet_sync_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
+const home = { preview_on: 'general', preview_tester: 'general', preview_customer: 'general', report_window_on: 'general', report_window_days: 'general', sheet_sync_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', orders_history_months: 'jobs', orders_history_all: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
 
 // a plain copy: the page's reactive objects cannot go through structuredClone
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -121,7 +123,7 @@ Alpine.data('settings', () => ({
 
     flip(j, e) {
         const on = e.target.checked;
-        const ask = { sheet: on && 'Turn this on? The system will read the live Google Sheet every 15 minutes.', orders: !on && 'Turn the order sync off? Customers stop seeing new orders, and Shopify keeps only about 60 days of them.' }[j.key];
+        const ask = { sheet: on && 'Turn this on? The system will read the live Google Sheet every 15 minutes.', orders: !on && 'Turn the order sync off? Customers stop seeing new orders until it is on again.' }[j.key];
         if (ask && !confirm(ask)) return (e.target.checked = !on);
         this.draft[j.switch] = on;
     },
@@ -131,6 +133,12 @@ Alpine.data('settings', () => ({
         if (j.key !== 'orders' || !this.values) return j.when;
         const m = this.values.orders_sync_minutes;
         return m === 1440 ? 'Once a day' : m === 60 ? 'Every hour' : m % 60 === 0 ? `Every ${m / 60} hours` : `Every ${m} minutes`;
+    },
+
+    /** What Shopify lets the order sync read, from the latest Shopify Test (slice 34h). */
+    get reach() {
+        const a = this.conn?.shopify?.all_orders;
+        return a === true ? 'Every order' : a === false ? 'Only the last 60 days' : 'Not checked yet';
     },
 
     addTime(f) {

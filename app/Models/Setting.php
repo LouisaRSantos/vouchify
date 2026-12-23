@@ -41,6 +41,9 @@ class Setting extends Model
         // Shopify order copy for the customer's Orders page (docs/rules.md, Orders): on, and how long to wait between runs
         'orders_sync_on' => true,
         'orders_sync_minutes' => 60,
+        // how far back the order copy reaches (slice 34h): months, or every order Shopify has (needs read_all_orders past 60 days)
+        'orders_history_months' => 3,
+        'orders_history_all' => false,
         // the customer's Orders page (docs/rules.md, Orders): how long after an order ships Report a problem shows; off = no limit
         'report_window_on' => true,
         'report_window_days' => 7,

@@ -131,7 +131,7 @@
 
 /* the cards under the hero */
 .hm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); gap: 1.25rem; align-items: start; }
-.hm > :only-child { grid-column: 1 / -1; }
+.hm > section:only-of-type { grid-column: 1 / -1; } /* only-of-type: Alpine's <template x-if> tags are siblings too */
 .hm .card { overflow: hidden; container-type: inline-size; box-shadow: var(--sh); }
 
 .hmh a { white-space: nowrap; font-weight: 700; font-size: 0.9375rem; color: light-dark(#8a4b00, #ffb84d); text-decoration: none; padding: 0.6rem 0; }

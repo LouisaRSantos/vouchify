@@ -13,38 +13,50 @@ use Throwable;
 /**
  * Keeps a copy of the Shopify orders for the customer's Orders page (slice 34, docs/rules.md, Orders). Scheduler, every 15 minutes,
  * inline. Only reads Shopify, safe to run twice. Does nothing (no Shopify call, no run row) while `orders_sync_on` is off, or until
- * `orders_sync_minutes` have passed since the last run started (`force` skips that wait). Reads orders changed since the watermark (setting
- * `shopify_orders_since`; the first run gets every order Shopify lets the app see, about 60 days), PAGES pages of 50 at most a run,
- * and saves each page in one upsert keyed by the Shopify order ID. Cancelled orders are kept with `cancelled_at`. Nothing is deleted.
- * The watermark moves after each saved page, so a failed or capped run resumes there.
+ * `orders_sync_minutes` have passed since the last run started (`force` skips that wait; 15 minutes at most while the history fill
+ * is unfinished). Two passes share PAGES pages of 50 a run, each page saved in one upsert keyed by the Shopify order ID:
+ * 1. changes: orders changed since the watermark (setting `shopify_orders_since`; a first run starts 60 days back);
+ * 2. the history fill (slice 34h): older orders, newest first, back to `orders_history_months` (or every order with
+ *    `orders_history_all`). Its place is the setting `shopify_orders_backfill` {want, before, done}: a new want starts it again from now,
+ *    `done` once Shopify has no more (also when it gives nothing past 60 days without `read_all_orders`).
+ * Cancelled orders are kept with `cancelled_at`. Nothing is deleted. Both places move after each saved page, so a failed or capped run resumes.
  * ponytail: if more than PAGES x 50 orders share one updatedAt (a bulk edit) the watermark cannot pass them.
  */
 class SyncShopifyOrders
 {
     public const PAGES = 20;
 
+    /** The wait between runs while the history fill is unfinished: the scheduler's own beat. */
+    public const CATCH_UP_MINUTES = 15;
+
     /** @param bool $force skip the wait between runs (a run by hand); the off switch still holds */
     public function __construct(public bool $force = false) {}
 
     public function handle(Shopify $shopify): void
     {
-        $set = Setting::whereIn('key', ['orders_sync_on', 'orders_sync_minutes', 'shopify_orders_since'])->pluck('value', 'key');
-        if (! ($set['orders_sync_on'] ?? Setting::DEFAULTS['orders_sync_on'])) {
+        $keys = ['orders_sync_on', 'orders_sync_minutes', 'orders_history_months', 'orders_history_all', 'shopify_orders_since', 'shopify_orders_backfill'];
+        $set = [...Setting::DEFAULTS, ...Setting::whereIn('key', $keys)->pluck('value', 'key')->all()];
+        if (! $set['orders_sync_on']) {
             return;
         }
+        $want = $set['orders_history_all'] ? 'all' : (string) $set['orders_history_months'];
+        $fill = $set['shopify_orders_backfill'] ?? null;
+        if (($fill['want'] ?? null) !== $want) {
+            $fill = ['want' => $want, 'before' => null, 'done' => false]; // a new reach starts again from now
+        }
         $last = SyncRun::where('type', 'shopify_orders')->max('started_at');
-        $minutes = (int) ($set['orders_sync_minutes'] ?? Setting::DEFAULTS['orders_sync_minutes']);
+        $minutes = $fill['done'] ? (int) $set['orders_sync_minutes'] : min((int) $set['orders_sync_minutes'], self::CATCH_UP_MINUTES);
         // a minute of slack: the scheduler wakes on the quarter hour, so "60" must not slip to 75 because the last run started a few seconds late
         if (! $this->force && $last && now()->subMinutes($minutes - 1)->lt($last)) {
             return;
         }
 
-        $since = $set['shopify_orders_since'] ?? null;
+        $since = $set['shopify_orders_since'] ?? now()->subDays(60)->utc()->toIso8601ZuluString();
         $run = SyncRun::create(['type' => 'shopify_orders', 'status' => 'running', 'started_at' => now()]);
-        $c = ['seen' => 0, 'pages' => 0];
-        $cursor = null;
+        $c = ['seen' => 0, 'older' => 0, 'pages' => 0];
 
         try {
+            $cursor = null;
             do {
                 $page = $shopify->ordersPage($cursor, $since);
                 $cursor = $page['next'];
@@ -56,6 +68,22 @@ class SyncShopifyOrders
                     Setting::updateOrCreate(['key' => 'shopify_orders_since'], ['value' => end($page['nodes'])['updatedAt']]);
                 }
             } while ($cursor && $c['pages'] < self::PAGES);
+
+            // the history fill, with the pages left; `before` is inclusive, so a run that resumes saves its first order again (an upsert)
+            $from = $want === 'all' ? null : now()->subMonthsNoOverflow((int) $want)->utc()->toIso8601ZuluString();
+            $cursor = null;
+            while (! $fill['done'] && $c['pages'] < self::PAGES) {
+                $page = $shopify->olderOrdersPage($cursor, $fill['before'], $from);
+                $cursor = $page['next'];
+                $c['pages']++;
+                if ($page['nodes']) {
+                    $this->save($page['nodes']);
+                    $c['older'] += count($page['nodes']);
+                    $fill['before'] = end($page['nodes'])['createdAt'];
+                }
+                $fill['done'] = ! $cursor;
+                Setting::updateOrCreate(['key' => 'shopify_orders_backfill'], ['value' => $fill]);
+            }
         } catch (Throwable $e) {
             // ShopifyException messages are safe to store; anything else gets only its class, never connection details
             $run->update(['status' => 'failed', 'finished_at' => now(), 'counts' => $c, 'error' => $e instanceof ShopifyException ? $e->getMessage() : class_basename($e)]);

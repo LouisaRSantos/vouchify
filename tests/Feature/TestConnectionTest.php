@@ -95,11 +95,14 @@ class TestConnectionTest extends TestCase
         Http::fake(fn (Request $r) => match (true) { // `$down` is read by reference below
             $isDown() => Http::response([], 500),
             str_contains($r->url(), 'oauth/access_token') => Http::response(['access_token' => 'tok']),
-            default => Http::response(['data' => ['shop' => ['name' => 'BF Egg']]]),
+            default => Http::response(['data' => ['shop' => ['name' => 'BF Egg'], 'currentAppInstallation' => ['accessScopes' => [['handle' => 'read_orders'], ['handle' => 'read_all_orders']]]]]),
         });
 
         TestConnection::dispatchSync('shopify');
-        $this->assertSame('done', SyncRun::where('type', 'test_shopify')->sole()->status);
+        $ok = SyncRun::where('type', 'test_shopify')->sole();
+        $this->assertSame(['done', ['scopes' => ['read_orders', 'read_all_orders']]], [$ok->status, $ok->counts]); // the live scopes (slice 34h)
+        $this->as('admin')->getJson('/api/settings')->assertJsonPath('connections.shopify.scopes', ['read_orders', 'read_all_orders'])->assertJsonPath('connections.shopify.all_orders', true);
+        Http::assertSent(fn (Request $r) => ! str_contains($r->url(), 'graphql') || $r->body() !== '' && str_contains($r->body(), '"variables":{}')); // {} not []: Shopify refuses []
 
         $down = true;
         TestConnection::dispatchSync('shopify');

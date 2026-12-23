@@ -37,8 +37,8 @@ class SettingsController extends Controller
     /** What Run now says when the job's switch is off. */
     private const OFF = ['sheet' => 'Turn the sheet copy on first.', 'orders' => 'Turn the order sync on first.'];
 
-    /** The scopes granted to the Vouchify app (docs/shopify.md). Public facts, never a secret. */
-    private const SCOPES = ['read_customers', 'read_orders', 'write_discounts'];
+    /** The scopes granted to the Vouchify app (docs/shopify.md), until a Shopify Test reports the live list. Public facts, never a secret. */
+    private const SCOPES = ['read_customers', 'read_orders', 'read_all_orders', 'write_discounts'];
 
     public function index(Request $request): JsonResponse
     {
@@ -52,6 +52,7 @@ class SettingsController extends Controller
         $shopify = $last(['shopify_voucher', 'shopify_usage', 'shopify_customers', 'shopify_orders', 'test_shopify']);
         $settings = SettingRules::all();
         $erp = $last(['erp_check', 'erp_recheck', 'test_erp']);
+        $scopes = ($latest['test_shopify'] ?? null)?->status === 'done' ? ($latest['test_shopify']->counts['scopes'] ?? null) : null;
 
         return response()->json([
             'settings' => $settings,
@@ -61,7 +62,9 @@ class SettingsController extends Controller
                 'last' => $run($last($j[3])),
             ], self::JOBS),
             'connections' => [
-                'shopify' => ['last' => $run($shopify), 'shop' => config('services.shopify.shop'), 'version' => config('services.shopify.api_version'), 'scopes' => self::SCOPES],
+                // the latest passed Test names the scopes Shopify gives now; `all_orders` null: not tested yet (slice 34h)
+                'shopify' => ['last' => $run($shopify), 'shop' => config('services.shopify.shop'), 'version' => config('services.shopify.api_version'),
+                    'scopes' => $scopes ?? self::SCOPES, 'all_orders' => $scopes === null ? null : in_array('read_all_orders', $scopes, true)],
                 'erp' => ['last' => $run($erp)],
             ],
         ]);
@@ -166,6 +169,7 @@ class SettingsController extends Controller
             'bos_recheck_times' => 'Enter 1 to 6 times like 08:00.',
             'bos_recheck_days', 'invite_valid_days' => 'Enter a whole number of days, 1 to 60.',
             'report_window_days' => 'Enter a whole number of days, 1 to 365.',
+            'orders_history_months' => 'Enter a whole number of months, 2 to 36.',
             'preview_tester', 'preview_customer' => 'Enter an email address, or leave it empty.',
             default => isset(SettingRules::RANGES[$key]) ? 'Enter a whole number, '.SettingRules::RANGES[$key][0].' to '.SettingRules::RANGES[$key][1].'.' : 'Choose on or off.',
         };

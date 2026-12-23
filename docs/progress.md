@@ -372,6 +372,16 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     **Caught while the user tested (2026-12-23):** (1) a settings cache written before the preview keys existed made Save fail with
     "Undefined array key": `SettingRules::all()` and `warm()` now treat a cache missing a key as stale (`SettingsTest` +1); (2) a 34b bug: clicking
     an order opened an empty card, because the rows' `x-for="o in list"` hid the card's `o` (`this.o = …` set the row's): the loop is `row` now.
+  - [x] 34h. How far back the order copy reaches (done 2026-12-23, plan approved with the user's answers: months plus a "Fetch every order"
+    switch, default 3 months; nothing hidden when lowered; Settings shows the live Shopify reach; 15-minute catch-up; newest 200 per customer;
+    no SKU to the browser). The user added `read_all_orders` to the Shopify app (Dev Dashboard version vouchify-v2-2, accepted by opening the app
+    in the store admin; docs/shopify.md). `SyncShopifyOrders` second pass (`Shopify::olderOrdersPage`, place in `shopify_orders_backfill`),
+    a first run starts 60 days back; settings `orders_history_months`, `orders_history_all`; `TestConnection` keeps the live scopes in the run's
+    `counts` (`Shopify::shopInfo`); `Shopify::graphql` sends `{}` for no variables (Test connection would have failed: it sent `[]`).
+    Tests: `SyncShopifyOrdersTest` +5, `TestConnectionTest` (scopes), `SettingsTest` +1 (21 values); 735 pass, pint passes. Live on the local
+    database: Test passed with the five scopes; one sync run, 9.1 s, 9 pages, filled 3 months (246 -> 378 orders, oldest 2026-09-23), then done.
+    Checked in headless Edge: Settings, Background jobs, desktop and 390 px phone dark; no console errors. Page budgets unchanged (Settings
+    2 / 3, Orders 2). **Known:** `UsersTest` failed once in a full run and passed 3 times alone (flaky, not this slice).
   - A list of the customer's orders (All, On the way, Delivered) with a four-step progress and total, and an order card (timeline, items, subtotal,
     voucher used, total, DR number). **Report a problem** on a delivered order opens the filing form with the DR and delivery date filled in.
   - Shopify gives only recent orders to this app (no `read_all_orders`, `docs/shopify.md`) and DR numbers come from BOS. Needs: where orders are read

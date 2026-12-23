@@ -13,7 +13,7 @@ use Throwable;
 
 /**
  * Settings, Test (slice 20b, docs/rules.md, Roles): one harmless read to see that a connection works. `shopify` asks for the shop's
- * name, `erp` runs `select 1` on the BOS connection. Writes nothing but one `sync_runs` row (`test_shopify` or `test_erp`); the
+ * name and the app's scopes (kept in the run's `counts`), `erp` runs `select 1` on the BOS connection. Writes nothing but one `sync_runs` row (`test_shopify` or `test_erp`); the
  * Settings page reads it. Put on the queue by `POST /api/settings/connections/{name}/test`, never run inside a page request.
  */
 class TestConnection implements ShouldQueue
@@ -32,11 +32,14 @@ class TestConnection implements ShouldQueue
         $run = SyncRun::create(['type' => 'test_'.$this->name, 'status' => 'running', 'started_at' => now()]);
 
         try {
-            match ($this->name) {
-                'shopify' => $shopify->shopName(),
-                'erp' => ApiLog::run('erp', 'Test connection', 'SELECT 1', null, fn () => DB::connection('erp')->select('select 1')),
-            };
-            $run->update(['status' => 'done', 'finished_at' => now()]);
+            // Shopify's answer also names the scopes the app holds (Settings shows whether it may read every order)
+            $counts = null;
+            if ($this->name === 'shopify') {
+                $counts = ['scopes' => $shopify->shopInfo()['scopes']];
+            } else {
+                ApiLog::run('erp', 'Test connection', 'SELECT 1', null, fn () => DB::connection('erp')->select('select 1'));
+            }
+            $run->update(['status' => 'done', 'finished_at' => now(), 'counts' => $counts]);
         } catch (Throwable $e) {
             // the message stays on the server (it can name a host); the page only shows Failed
             $run->update(['status' => 'failed', 'finished_at' => now(), 'error' => mb_substr($e->getMessage(), 0, 400)]);

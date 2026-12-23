@@ -402,10 +402,13 @@ Business rules, one place each. Tables, columns, the stage table, background job
 ## Orders (slice 34, user's decisions 2026-12-23)
 - The Orders page is for customers only, each seeing their own orders (matched on `shopify_customer_id`). Staff and admins get no
   Orders page and no Roles box for it: they have the Shopify admin.
-- Orders come from Shopify, copied by the job `SyncShopifyOrders` (34a, read only), never read inside a page. The app sees about 60 days
-  (no `read_all_orders`); the first run takes all of them, and copies are kept after Shopify stops showing them, so history grows from then.
+- Orders come from Shopify, copied by the job `SyncShopifyOrders` (34a, read only), never read inside a page. Copies are never deleted.
+- How far back (slice 34h, user's decisions 2026-12-23): `orders_history_months` (2 to 36, default 3) or `orders_history_all` (every order
+  since 2021; the months are ignored), on Settings, Background jobs. The job fills older orders over its runs and every 15 minutes until done;
+  a new reach starts the fill again; lowering it hides nothing. Past 60 days needs `read_all_orders` (granted 2026-12-23, docs/shopify.md);
+  Settings shows what the latest Shopify Test reported. The Orders page shows a customer's newest 200 kept orders; the browser gets no SKU.
 - Settings: `orders_sync_on` (default on; off: no Shopify call) and `orders_sync_minutes` (15 to 1440, default 60: the wait between runs;
-  the scheduler wakes the job every 15 minutes). A sync left off for more than 60 days cannot fetch the orders of that gap.
+  the scheduler wakes the job every 15 minutes).
   Both are on Settings, Background jobs (34a-2); its **Run now** skips the wait, never the switch, and is refused while the sync is off.
 - Steps (34b): Placed, Packed (paid), On the way (fulfilled), Delivered (the BOS received date of the order's DR, slice 34c).
   Shopify has no delivery event. **Report a problem** shows once an order is fulfilled.
