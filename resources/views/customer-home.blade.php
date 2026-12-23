@@ -28,7 +28,7 @@
                 </div>
 
                 {{-- The egg is a picture of the 3D egg (public/img, drawn once from the scene); the 3D egg itself is only for the reveal. --}}
-                <button class="crack" type="button" x-show="ready" x-cloak @click="$store.reveal.open(ready)">
+                <button class="crack" type="button" x-show="ready" x-cloak @click="$store.reveal.open(ready)" @mouseenter="$store.reveal.hover($el)" @mouseleave="$store.reveal.unhover()">
                     <span>
                         <img src="{{ asset('img/egg-cracked.webp') }}" width="520" height="620" alt="" loading="lazy">
                         <i class="cnt" aria-hidden="true" x-text="ready"></i>

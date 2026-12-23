@@ -39,43 +39,67 @@ const hasWebGL = () => {
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pesos = (v) => '₱' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// The crack sounds, made in the browser like the bell's chime (no file), on the bell's AudioContext and its Sound On / Off.
-// i 0-2: a dry shell crack, each a little louder; 3: the burst, a soft pop and a rising sparkle (C6 E6 G6 C7).
+// The reveal's sounds, made in the browser like the bell's chime (no file), on the bell's AudioContext and its Sound On / Off.
+// 'hover': a rocking tick-tock (G5 B5 G5 B5), again every 0.9 s while the pointer is on the Home egg (its hover wobble is 0.9 s). 'tap': a bright rising bling as it is tapped.
+// 0-2: a light shell crack on each shake, each a little louder. 3: the burst, a two-part fanfare in C major (about 2.5 s) with a bass
+// and a cascade of twinkles, through a compressor so the big chords do not clip.
 const sfx = (i) => {
     const bell = Alpine.store('bell');
     if (!bell?.sound) return;
     try {
         const ctx = (bell.ctx ??= new AudioContext());
         const t = ctx.currentTime;
-        const noise = (len, type, freq, vol) => {
-            const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate);
+        if (ctx.state !== 'running') ctx.resume();
+        let out = ctx.destination;
+        // one note: f Hz (sliding to f2), starting d s from now, len s long
+        const tone = (f, d, len, vol, type = 'sine', f2 = f) => {
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.type = type;
+            o.frequency.setValueAtTime(f, t + d);
+            o.frequency.exponentialRampToValueAtTime(f2, t + d + Math.min(len, 0.12));
+            g.gain.setValueAtTime(0, t + d);
+            g.gain.linearRampToValueAtTime(vol, t + d + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + d + len);
+            o.connect(g).connect(out);
+            o.start(t + d);
+            o.stop(t + d + len + 0.02);
+        };
+        if (i === 'hover') {
+            return [783.99, 987.77, 783.99, 987.77].forEach((f, k) => tone(f, k * 0.13, 0.12, 0.07));
+        }
+        if (i === 'tap') {
+            tone(880, 0, 0.18, 0.22, 'sine', 1760);
+            return tone(1318.5, 0.07, 0.3, 0.16, 'sine', 2637);
+        }
+        if (i < 3) {
+            const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.05), ctx.sampleRate);
             const d = buf.getChannelData(0);
-            for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / d.length) ** 4;
+            for (let k = 0; k < d.length; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / d.length) ** 6;
             const src = ctx.createBufferSource();
             const f = ctx.createBiquadFilter();
             const g = ctx.createGain();
             src.buffer = buf;
-            f.type = type;
-            f.frequency.value = freq;
-            g.gain.value = vol;
+            f.type = 'highpass';
+            f.frequency.value = 3000;
+            g.gain.value = 0.9 + i * 0.3;
             src.connect(f).connect(g).connect(ctx.destination);
-            src.start(t);
-        };
-        if (i < 3) return noise(0.07, 'bandpass', 2400 - i * 300, 0.35 + i * 0.15);
-        noise(0.25, 'lowpass', 1400, 0.6);
-        [1046.5, 1318.5, 1568, 2093].forEach((f, k) => {
-            const o = ctx.createOscillator();
-            const g = ctx.createGain();
-            const d = 0.05 + k * 0.07;
-            o.type = 'sine';
-            o.frequency.value = f;
-            g.gain.setValueAtTime(0, t + d);
-            g.gain.linearRampToValueAtTime(0.07, t + d + 0.012);
-            g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.4);
-            o.connect(g).connect(ctx.destination);
-            o.start(t + d);
-            o.stop(t + d + 0.42);
-        });
+            return src.start(t);
+        }
+        out = ctx.createDynamicsCompressor();
+        out.connect(ctx.destination);
+        // part 1: a run up G5 C6 E6 G6, then a C chord over a bass C
+        [783.99, 1046.5, 1318.5, 1568].forEach((f, k) => tone(f, k * 0.09, 0.14, 0.3, 'triangle'));
+        for (const f of [523.25, 659.25, 783.99, 1046.5]) tone(f, 0.38, 0.55, 0.22, 'triangle');
+        tone(130.81, 0.38, 0.55, 0.4, 'sine');
+        // part 2: A5 B5, then the big C chord, held, an octave wider, over a bass C
+        tone(1760, 0.95, 0.12, 0.28, 'triangle');
+        tone(1975.5, 1.05, 0.12, 0.28, 'triangle');
+        for (const f of [523.25, 659.25, 783.99, 1046.5, 1318.5, 2093]) tone(f, 1.16, 1.5, 0.22, 'triangle');
+        tone(65.41, 1.16, 1.4, 0.5, 'sine');
+        tone(130.81, 1.16, 1.4, 0.35, 'sine');
+        // twinkles falling down over the held chord
+        [4186, 3520, 3136, 2637, 2349.3, 2093, 3136, 4186].forEach((f, k) => tone(f, 1.25 + k * 0.12, 0.3, 0.12));
     } catch {} // no audio in this browser: the reveal is enough
 };
 
@@ -93,6 +117,21 @@ Alpine.store('reveal', {
     err: '',
     msg: '',
     seq: 0, // each open is a new run; a late answer to an old one is dropped
+
+    // the pointer is on the Home egg: the tick-tock plays, again every 0.9 s, until it leaves (or the egg is gone: a page swap fires no
+    // mouseleave). A browser plays nothing before the first tap or click on the page, so until then this is silent.
+    hum: 0,
+    hover(el) {
+        if (this.hum || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
+        const go = () => (el.isConnected && el.matches(':hover') ? sfx('hover') : this.unhover());
+        go();
+        this.hum = setInterval(go, 900);
+    },
+
+    unhover() {
+        clearInterval(this.hum);
+        this.hum = 0;
+    },
 
     warm() {
         if (loading || egg) return;
@@ -115,6 +154,7 @@ Alpine.store('reveal', {
     async open(n) {
         const dlg = document.getElementById('reveal');
         const seq = ++this.seq;
+        this.unhover();
         this.count = n;
         this.items = [];
         this.out = false;
@@ -129,6 +169,7 @@ Alpine.store('reveal', {
         try {
             if (bell?.sound) (bell.ctx ??= new AudioContext()).resume?.();
         } catch {}
+        sfx('tap'); // the tap itself gets a sound
 
         const [r, three] = await Promise.all([
             call('GET', '/api/my/vouchers?ready=50&used=1'),
