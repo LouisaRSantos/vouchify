@@ -359,7 +359,8 @@ body:has(#app.side) {
 
     .side #nav h2 {
         display: block;
-        margin: 0.8rem 0.65rem 0.35rem;
+        flex: none; /* the nav scrolls; without this a short window squeezes the heading to 0 px */
+        margin: 0.55rem 0.65rem 0.2rem; /* tighter than the prototype (0.8 / 0.35), user's OK 2026-12-23 */
         overflow: hidden;
         white-space: nowrap;
         color: light-dark(#a8a29e, #9c8b7d);

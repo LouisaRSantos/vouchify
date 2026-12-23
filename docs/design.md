@@ -65,7 +65,8 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   `data-k` and `<title>` (`ShellTest` checks it).
 - **Desktop (over 820 px):** 5 or more pages gives a collapsible cream sidebar with groups Work, Reference data
   and System (the prototype says more than 5; user's choice, 2026-12-21, so the admin gets it with the pages built so far).
-  The active item is a yolk tab with a notch. Four or fewer stay on a top bar.
+  The active item is a yolk tab with a notch. Four or fewer stay on a top bar. The group headings never shrink (on a short window
+  the nav scrolls instead) and sit closer than the prototype's: 0.55 rem above, 0.2 rem below (user's OK, 2026-12-23).
   With the sidebar, a pill sits above the page (`#hub`): the path ("Dashboard / Requests"), which slides up to
   "Search pages" on hover. It opens page search (also `/` or Ctrl+K): the pages by group, arrow keys and Enter.
   The bell sits at the row's right end (slice 27a, see The bell). **More room than the prototype (user's OK, 2026-12-23):**
