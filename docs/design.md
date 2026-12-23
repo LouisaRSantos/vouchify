@@ -157,7 +157,11 @@ first, within what the person may see; on a phone only a slim Back link). Header
 everyone; approved and issued sit at egg 3), remarks, Proof, the BOS card, details, History, and a side panel.
 The BOS card is green only when the pieces match and the delivery dates agree; otherwise amber, with a tick or cross per
 row. Staff see the word BOS; customers never will. **Proof** (slice 4d-2): the prototype's picture grid (2 columns on a phone), a card per file
-with its name; a photo opens large in a viewer dialog (name, X, Esc or a click outside closes it), a PDF opens in a new tab; filled in after the
+with its name; a photo opens in a full-screen lightbox (2026-12-23, the user's request after trying it; not in the prototype): opaque near-black brown
+(`#1c1108`, nothing of the screen behind shows), the whole photo fitted to the screen, the name and "1 of 3" top left, a round ✕ top right,
+‹ › arrows (and the arrow keys) through the request's photos when there are two or more (beside the photo on a desktop, at the bottom on a phone),
+"Open full size ↗" below (a new tab, to zoom). Esc, the ✕ or a click on the dark closes only the lightbox, never the request popup under it.
+On a phone it is full screen and fades in (not the bottom sheet other dialogs are). A PDF opens in a new tab; filled in after the
 rest of the screen, never holding it up. An old form photo from Google Drive (slice 12c) is captioned "Old form photo" and reads "Loading photo…"
 until it arrives (about 1 to 2 s the first time), or "Photo unavailable"; it has no ✕ on the Fix page. Empty: "No photos yet." (an RA request says it came from the RA, an imported one from the old sheet). The grid
 (`.proofs`, `.pf`) is in `base.css`, shared with the filing form. Differences from the prototype for now: the Customer row shows the BOS code

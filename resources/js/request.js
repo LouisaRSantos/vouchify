@@ -123,6 +123,16 @@ Alpine.data('request', (opt = {}) => ({
         this.$refs.lb.showModal();
     },
 
+    // The photos the viewer steps through: pictures that are on screen (no PDF, no Drive photo still on its way)
+    get pics() {
+        return (this.photos ?? []).filter((p) => !p.pdf && (!p.drive || p.ready));
+    },
+
+    step(d) {
+        const n = this.pics.length;
+        if (n > 1) this.view = this.pics[(this.pics.indexOf(this.view) + d + n) % n];
+    },
+
     mapEvents: (events) => events.map((e) => ({
         who: e.who,
         what: e.what ?? WHAT[e.action] ?? e.action.replaceAll('_', ' '), // a customer's events arrive already worded

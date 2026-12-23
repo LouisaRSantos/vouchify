@@ -141,11 +141,42 @@
 .pf { color: inherit; text-decoration: none; }
 .pf:focus-visible { outline: 3px solid var(--ink); }
 
-dialog.lb { width: min(60rem, 96vw); max-height: 94dvh; padding: 0; transform: scale(0.96); }
-dialog.lb[open] { transform: none; }
-@starting-style { dialog.lb[open] { opacity: 0; transform: scale(0.96); } }
-dialog.lb::backdrop { background: #2b1a0dcc; }
-dialog.lb img { display: block; width: 100%; max-height: calc(94dvh - 4rem); object-fit: contain; background: var(--soft); }
+/* the viewer: a full-screen lightbox on near-black brown, the whole photo fitted to the screen, no card */
+dialog.lb {
+    width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border-radius: 0;
+    background: #1c1108; color: #fff;
+    grid-template-rows: auto minmax(0, 1fr) auto; place-items: center;
+}
+dialog.lb[open] { display: grid; }
+dialog.lb::backdrop { background: transparent; }
+.lbh {
+    display: flex; align-items: center; gap: 1rem; justify-self: stretch;
+    padding: max(0.9rem, env(safe-area-inset-top)) 1.2rem 0.9rem;
+}
+.lbh b { flex: 1; min-width: 0; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+dialog.lb img {
+    display: block; max-width: calc(100vw - 9rem); max-height: 100%; object-fit: contain;
+    border-radius: 0.4rem; box-shadow: 0 1.5rem 4rem #0009;
+}
+.lbb {
+    display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%;
+    background: #ffffff1f; color: #fff; transition: background 0.15s;
+}
+.lbb:hover { background: #ffffff38; }
+.lbb:focus-visible { outline: 3px solid #ff9a00; }
+.lbn { position: absolute; top: 50%; left: 1.2rem; width: 3.2rem; height: 3.2rem; translate: 0 -50%; }
+.lbn.nx { left: auto; right: 1.2rem; }
+.lbo { padding: 0.9rem 1.2rem max(1rem, env(safe-area-inset-bottom)); color: #fff; font-weight: 600; font-size: 0.875rem; text-decoration: none; opacity: 0.85; }
+.lbo:hover { opacity: 1; text-decoration: underline; }
+/* phones make every dialog a bottom sheet (shell.css): the lightbox stays full screen and fades in */
+@media (max-width: 600px) {
+    dialog.lb { inset: 0 !important; max-height: 100dvh !important; border-radius: 0; padding-bottom: 0; transform: none; }
+    @starting-style { dialog.lb[open] { opacity: 0; transform: none; } }
+}
+@media (max-width: 820px) {
+    dialog.lb img { max-width: 100vw; border-radius: 0; box-shadow: none; }
+    .lbn { top: auto; bottom: max(0.5rem, env(safe-area-inset-bottom)); translate: none; width: 2.75rem; height: 2.75rem; }
+}
 
 dl { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: 0.4rem 1rem; margin: 0; }
 dt { color: var(--mute); }

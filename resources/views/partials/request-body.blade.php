@@ -204,11 +204,15 @@
             </div>
         </div>
 
-        {{-- The photo viewer: one picture, large. Esc, the X or a click outside closes it. --}}
-        <dialog class="lb" x-ref="lb" @click="$event.target === $el && $el.close()" @close="view = null" aria-label="Proof photo">
-            <div class="mhd">
-                <b x-text="view?.name ?? ''"></b>
-                <button class="rnd" type="button" @click="$refs.lb.close()" aria-label="Close photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        {{-- The photo viewer, a full-screen lightbox: the whole picture fitted to the screen, the arrows (and the arrow keys) step through the
+             request's photos. Esc, the X or a click on the dark around it closes it. --}}
+        <dialog class="lb" x-ref="lb" @click="$event.target === $el && $el.close()" @close="view = null" @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)" aria-label="Proof photo">
+            <div class="lbh">
+                <b x-text="view ? view.name + (pics.length > 1 ? ' · ' + (pics.indexOf(view) + 1) + ' of ' + pics.length : '') : ''"></b>
+                <button class="lbb" type="button" @click="$refs.lb.close()" aria-label="Close photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>
             <template x-if="view"><img :src="view.url" :alt="view.name"></template>
+            <button class="lbb lbn" type="button" x-show="pics.length > 1" @click="step(-1)" aria-label="Previous photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <button class="lbb lbn nx" type="button" x-show="pics.length > 1" @click="step(1)" aria-label="Next photo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            <a class="lbo" :href="view?.url" target="_blank" rel="noopener">Open full size ↗</a>
         </dialog>
