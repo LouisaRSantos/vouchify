@@ -140,7 +140,7 @@ class TestConnectionTest extends TestCase
         $admin = $this->as('admin');
         $admin->getJson('/api/settings'); // warms the role and settings caches
 
-        foreach (['usage', 'customers', 'items', 'sheet'] as $key) {
+        foreach (['usage', 'customers', 'items', 'sheet', 'orders'] as $key) {
             if ($key === 'sheet') {
                 $admin->putJson('/api/settings/sheet_sync_on', ['value' => true])->assertOk();
             }
@@ -148,7 +148,7 @@ class TestConnectionTest extends TestCase
             Queue::assertPushed(RunJobNow::class, fn ($j) => $j->key === $key);
         }
 
-        $this->assertSame(['usage', 'customers', 'items', 'sheet'], ActivityLog::where('action', 'settings.job_requested')->orderBy('id')->get()->map(fn ($l) => $l->meta['job'])->all());
+        $this->assertSame(['usage', 'customers', 'items', 'sheet', 'orders'], ActivityLog::where('action', 'settings.job_requested')->orderBy('id')->get()->map(fn ($l) => $l->meta['job'])->all());
         $this->assertSame(0, SyncRun::count()); // the page ran nothing
     }
 
@@ -169,6 +169,32 @@ class TestConnectionTest extends TestCase
         Queue::assertPushed(RunJobNow::class, 2);
     }
 
+    public function test_the_order_sync_is_refused_while_off(): void
+    {
+        Queue::fake();
+        $admin = $this->as('admin');
+        $admin->postJson('/api/settings/jobs/orders/run')->assertStatus(409)->assertJsonPath('reload', true); // cold: no 4th query
+        $admin->getJson('/api/settings');
+        $admin->putJson('/api/settings/orders_sync_on', ['value' => false])->assertOk();
+
+        $admin->postJson('/api/settings/jobs/orders/run')->assertStatus(422)->assertJsonPath('message', 'Turn the order sync on first.');
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_run_now_on_the_order_sync_skips_the_wait_between_runs(): void
+    {
+        config(['services.shopify' => ['shop' => 'test-shop', 'client_id' => 'id', 'client_secret' => 'secret', 'api_version' => '2026-10']]);
+        Http::preventStrayRequests();
+        Http::fake(['*/oauth/access_token' => Http::response(['access_token' => 'tok']),
+            '*/graphql.json' => Http::response(['data' => ['orders' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false, 'endCursor' => null]]]])]);
+        SyncRun::create(['type' => 'shopify_orders', 'status' => 'done', 'started_at' => now()->subMinutes(5), 'finished_at' => now()]);
+
+        (new RunJobNow('orders'))->handle(); // 5 minutes after the last run: the scheduler would wait, a person does not
+
+        $this->assertSame(2, SyncRun::where('type', 'shopify_orders')->count());
+    }
+
     public function test_the_sheet_copy_is_refused_while_off_and_on_a_cold_cache(): void
     {
         Queue::fake();
@@ -186,7 +212,7 @@ class TestConnectionTest extends TestCase
     {
         $jobs = collect($this->as('admin')->getJson('/api/settings')->json('jobs'))->pluck('runnable', 'key')->all();
 
-        $this->assertSame(['check_dr' => false, 'voucher' => false, 'email' => false, 'cover' => false, 'usage' => true, 'customers' => true, 'items' => true, 'sheet' => true], $jobs);
+        $this->assertSame(['check_dr' => false, 'voucher' => false, 'email' => false, 'cover' => false, 'usage' => true, 'customers' => true, 'items' => true, 'sheet' => true, 'orders' => true], $jobs);
     }
 
     public function test_the_job_runs_the_real_one_and_it_records_its_own_run(): void

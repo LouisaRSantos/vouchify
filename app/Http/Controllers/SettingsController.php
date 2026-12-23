@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\RunJobNow;
 use App\Jobs\TestConnection;
 use App\Models\ActivityLog;
+use App\Models\Setting;
 use App\Models\SyncRun;
 use App\Support\SettingRules;
 use Illuminate\Http\JsonResponse;
@@ -30,7 +31,11 @@ class SettingsController extends Controller
         ['customers', 'Refresh Shopify customers', 'Every night, 2:00 AM', ['shopify_customers'], null],
         ['items', 'Sync items from BOS', 'Every night, 2:30 AM', ['items'], null],
         ['sheet', 'Copy old sheet rows', 'Every 15 minutes', ['sheet_import'], 'sheet_sync_on'],
+        ['orders', 'Sync Shopify orders', null, ['shopify_orders'], 'orders_sync_on'], // when: from `orders_sync_minutes` (slice 34a-2)
     ];
+
+    /** What Run now says when the job's switch is off. */
+    private const OFF = ['sheet' => 'Turn the sheet copy on first.', 'orders' => 'Turn the order sync on first.'];
 
     /** The scopes granted to the Vouchify app (docs/shopify.md). Public facts, never a secret. */
     private const SCOPES = ['read_customers', 'read_orders', 'write_discounts'];
@@ -44,14 +49,15 @@ class SettingsController extends Controller
         $run = fn (?SyncRun $r) => $r ? ['at' => $r->started_at->toIso8601String(), 'status' => $r->status] : null;
 
         // a connection shows its newest sign: a job that used it or a test of it
-        $shopify = $last(['shopify_voucher', 'shopify_usage', 'shopify_customers', 'test_shopify']);
+        $shopify = $last(['shopify_voucher', 'shopify_usage', 'shopify_customers', 'shopify_orders', 'test_shopify']);
+        $settings = SettingRules::all();
         $erp = $last(['erp_check', 'erp_recheck', 'test_erp']);
 
         return response()->json([
-            'settings' => SettingRules::all(),
+            'settings' => $settings,
             'can' => ['edit' => $request->user()->can('settings.edit'), 'run' => $request->user()->can('settings.run')], // cached permissions: no query
             'jobs' => array_map(fn ($j) => [
-                'key' => $j[0], 'name' => $j[1], 'when' => $j[2], 'recorded' => $j[3] !== [], 'switch' => $j[4], 'runnable' => isset(RunJobNow::JOBS[$j[0]]),
+                'key' => $j[0], 'name' => $j[1], 'when' => $j[2] ?? self::every($settings['orders_sync_minutes'] ?? Setting::DEFAULTS['orders_sync_minutes']), 'recorded' => $j[3] !== [], 'switch' => $j[4], 'runnable' => isset(RunJobNow::JOBS[$j[0]]),
                 'last' => $run($last($j[3])),
             ], self::JOBS),
             'connections' => [
@@ -113,9 +119,9 @@ class SettingsController extends Controller
     }
 
     /**
-     * POST /api/settings/jobs/{key}/run (settings.run): asks for one run of `usage`, `customers`, `items` or `sheet`. Nothing runs here: it logs
-     * who asked and puts `RunJobNow` on the queue (the cron's queue:work runs it within about a minute). 3 queries (auth, log, the queue row).
-     * `sheet` does nothing while its switch is off, so it is refused (422) then, and a cold settings cache answers 409 `reload` rather than
+     * POST /api/settings/jobs/{key}/run (settings.run): asks for one run of `usage`, `customers`, `items`, `sheet` or `orders`. Nothing runs here:
+     * it logs who asked and puts `RunJobNow` on the queue (the cron's queue:work runs it within about a minute). 3 queries (auth, log, the queue row).
+     * `sheet` and `orders` do nothing while their switch is off, so they are refused (422) then, and a cold settings cache answers 409 `reload` rather than
      * spend a 4th query. A second click on the same job within 60 seconds is answered 202 `queued: false` with no write.
      */
     public function run(Request $request, string $key): JsonResponse
@@ -123,12 +129,12 @@ class SettingsController extends Controller
         if (! isset(RunJobNow::JOBS[$key])) {
             return response()->json(['message' => 'Unknown job.'], 404);
         }
-        if ($key === 'sheet') {
+        if ($switch = collect(self::JOBS)->firstWhere(0, $key)[4]) {
             if (! SettingRules::warm()) {
                 return response()->json(['message' => 'Reload the page and try again.', 'reload' => true], 409);
             }
-            if (! SettingRules::all()['sheet_sync_on']) {
-                return response()->json(['message' => 'Turn the sheet copy on first.'], 422);
+            if (! SettingRules::all()[$switch]) {
+                return response()->json(['message' => self::OFF[$key]], 422);
             }
         }
         if (! Cache::add("settings-run-queued:{$key}", 1, 60)) {
@@ -139,6 +145,17 @@ class SettingsController extends Controller
         RunJobNow::dispatch($key);
 
         return response()->json(['queued' => true], 202);
+    }
+
+    /** "Every hour", "Every 15 minutes", "Every 2 hours", "Once a day": how often the order sync runs. */
+    public static function every(int $minutes): string
+    {
+        return match (true) {
+            $minutes === 1440 => 'Once a day',
+            $minutes === 60 => 'Every hour',
+            $minutes % 60 === 0 => 'Every '.($minutes / 60).' hours',
+            default => "Every {$minutes} minutes",
+        };
     }
 
     private function hint(string $key): string

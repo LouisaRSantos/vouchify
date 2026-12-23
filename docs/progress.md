@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** none queued; the user sets it (slice 35, the customer bell, and slice 33, customer filing, are done; slice 37, a crack egg in the customer's phone bar, was dropped by the user on 2026-12-23: the bar's egg stays File, as in the prototype) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Export CSV (23b) and Retry on API calls (24c) were removed by the user (2026-12-23). Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
+**Next:** 34b (the customer's Orders page and Report a problem), after the user's OK. (slice 35, the customer bell, and slice 33, customer filing, are done; slice 37, a crack egg in the customer's phone bar, was dropped by the user on 2026-12-23: the bar's egg stays File, as in the prototype) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Export CSV (23b) and Retry on API calls (24c) were removed by the user (2026-12-23). Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
 Slices 18 to 24 are the system modules of `docs/design/prototype-v2.html`, to be done in that order (19 to 24 need 18's permission
 codes). Post the plan and wait for the user's OK, as always. Before planning a slice, ask the user the matching questions in
 `docs/rules.md`, Open (System modules). When a slice is done, set **Next** to the following number (19 -> 20 ... 24 -> nothing queued).
@@ -327,7 +327,25 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     request screen (filled, What to fix, a photo added, same ticket, history "You fixed this request"), and the staff form unchanged (no wizard).
   - **Caught while checking:** the fix page's id regex needed `/requests/`, so `/my-requests/{id}/fix` read `NaN` (fixed); the File egg's label was
     underlined (a link; fixed). **Not done:** the wizard for staff, "Report a problem" from an order (slice 34), removing photos while fixing.
-- [ ] 34. Customer Orders and "Report a problem" (prototype `ordPage`, `ordRow`, `orderCard`). **Blocked** by the Open items "BOS API" and the orders data.
+- [ ] 34. Customer Orders and "Report a problem" (prototype `ordPage`, `ordRow`, `orderCard`). Re-planned 2026-12-23 with the user's answers (rules in
+  `docs/rules.md`, Orders): build now without DRs; customers only; steps from Shopify, Delivered from BOS later; report window and order sync are Settings.
+  Split: 34a-1 (table, job, settings), 34a-2 (the Settings row), 34b (the Orders page), 34c (DRs, **blocked** by the Open item "BOS API").
+  - [x] 34a-1. Order copy, server side (done 2026-12-23): migration `2026_12_23_000002_create_orders_table` (**run on the local database**),
+    `Shopify::ordersPage` (read only, 50 orders x 15 lines a page), job `SyncShopifyOrders` (scheduler every 15 minutes; waits `orders_sync_minutes`,
+    does nothing while `orders_sync_on` is off; `force` skips the wait, not the switch, for a run by hand and for Run now in 34a-2; one upsert a page;
+    watermark `shopify_orders_since`), settings `orders_sync_on` (on) and `orders_sync_minutes` (60, 15 to 1440) in `Setting`, `SettingRules`,
+    `vouchify:set-setting`. No route. `CacheWarmer` now rebuilds a settings cache that lacks a key (a deploy adding a setting found the old cache).
+    Tests: `SyncShopifyOrdersTest` 10, `CacheWarmTest` +1, `SettingsTest` count 12 -> 14. Live run (read only) 2026-12-23: 246 orders
+    (2026-10-25 to today) in 5 pages, 5.7 s, 17 cancelled, 225 fulfilled, no guest orders, all 73 buyers matched a Vouchify customer;
+    a second run read 1 changed order, no duplicate. **Caught:** MariaDB 10.4 refused a second not-null `timestamp` (now `dateTime`); the first
+    live try failed on that and left one failed `shopify_orders` run, watermark untouched.
+  - [x] 34a-2. The Settings row (done 2026-12-23): `SettingsController` (job row `orders`, its "Runs" from the minutes via `every()`, Run now
+    refused while off with "Turn the order sync on first.", the Shopify connection chip also follows `shopify_orders` runs), `RunJobNow` (`orders`,
+    forced), `settings.js` / `settings.blade.php` (the minutes field above the jobs table, the switch asks before turning off, `whenOf`).
+    Tests: `SettingsTest` +1 (jobs 8 -> 9), `TestConnectionTest` +2; 711 pass, pint passes. Measured in a sandbox SQLite database through `php -S`
+    (isolated storage; real cache 19 files before and after): `GET /api/settings` 2 queries warm (3 cold), 31 to 46 ms; `PUT` minutes 3 queries,
+    49 ms (422 for 14: 1 query); `POST /api/settings/jobs/orders/run` 3 queries, 55 ms warm (1.2 s on the server's first hit, cold start), 422 while
+    off. Checked in headless Edge, desktop and 390 px phone, dark and light; the off confirm cancels cleanly; no console errors.
   - A list of the customer's orders (All, On the way, Delivered) with a four-step progress and total, and an order card (timeline, items, subtotal,
     voucher used, total, DR number). **Report a problem** on a delivered order opens the filing form with the DR and delivery date filled in.
   - Shopify gives only recent orders to this app (no `read_all_orders`, `docs/shopify.md`) and DR numbers come from BOS. Needs: where orders are read

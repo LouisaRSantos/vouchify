@@ -21,6 +21,7 @@ class RunJobNow implements ShouldQueue
         'customers' => RefreshShopifyCustomers::class,
         'items' => SyncItems::class,
         'sheet' => SyncSheetRequests::class,
+        'orders' => SyncShopifyOrders::class,
     ];
 
     /** One try: the page shows the failed run and the person can press the button again. */
@@ -30,6 +31,8 @@ class RunJobNow implements ShouldQueue
 
     public function handle(): void
     {
-        app()->call([new (self::JOBS[$this->key]), 'handle']);
+        // a person asked: the order sync skips its wait between runs (never its off switch)
+        $job = $this->key === 'orders' ? new SyncShopifyOrders(force: true) : new (self::JOBS[$this->key]);
+        app()->call([$job, 'handle']);
     }
 }

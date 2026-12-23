@@ -101,6 +101,7 @@
                     {{-- Background jobs --}}
                     <section class="card ss" x-show="sec === 'jobs'" x-cloak aria-labelledby="sh-jobs">
                         <div class="shd"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="sections[4].icon"/></svg></span><div><h2 id="sh-jobs">Background jobs</h2><p>Work Vouchify does on its own.</p></div></div>
+                        @include('partials.setting-fields', ['sec' => 'jobs'])
                         <table class="mt jb">
                             <thead><tr><th>Job</th><th class="wh">Runs</th><th>Last run</th><th class="n"><span class="vh">Action</span></th></tr></thead>
                             <tbody>
@@ -108,13 +109,13 @@
                                     <tr>
                                         <td>
                                             <b x-text="j.name"></b>
-                                            <small class="when" x-text="j.when"></small>
+                                            <small class="when" x-text="whenOf(j)"></small>
                                             <template x-if="j.switch">
-                                                <label class="jo"><input class="sw" type="checkbox" role="switch" :checked="draft?.[j.switch]" :disabled="!can.edit" :aria-label="j.name + ' on or off'" @change="flipSheet(j, $event)"><span>On</span></label>
+                                                <label class="jo"><input class="sw" type="checkbox" role="switch" :checked="draft?.[j.switch]" :disabled="!can.edit" :aria-label="j.name + ' on or off'" @change="flip(j, $event)"><span>On</span></label>
                                             </template>
                                             <small class="err" role="alert" x-show="j.switch" x-text="errs[j.switch]"></small>
                                         </td>
-                                        <td class="d wh" x-text="j.when"></td>
+                                        <td class="d wh" x-text="whenOf(j)"></td>
                                         <td class="d">
                                             <template x-if="!j.recorded"><span>Not recorded</span></template>
                                             <template x-if="j.recorded && !j.last"><span>No run yet</span></template>

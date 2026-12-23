@@ -122,6 +122,22 @@ Together these two tables are the customer masterlist: Shopify knows the mother 
 
 The codes are filled in three steps. First, every Shopify customer is imported with no code. Next, the old sheet fills most of them (`source = history`): each row has an email and a DR, and that DR’s `dr_cust_no` in the ERP is the customer’s code. Last, an admin maps the rest by hand. Until a customer has a code, a new request is still accepted but flagged for the AS to check the DR by eye; once codes exist, a DR whose `dr_cust_no` is not one of the customer’s codes is blocked.
 
+### orders: a copy of the Shopify orders (slice 34a)
+
+| Column | Type | Note |
+| --- | --- | --- |
+| id | bigint, PK |  |
+| shopify\_order\_id | varchar(30), unique | Digits as text |
+| name | varchar(20), index | `CRS45524` |
+| shopify\_customer\_id | varchar(30), null | Digits as text; indexed with `placed_at`. Null for a guest order |
+| placed\_at | datetime | Manila time, like every time here |
+| financial\_status, fulfillment\_status | varchar(30), null | Shopify's display statuses (`PAID`, `FULFILLED`, ...) |
+| fulfilled\_at | timestamp, null | The first successful fulfillment |
+| cancelled\_at | timestamp, null | Kept, hidden on the page |
+| subtotal, discounts, total | decimal(12,2) | Shopify's current amounts |
+| items | json | `[{title, sku, qty, price}]`, display only (15 lines an order at most are read) |
+| shopify\_updated\_at, synced\_at | datetime |  |
+
 ### order\_drs: which DRs belong to a Shopify order
 
 | Column | Type | Note |
@@ -367,6 +383,7 @@ Each job runs on Laravel’s queue or scheduler, writes a `sync_runs` row, and a
 | CreateShopifyVoucher | A request is approved | Checks Shopify for the DR’s code first, then creates it: fixed amount, this customer only, 1 use, combines with order discounts, no end date | `vouchers` (pending → active, or failed) |
 | SendVoucherEmail | The code is active | Emails the code and amount to the customer | `vouchers.emailed_at` |
 | SyncVoucherUsage | Every hour | Asks Shopify which active codes were used, and on which order | `vouchers.used_at`, `used_order_name` |
+| SyncShopifyOrders | Wakes every 15 minutes; runs once `orders_sync_minutes` have passed (default 60), never while `orders_sync_on` is off | Reads the Shopify orders changed since the last run (the first run: all about 60 days the app sees). Only reads | `orders`, `shopify_orders_since` |
 | CoverRaRequests | Every minute | Closes an RA request or a claim that the other one covers (replaces ScanErpReturns: RA posts its own requests, `docs/rules.md`, RA) | `voucher_requests` (`stage`, `covered_by_id`) |
 | RefreshShopifyCustomers | Every night | Adds new Shopify customers and updates names and emails | `customers` |
 | RunJobNow | When an admin presses Run now on Settings, Background jobs (queued; `queue:work` runs it) | Runs one of SyncVoucherUsage, RefreshShopifyCustomers, SyncItems, SyncSheetRequests once | what the wrapped job writes |

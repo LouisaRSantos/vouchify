@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\SettingsController;
 use App\Models\ActivityLog;
 use App\Models\Permission;
 use App\Models\Role;
@@ -49,12 +50,27 @@ class SettingsTest extends TestCase
         $this->as('logistics')->putJson('/api/settings/bos_recheck_days', ['value' => 3])->assertForbidden();
     }
 
-    public function test_the_list_has_the_twelve_values_and_costs_3_queries_cold_2_warm(): void
+    public function test_the_order_sync_minutes_save_within_15_to_1440_and_change_the_run_wording(): void
+    {
+        $admin = $this->as('admin');
+        $admin->getJson('/api/settings'); // warm
+
+        $admin->putJson('/api/settings/orders_sync_minutes', ['value' => '14'])->assertStatus(422)->assertJsonPath('message', 'Enter a whole number, 15 to 1440.');
+        $this->assertMaxQueries(3, fn () => $admin->putJson('/api/settings/orders_sync_minutes', ['value' => '1440'])->assertOk()->assertJsonPath('value', 1440));
+        $admin->putJson('/api/settings/orders_sync_on', ['value' => false])->assertOk();
+
+        $r = $this->assertMaxQueries(2, fn () => $admin->getJson('/api/settings')->assertOk());
+        $this->assertSame('Once a day', collect($r->json('jobs'))->firstWhere('key', 'orders')['when']);
+        $this->assertSame([1440, false], [Setting::find('orders_sync_minutes')->value, Setting::find('orders_sync_on')->value]);
+        $this->assertSame(['Every 15 minutes', 'Every 2 hours', 'Every 90 minutes'], array_map(SettingsController::every(...), [15, 120, 90]));
+    }
+
+    public function test_the_list_has_the_fourteen_values_and_costs_3_queries_cold_2_warm(): void
     {
         $admin = $this->as('admin');
         $r = $this->assertMaxQueries(3, fn () => $admin->getJson('/api/settings')->assertOk());
         $r->assertJsonPath('settings.auto_approve_limit', '0.00')->assertJsonPath('settings.bos_recheck_times', ['08:00', '13:00'])->assertJsonPath('can.edit', true);
-        $this->assertSame(12, count($r->json('settings')));
+        $this->assertSame(14, count($r->json('settings')));
         $this->assertArrayNotHasKey('returned_reminder_days', $r->json('settings'));
 
         $this->assertMaxQueries(2, fn () => $admin->getJson('/api/settings')->assertOk());
@@ -64,12 +80,13 @@ class SettingsTest extends TestCase
     {
         $admin = $this->as('admin');
         $none = $admin->getJson('/api/settings');
-        $this->assertSame(8, count($none->json('jobs')));
+        $this->assertSame(9, count($none->json('jobs')));
         $none->assertJsonPath('connections.shopify.last', null)->assertJsonPath('connections.erp.last', null);
         $job = fn ($r, $key) => collect($r->json('jobs'))->firstWhere('key', $key);
         $this->assertNull($job($none, 'usage')['last']);
         $this->assertFalse($job($none, 'email')['recorded']);
         $this->assertSame('sheet_sync_on', $job($none, 'sheet')['switch']);
+        $this->assertSame(['orders_sync_on', 'Every hour', true, true], [$job($none, 'orders')['switch'], $job($none, 'orders')['when'], $job($none, 'orders')['recorded'], $job($none, 'orders')['runnable']]);
 
         SyncRun::create(['type' => 'shopify_usage', 'status' => 'done', 'started_at' => now()->subHour(), 'finished_at' => now()->subHour()]);
         SyncRun::create(['type' => 'shopify_usage', 'status' => 'failed', 'started_at' => now()->subMinutes(5), 'finished_at' => now(), 'error' => 'secret detail']);

@@ -182,6 +182,28 @@ class Shopify
         return ['nodes' => $c['nodes'] ?? [], 'next' => ($c['pageInfo']['hasNextPage'] ?? false) ? $c['pageInfo']['endCursor'] : null];
     }
 
+    /**
+     * One page of orders, oldest change first (docs/shopify.md, Orders). `$since` (an ISO time) keeps only orders changed at or after it;
+     * without it Shopify gives every order it lets this app see (about 60 days, no read_all_orders). Read only.
+     *
+     * @return array{nodes: list<array<string, mixed>>, next: ?string} next is the following page's cursor, null at the end
+     */
+    public function ordersPage(?string $after = null, ?string $since = null): array
+    {
+        $o = $this->graphql(
+            'query($after: String, $q: String) { orders(first: 50, after: $after, sortKey: UPDATED_AT, query: $q) { nodes {
+                id name createdAt updatedAt cancelledAt displayFinancialStatus displayFulfillmentStatus customer { id }
+                currentSubtotalPriceSet { shopMoney { amount } } currentTotalDiscountsSet { shopMoney { amount } } currentTotalPriceSet { shopMoney { amount } }
+                lineItems(first: 15) { nodes { title sku quantity originalUnitPriceSet { shopMoney { amount } } } }
+                fulfillments(first: 5) { createdAt status }
+            } pageInfo { hasNextPage endCursor } } }',
+            ['after' => $after, 'q' => $since ? "updated_at:>='{$since}'" : null],
+            'Sync orders',
+        )['orders'] ?? [];
+
+        return ['nodes' => $o['nodes'] ?? [], 'next' => ($o['pageInfo']['hasNextPage'] ?? false) ? $o['pageInfo']['endCursor'] : null];
+    }
+
     /** The customer's Shopify ID (digits, as text) found by email, null when there is none. Never a number. */
     public function customerIdByEmail(string $email): ?string
     {

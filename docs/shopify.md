@@ -38,6 +38,12 @@ Read with `customers(first: 250, sortKey: UPDATED_AT, query: "updated_at:>='...'
 Allowed fields: `id`, `email`, `firstName`, `lastName`, `updatedAt`, `defaultAddress { company }`. **`phone` is refused** (ACCESS_DENIED):
 the app has no approval for it, so never ask for it.
 
+## Orders
+Read with `orders(first: 50, sortKey: UPDATED_AT, query: "updated_at:>='...'")` and the `pageInfo` cursor (`Shopify::ordersPage`, checked live
+2026-12-23: 246 orders from 2026-10-25, 5 pages, about 1 s a page). The app sees about 60 days. Orders are named `CRS45524`.
+No DR is on the order (not in tags, note or attributes), and a fulfilled order has no delivery date (`deliveredAt` stays null).
+50 orders x 15 line items keeps a page under the query cost limit; the largest order seen had 11 lines.
+
 ## Safety on the live store
 - No bulk or looped writes without the user's explicit OK.
 - Tests that write to the live store: one 1-peso code named `TEST-VOUCHIFY-...`, locked to the

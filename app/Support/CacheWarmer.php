@@ -35,7 +35,9 @@ class CacheWarmer
                 $filled[] = $name;
             }
         }
-        if (! SettingRules::warm()) {
+        // a deploy that adds a setting key finds the old cache without it: rebuild it then
+        if (! SettingRules::warm() || array_diff(SettingRules::KEYS, array_keys(SettingRules::all()))) {
+            SettingRules::forget();
             SettingRules::all();
             $filled[] = 'settings';
         }

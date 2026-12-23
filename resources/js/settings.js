@@ -26,11 +26,12 @@ const fields = [
     { key: 'reset_code_tries', sec: 'general', type: 'number', unit: 'tries', label: 'Wrong tries before a code stops', help: 'After this many wrong codes the person must ask for a new one (1 to 10).' },
     { key: 'reset_resend_seconds', sec: 'general', type: 'number', unit: 'seconds', label: 'Wait before a new code', help: 'How long someone waits before asking for another code (0 to 600; 0 means no wait).' },
     { key: 'reset_codes_per_hour', sec: 'general', type: 'number', unit: 'codes', label: 'Codes per email, per hour', help: 'The most codes one email address can ask for in an hour (1 to 20).' },
+    { key: 'orders_sync_minutes', sec: 'jobs', type: 'number', unit: 'minutes', label: 'Sync Shopify orders every', help: 'How long the order sync waits between runs (15 to 1440, a day). Shopify keeps about 60 days of orders, so a sync left off longer than that leaves a gap.' },
     { key: 'notifications_poll_seconds', sec: 'general', type: 'number', unit: 'seconds', label: 'Look for new notifications every', help: 'How often every open screen checks the bell (15 to 600). A change reaches open screens on their next check.' },
 ];
 
 // which section a changed value belongs to (for the dot on the section list)
-const home = { sheet_sync_on: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
+const home = { sheet_sync_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
 
 // a plain copy: the page's reactive objects cannot go through structuredClone
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -113,10 +114,18 @@ Alpine.data('settings', () => ({
         this.saveErr = '';
     },
 
-    flipSheet(j, e) {
+    flip(j, e) {
         const on = e.target.checked;
-        if (on && !confirm('Turn this on? The system will read the live Google Sheet every 15 minutes.')) return (e.target.checked = false);
+        const ask = { sheet: on && 'Turn this on? The system will read the live Google Sheet every 15 minutes.', orders: !on && 'Turn the order sync off? Customers stop seeing new orders, and Shopify keeps only about 60 days of them.' }[j.key];
+        if (ask && !confirm(ask)) return (e.target.checked = !on);
         this.draft[j.switch] = on;
+    },
+
+    /** How often a job runs; the order sync follows its saved minutes (the same words as SettingsController::every). */
+    whenOf(j) {
+        if (j.key !== 'orders' || !this.values) return j.when;
+        const m = this.values.orders_sync_minutes;
+        return m === 1440 ? 'Once a day' : m === 60 ? 'Every hour' : m % 60 === 0 ? `Every ${m / 60} hours` : `Every ${m} minutes`;
     },
 
     addTime(f) {

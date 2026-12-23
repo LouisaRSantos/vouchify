@@ -12,13 +12,13 @@ use Illuminate\Support\Facades\Cache;
 class SettingRules
 {
     public const KEYS = ['auto_approve_limit', 'bos_price_check_on', 'bos_max_price_per_pc', 'bos_recheck_times', 'bos_recheck_days', 'sheet_sync_on', 'invite_valid_days',
-        'reset_code_minutes', 'reset_code_tries', 'reset_resend_seconds', 'reset_codes_per_hour', 'notifications_poll_seconds'];
+        'reset_code_minutes', 'reset_code_tries', 'reset_resend_seconds', 'reset_codes_per_hour', 'notifications_poll_seconds', 'orders_sync_on', 'orders_sync_minutes'];
 
     /** The whole-number settings: key => [lowest, highest]. */
     public const RANGES = [
         'bos_recheck_days' => [1, 60], 'invite_valid_days' => [1, 60],
         'reset_code_minutes' => [1, 60], 'reset_code_tries' => [1, 10], 'reset_resend_seconds' => [0, 600], 'reset_codes_per_hour' => [1, 20],
-        'notifications_poll_seconds' => [15, 600],
+        'notifications_poll_seconds' => [15, 600], 'orders_sync_minutes' => [15, 1440],
     ];
 
     private const CACHE = 'settings:editable';
@@ -29,7 +29,7 @@ class SettingRules
         $text = is_scalar($raw) ? trim((string) (is_bool($raw) ? ($raw ? 'on' : 'off') : $raw)) : '';
 
         return match ($key) {
-            'bos_price_check_on', 'sheet_sync_on' => in_array(strtolower($text), ['on', 'off'], true) ? strtolower($text) === 'on' : null,
+            'bos_price_check_on', 'sheet_sync_on', 'orders_sync_on' => in_array(strtolower($text), ['on', 'off'], true) ? strtolower($text) === 'on' : null,
             'auto_approve_limit' => preg_match('/^\d{1,8}(\.\d{1,2})?$/', $text) ? bcadd($text, '0', 2) : null,
             'bos_max_price_per_pc' => preg_match('/^\d{1,6}(\.\d{1,2})?$/', $text) && bccomp($text, '0', 2) > 0 ? bcadd($text, '0', 2) : null,
             'bos_recheck_times' => self::times(is_array($raw) ? $raw : explode(',', $text)),

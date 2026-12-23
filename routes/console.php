@@ -8,6 +8,7 @@ use App\Jobs\SendInvites;
 use App\Jobs\SendRequestEmails;
 use App\Jobs\SyncItems;
 use App\Jobs\SyncSheetRequests;
+use App\Jobs\SyncShopifyOrders;
 use App\Jobs\SyncVoucherUsage;
 use App\Support\CacheWarmer;
 use Illuminate\Foundation\Inspiring;
@@ -47,6 +48,10 @@ Schedule::job(new SyncItems)->name('sync-items')->dailyAt('02:30')->withoutOverl
 
 // Old Google Sheet (docs/rules.md, Old data import): copies new and changed rows of the old form. Does nothing while `sheet_sync_on` is off.
 Schedule::job(new SyncSheetRequests)->name('sync-sheet-requests')->everyFifteenMinutes()->withoutOverlapping(10);
+
+// Shopify orders (docs/rules.md, Orders): copies new and changed orders for the customer's Orders page. Only reads Shopify. Wakes every
+// 15 minutes; the job itself waits `orders_sync_minutes` between runs and does nothing while `orders_sync_on` is off.
+Schedule::job(new SyncShopifyOrders)->name('sync-shopify-orders')->everyFifteenMinutes()->withoutOverlapping(10);
 
 // One delivery, one voucher (docs/rules.md, Covered): closes an RA request or a claim that the other one covers.
 Schedule::job(new CoverRaRequests)->name('cover-ra-requests')->everyMinute()->withoutOverlapping(10);

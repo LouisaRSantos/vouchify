@@ -399,6 +399,23 @@ Business rules, one place each. Tables, columns, the stage table, background job
   UNDERWEIGHT 5; `checker_status` Endorse, Return To Maker, Pending; `approval_status` Approved, Pending, Return to Maker; `unit` PC only.
   Old rows hold a plain SI number (e.g. `273638`) in `si_number`, not a DR: 1,769 rows.
 
+## Orders (slice 34, user's decisions 2026-12-23)
+- The Orders page is for customers only, each seeing their own orders (matched on `shopify_customer_id`). Staff and admins get no
+  Orders page and no Roles box for it: they have the Shopify admin.
+- Orders come from Shopify, copied by the job `SyncShopifyOrders` (34a, read only), never read inside a page. The app sees about 60 days
+  (no `read_all_orders`); the first run takes all of them, and copies are kept after Shopify stops showing them, so history grows from then.
+- Settings: `orders_sync_on` (default on; off: no Shopify call) and `orders_sync_minutes` (15 to 1440, default 60: the wait between runs;
+  the scheduler wakes the job every 15 minutes). A sync left off for more than 60 days cannot fetch the orders of that gap.
+  Both are on Settings, Background jobs (34a-2); its **Run now** skips the wait, never the switch, and is refused while the sync is off.
+- Steps (34b): Placed, Packed (paid), On the way (fulfilled), Delivered (the BOS received date of the order's DR, slice 34c).
+  Shopify has no delivery event. **Report a problem** shows once an order is fulfilled.
+- Report window (34b): settings `report_window_on` (default on) and `report_window_days` (default 7). Off = no time limit.
+  The window only hides the shortcut: the File egg still files at any time.
+- Quantities show as Shopify units ("Medium 30s × 25"), never as pieces: Shopify SKUs are not BOS item codes.
+- Cancelled orders are kept in `orders` and hidden on the page.
+- Until the BOS API (Open) gives an order's DRs, Report a problem fills in the order number only ("We fill in the order number for you")
+  and the customer types the DR.
+
 ## Open: do not decide these silently
 When a task touches one, stop and ask. Once answered, move the rule into a section above and delete it here.
 - **BOS API.** Endpoint, how it signs in, a sample response for one CRS number and for an order with two DRs.
@@ -418,4 +435,4 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
   - *RA records (28):* list only RA requests Vouchify made, or also RA returns that made no request (needs RA to send them)?
   - *Customer sign-in (30):* answered 2026-12-22, see Roles. The Customer role exists (slice 22a) and its three boxes are editable on the Roles screen.
   - *Customer filing (33):* answered 2026-12-23, see Requests ("A customer files their own").
-  - *Orders (34):* where Shopify orders and DRs come from (the BOS API item above), and how far back they go.
+  - *Orders (34):* answered 2026-12-23, see Orders. The DRs of an order still wait for the BOS API item above (slice 34c).

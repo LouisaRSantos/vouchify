@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 class SetSetting extends Command
 {
-    protected $signature = 'vouchify:set-setting {key : auto_approve_limit, bos_price_check_on, bos_max_price_per_pc, bos_recheck_times, bos_recheck_days, invite_valid_days, reset_code_minutes, reset_code_tries, reset_resend_seconds, reset_codes_per_hour, notifications_poll_seconds or sheet_sync_on} {value : on|off, pesos, 08:00,13:00, or days}';
+    protected $signature = 'vouchify:set-setting {key : auto_approve_limit, bos_price_check_on, bos_max_price_per_pc, bos_recheck_times, bos_recheck_days, invite_valid_days, reset_code_minutes, reset_code_tries, reset_resend_seconds, reset_codes_per_hour, notifications_poll_seconds, sheet_sync_on, orders_sync_on or orders_sync_minutes} {value : on|off, pesos, 08:00,13:00, days or minutes}';
 
     protected $description = 'Change a setting from the command line (the Settings screen does the same)';
 
@@ -22,7 +22,7 @@ class SetSetting extends Command
         $value = SettingRules::clean($key, $raw);
 
         if ($value === null) {
-            $this->error("Cannot set '{$key}' to '{$raw}'. Keys: auto_approve_limit (pesos, 0 = no cap), bos_price_check_on (on|off), bos_max_price_per_pc (pesos above 0), bos_recheck_times (up to 6 times like 08:00,13:00), bos_recheck_days (1 to 60), invite_valid_days (1 to 60), reset_code_minutes (1 to 60), reset_code_tries (1 to 10), reset_resend_seconds (0 to 600), reset_codes_per_hour (1 to 20), notifications_poll_seconds (15 to 600), sheet_sync_on (on|off).");
+            $this->error("Cannot set '{$key}' to '{$raw}'. Keys: auto_approve_limit (pesos, 0 = no cap), bos_price_check_on (on|off), bos_max_price_per_pc (pesos above 0), bos_recheck_times (up to 6 times like 08:00,13:00), bos_recheck_days (1 to 60), invite_valid_days (1 to 60), reset_code_minutes (1 to 60), reset_code_tries (1 to 10), reset_resend_seconds (0 to 600), reset_codes_per_hour (1 to 20), notifications_poll_seconds (15 to 600), sheet_sync_on (on|off), orders_sync_on (on|off), orders_sync_minutes (15 to 1440).");
 
             return self::FAILURE;
         }

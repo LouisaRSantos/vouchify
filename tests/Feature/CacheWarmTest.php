@@ -88,6 +88,15 @@ class CacheWarmTest extends TestCase
         $this->assertSame(['issue types'], $this->assertMaxQueries(1, fn () => CacheWarmer::run()));
     }
 
+    public function test_a_settings_cache_missing_a_new_key_is_rebuilt(): void
+    {
+        CacheWarmer::run();
+        Cache::forever('settings:editable', ['auto_approve_limit' => '0.00']); // the cache an older deploy left behind
+
+        $this->assertSame(['settings'], CacheWarmer::run());
+        $this->assertArrayHasKey('orders_sync_minutes', Cache::get('settings:editable'));
+    }
+
     public function test_the_command_says_what_it_filled(): void
     {
         $this->artisan('vouchify:warm-cache')->expectsOutputToContain('Filled: 4 roles')->assertSuccessful();

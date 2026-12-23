@@ -38,6 +38,9 @@ class Setting extends Model
         'notifications_poll_seconds' => 30,
         // Old Google Sheet sync (docs/rules.md, Old data import): off until the user turns it on
         'sheet_sync_on' => false,
+        // Shopify order copy for the customer's Orders page (docs/rules.md, Orders): on, and how long to wait between runs
+        'orders_sync_on' => true,
+        'orders_sync_minutes' => 60,
     ];
 
     protected $primaryKey = 'key';
