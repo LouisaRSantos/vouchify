@@ -10,6 +10,7 @@ use App\Models\RequestEvent;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherRequest;
+use App\Support\SheetImporter;
 use App\Support\Shopify;
 use Database\Seeders\IssueTypeSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
@@ -61,10 +62,10 @@ class SheetImportTest extends TestCase
         parent::tearDown();
     }
 
-    private function write(array $rows): void
+    private function write(array $rows, array $head = self::HEAD): void
     {
         $h = fopen($this->csv, 'w');
-        fputcsv($h, self::HEAD, ',', '"', '');
+        fputcsv($h, $head, ',', '"', '');
         foreach ($rows as $r) {
             fputcsv($h, $r, ',', '"', '');
         }
@@ -189,6 +190,41 @@ class SheetImportTest extends TestCase
 
         $this->assertSame(['pending'], VoucherRequest::distinct()->pluck('erp_status')->all());
         $this->assertSame(2, Voucher::count());
+        Http::assertNothingSent();
+    }
+
+    /** Slice 12c: the form's photo stays in Google Drive; a new imported row gets one `drive` photo per DocId, an AppSheet path none. */
+    public function test_a_new_row_links_its_drive_photo_once(): void
+    {
+        $row = fn ($t, $images) => [$t, '2026-11-18 1:00:00', 'new@example.com', '', '', 'RETURNED BREAKAGES', '', 'DDSDR0000000009', '11/18/2026',
+            'Pending', 'Pending', '', '', '5', '', '', '', '', '', '', '', 'a', $images];
+        $this->write([$row('RTV-P', 'DocId=1R8znac6aeBQb5JnPwuNFU2lcuI57e-tL'), $row('RTV-Q', 'voucher_request_Images/RTVAC2D0AE6.images.063257.jpg')],
+            [...self::HEAD, 'images']);
+        $this->run_();
+        $this->run_(); // nothing changed: no second row
+
+        $p = DB::table('request_photos')->get();
+        $this->assertCount(1, $p);
+        $this->assertSame(['drive', '1R8znac6aeBQb5JnPwuNFU2lcuI57e-tL', 'image/jpeg'], [$p[0]->source, $p[0]->path, $p[0]->mime]);
+        $this->assertSame(VoucherRequest::where('ticket_no', 'RTV-P')->value('id'), $p[0]->request_id);
+    }
+
+    /** Slice 12c-1: requests imported before 12c are linked from their `imported` event; a second run adds nothing. */
+    public function test_the_link_command_fills_older_imports_once(): void
+    {
+        Http::fake();
+        $this->run_(); // the setUp rows have no images column
+        $ids = VoucherRequest::orderBy('id')->limit(3)->pluck('id');
+        $set = fn ($id, $images) => RequestEvent::where('request_id', $id)->where('action', 'imported')->update(['meta' => json_encode(['sheet' => ['images' => $images]])]);
+        $set($ids[0], 'DocId=AAA');
+        $set($ids[1], 'voucher_request_Images/RTV1.images.1.jpg');
+        $set($ids[2], 'DocId=BBB');
+        DB::table('request_photos')->insert(SheetImporter::driveRows($ids[2], 'DocId=BBB')); // already linked: skipped
+
+        $this->artisan('vouchify:link-drive-photos')->expectsOutput('Linked 1 Drive photos to 1 requests.')->assertSuccessful();
+        $this->artisan('vouchify:link-drive-photos')->expectsOutput('Linked 0 Drive photos to 0 requests.')->assertSuccessful();
+
+        $this->assertSame([[$ids[0], 'AAA'], [$ids[2], 'BBB']], DB::table('request_photos')->orderBy('request_id')->get()->map(fn ($p) => [$p->request_id, $p->path])->all());
         Http::assertNothingSent();
     }
 }

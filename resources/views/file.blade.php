@@ -146,10 +146,11 @@
                         <div class="proofs" x-show="left || files.length" x-cloak>
                             <template x-for="p in kept" :key="p.id">
                                 <div class="pf" x-show="!p.gone">
-                                    <template x-if="!p.pdf"><img :src="p.url" alt=""></template>
+                                    <template x-if="!p.pdf && (!p.drive || p.ready)"><img :src="p.url" alt=""></template>
                                     <template x-if="p.pdf"><div class="ph">PDF</div></template>
+                                    <template x-if="p.drive && !p.ready"><div class="ph sm" x-text="p.failed ? 'Photo unavailable' : 'Loading photo…'"></div></template>
                                     <span x-text="p.name"></span>
-                                    <button type="button" class="x" @click="p.gone = true; err = ''" :aria-label="'Remove ' + p.name">✕</button>
+                                    <button type="button" class="x" x-show="!p.drive" @click="p.gone = true; err = ''" :aria-label="'Remove ' + p.name">✕</button>
                                 </div>
                             </template>
                             <template x-for="(p, i) in files" :key="p.url">

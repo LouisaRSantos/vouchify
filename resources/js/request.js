@@ -1,5 +1,5 @@
 import Alpine from 'alpinejs';
-import { call, say } from './http.js';
+import { call, drivePhoto, say } from './http.js';
 import { startPulse } from './pulse.js';
 
 /*
@@ -107,11 +107,16 @@ Alpine.data('request', (opt = {}) => ({
         if (!this.pop) document.title = `${this.r.ticket} · Vouchify`;
         this.nav = this.mine ? a.data.nav : b.ok ? b.data.nav : null; // a customer's position comes with the request (2 queries each)
         this.events = b.ok ? this.mapEvents(b.data.events) : [];
-        files.then((c) => seq === this.seq && (this.photos = c?.ok ? c.data.photos : []));
+        files.then((c) => {
+            if (seq !== this.seq) return;
+            this.photos = c?.ok ? c.data.photos : [];
+            this.photos.filter((p) => p.drive).forEach(drivePhoto); // old form photos come from Google Drive (slice 12c)
+        });
     },
 
     // A photo opens in the viewer; a PDF is a plain link that opens in a new tab
     open(e, p) {
+        if (p.drive && !p.ready) return e.preventDefault(); // an old Drive photo still on its way (slice 12c)
         if (p.pdf) return;
         e.preventDefault();
         this.view = p;

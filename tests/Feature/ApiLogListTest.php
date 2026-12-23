@@ -135,14 +135,14 @@ class ApiLogListTest extends TestCase
 
         $r = $this->list('?period=1')->json();
         $this->assertSame(['calls' => 3, 'failed' => 1, 'avg_ms' => 200], $r['totals']);
-        $this->assertSame(['all' => 3, 'shopify' => 2, 'erp' => 1, 'email' => 0, 'err' => 1], $r['counts']);
+        $this->assertSame(['all' => 3, 'shopify' => 2, 'erp' => 1, 'email' => 0, 'google' => 0, 'err' => 1], $r['counts']);
 
         $r = $this->list()->json(); // the default is the last 7 days
         $this->assertSame(['calls' => 3, 'failed' => 1, 'avg_ms' => 200], $r['totals']);
-        $this->assertSame(['all' => 4, 'shopify' => 2, 'erp' => 1, 'email' => 1, 'err' => 1], $r['counts']);
+        $this->assertSame(['all' => 4, 'shopify' => 2, 'erp' => 1, 'email' => 1, 'google' => 0, 'err' => 1], $r['counts']);
 
         $r = $this->list('?period=30')->json();
-        $this->assertSame(['all' => 5, 'shopify' => 2, 'erp' => 1, 'email' => 2, 'err' => 2], $r['counts']);
+        $this->assertSame(['all' => 5, 'shopify' => 2, 'erp' => 1, 'email' => 2, 'google' => 0, 'err' => 2], $r['counts']);
         $this->assertSame(3, $r['totals']['calls']);
         $this->assertSame(5, $this->list('?period=all')->json('total'));
     }
@@ -176,7 +176,7 @@ class ApiLogListTest extends TestCase
         $this->assertSame(['Check DR'], array_column($this->list('?q=net_delivered')->json('rows'), 'call'));
         $this->assertSame(['Create voucher', 'Find voucher code'], array_column($this->list('?q=voucher')->json('rows'), 'call'));
         $this->assertSame(0, $this->list('?q=%25')->json('total')); // a % is a letter, not a wildcard
-        $this->assertSame(['all' => 1, 'shopify' => 1, 'erp' => 0, 'email' => 0, 'err' => 0], $this->list('?q=MAD004902')->json('counts'));
+        $this->assertSame(['all' => 1, 'shopify' => 1, 'erp' => 0, 'email' => 0, 'google' => 0, 'err' => 0], $this->list('?q=MAD004902')->json('counts'));
     }
 
     public function test_the_page_is_100_rows_then_show_50_more_up_to_500(): void

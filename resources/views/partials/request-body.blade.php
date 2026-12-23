@@ -68,8 +68,9 @@
                                 <div class="proofs" x-show="photos?.length" x-cloak>
                                     <template x-for="p in photos ?? []" :key="p.id">
                                         <a class="pf" :href="p.url" target="_blank" rel="noopener" @click="open($event, p)" :aria-label="'Open ' + p.name">
-                                            <template x-if="!p.pdf"><img :src="p.url" alt="" loading="lazy"></template>
+                                            <template x-if="!p.pdf && (!p.drive || p.ready)"><img :src="p.url" alt="" loading="lazy"></template>
                                             <template x-if="p.pdf"><div class="ph">PDF</div></template>
+                                            <template x-if="p.drive && !p.ready"><div class="ph sm" x-text="p.failed ? 'Photo unavailable' : 'Loading photo…'"></div></template>
                                             <span x-text="p.name"></span>
                                         </a>
                                     </template>

@@ -247,6 +247,7 @@ html:has(dialog[open]) body { padding-right: var(--sb, 0); }
 }
 
 .pf .ph { display: grid; place-items: center; font: 800 1.4rem / 1 var(--disp); color: var(--mute); }
+.pf .ph.sm { font: 600 0.875rem / 1.3 'Plus Jakarta Sans', system-ui, sans-serif; } /* an old Drive photo (slice 12c) */
 
 .pf span {
     display: block;

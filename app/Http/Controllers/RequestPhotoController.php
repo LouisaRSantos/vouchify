@@ -4,13 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\VoucherRequest;
+use App\Support\Drive;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * Proof photos and PDFs (docs/rules.md, Proof photos).
@@ -25,7 +28,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Seeing them (requests.view, same visibility as the request screen: requests.every sees all, otherwise VoucherRequest::mine):
  * GET /api/requests/{id}/photos lists them, 2 queries (auth, the photos joined to the request). A request the person may not see
  * gives an empty list. GET /api/photos/{id} sends the file, 2 queries (auth, the photo joined to the request); reading the file is
- * not a query. Not cached by the browser: the app-wide no-store stays (user's decision). Only `upload` rows have a file.
+ * not a query. Not cached by the browser: the app-wide no-store stays (user's decision).
+ *
+ * A `drive` row (slice 12c) is an old form photo still in Google Drive, listed with `drive: true`. Its file is Drive's 1,600 px JPEG,
+ * kept at proofs/{request}/drive-{file id}.jpg once someone opens it. Not kept yet: 202 "Loading photo…", and Drive is asked after
+ * the response (defer, never while the screen waits), one fetch at a time per file; a failed fetch answers 404 for 10 minutes.
+ * Still 2 queries; the lock and the failure mark are in the file cache.
  */
 class RequestPhotoController extends Controller
 {
@@ -116,19 +124,27 @@ class RequestPhotoController extends Controller
 
     public function index(Request $request, int $id): JsonResponse
     {
-        $rows = $this->visible($request)->where('p.request_id', $id)->orderBy('p.id')->get(['p.id', 'p.name', 'p.mime']);
+        $rows = $this->visible($request)->where('p.request_id', $id)->orderBy('p.id')->get(['p.id', 'p.name', 'p.mime', 'p.source']);
 
         return response()->json(['photos' => $rows->map(fn ($p) => [
             'id' => $p->id,
             'name' => $p->name,
             'pdf' => $p->mime === 'application/pdf',
+            'drive' => $p->source === 'drive',
             'url' => "/api/photos/{$p->id}",
         ])->values()]);
     }
 
     public function show(Request $request, int $id): JsonResponse|StreamedResponse
     {
-        $p = $this->visible($request)->where('p.id', $id)->first(['p.path', 'p.name', 'p.mime']);
+        $p = $this->visible($request)->where('p.id', $id)->first(['p.request_id', 'p.source', 'p.path', 'p.name', 'p.mime']);
+
+        if ($p?->source === 'drive') {
+            [$file, $p->path, $p->name] = [$p->path, "proofs/{$p->request_id}/drive-{$p->path}.jpg", 'old-form-photo.jpg'];
+            if (! Storage::disk('local')->exists($p->path)) {
+                return $this->fetch($file, $p->path, $p->request_id);
+            }
+        }
 
         if (! $p || ! Storage::disk('local')->exists($p->path)) {
             return response()->json(['message' => 'That file was not found.'], 404);
@@ -138,14 +154,37 @@ class RequestPhotoController extends Controller
         return Storage::disk('local')->response($p->path, $p->name, ['Content-Type' => $p->mime, 'X-Content-Type-Options' => 'nosniff']);
     }
 
-    /** The uploaded files of the requests this person may see. */
+    /** An old Drive photo nobody has opened yet: answer now, fetch it after the response (slice 12c). */
+    private function fetch(string $file, string $path, int $requestId): JsonResponse
+    {
+        if (Cache::has("drive:failed:{$file}")) {
+            return response()->json(['message' => 'Photo unavailable.'], 404);
+        }
+
+        defer(function () use ($file, $path, $requestId) {
+            $lock = Cache::lock("drive:fetch:{$file}", 60);
+            if (! $lock->get()) {
+                return; // someone else's open is already fetching it
+            }
+            try {
+                Storage::disk('local')->exists($path) || Storage::disk('local')->put($path, Drive::photo($file, $requestId));
+            } catch (Throwable) {
+                Cache::put("drive:failed:{$file}", true, now()->addMinutes(10)); // logged in api_logs; not asked again for 10 minutes
+            } finally {
+                $lock->release();
+            }
+        });
+
+        return response()->json(['message' => 'Loading photo…'], 202);
+    }
+
+    /** The proof files (uploads and old Drive photos) of the requests this person may see. */
     private function visible(Request $request): Builder
     {
         $user = $request->user();
 
         return DB::table('request_photos as p')
             ->join('voucher_requests as r', 'r.id', '=', 'p.request_id')
-            ->where('p.source', 'upload')
             ->whereNull('r.deleted_at')
             ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id, 'r.')));
     }

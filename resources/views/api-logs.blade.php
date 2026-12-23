@@ -18,7 +18,7 @@
                 <div>
                     <p class="bc"><a href="{{ route('home') }}" x-text="pages[0]?.label ?? 'Home'">Home</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><span>API logs</span></p>
                     <h1>API logs</h1>
-                    <p>Every call Vouchify makes to Shopify, the ERP and email. Keys and secrets are never stored here.</p>
+                    <p>Every call Vouchify makes to Shopify, the ERP, email and Google Drive. Keys and secrets are never stored here.</p>
                 </div>
             </div>
 

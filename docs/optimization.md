@@ -88,8 +88,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `POST /api/settings/jobs/{key}/run` (`settings.run`) | 1 | log 1, queue row 1 (`RunJobNow` runs later, from `queue:work`); a click inside the 60 s lock 0; `sheet` also reads the settings cache (0 warm, a cold one answers 409 `reload`) | 3 (1 when locked) |
 | `PUT /api/settings/{key}` | 1 | upsert 1, log 1 ("before" comes from the cache; a cold cache answers 409 `reload`, no 4th query) | 3 (1 for a refused value) |
 | `POST /api/requests/{id}/photos` (`requests.add`, one file, 2 MB) | 1 | one guarded `INSERT ... SELECT` (right stage, allowed person, under 6 files; 0 rows = 409, the file is removed). A refusal by the file checks (type, size) is 1 | 2 (1 for a refused file) |
-| `GET /api/requests/{id}/photos` (`requests.view`) | 1 | the uploaded files joined to the request's visibility 1 (a hidden request gives an empty list) | 2 |
-| `GET /api/photos/{id}` (`requests.view`; the file is read from disk, no cache header: `no-store` stays) | 1 | the file joined to visibility 1; 404 for a hidden, deleted or missing file | 2 |
+| `GET /api/requests/{id}/photos` (`requests.view`) | 1 | the uploaded files and old Drive photos (slice 12c) joined to the request's visibility 1 (a hidden request gives an empty list) | 2 |
+| `GET /api/photos/{id}` (`requests.view`; the file is read from disk, no cache header: `no-store` stays) | 1 | the file joined to visibility 1; 404 for a hidden, deleted or missing file. An old Drive photo not kept yet: 202, and Drive is asked after the response (outside the budget; lock and failure mark in the file cache, 0 queries) | 2 |
 | `/items` shell | 1 | 0 | 1 |
 | `GET /api/items` (`items.view`) | 1 | the totals, chip counts and last sync: `items` joined to the claim counts grouped by `item_code` (indexed) 1, one page of 25 with the same join 1 | 3 |
 | `GET /api/staff/home` (`requests.view`; the Up next card, slice 25b) | 1 | the oldest request that needs this person, joined to its customer, with the first image proof as a subselect 1 (none for someone who cannot act) | 2 (1) |

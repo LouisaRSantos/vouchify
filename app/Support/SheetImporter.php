@@ -216,6 +216,10 @@ class SheetImporter
         RequestEvent::record($id, $old ? 'sheet_updated' : 'imported', 'system', null, $old?->stage, $stage, $note,
             $old ? ['flags' => $flags] : ['flags' => $flags, 'sheet' => $this->leftovers($r)]);
 
+        if (! $old && $photos = self::driveRows($id, $r['images'] ?? '')) {
+            DB::table('request_photos')->insert($photos); // slice 12c: the form's photo stays in Drive, linked by its file id
+        }
+
         $this->count($old ? 'updated' : 'created');
         foreach ($flags as $f) {
             $this->count("flag: {$f}");
@@ -306,6 +310,22 @@ class SheetImporter
         $this->count('users created (inactive)');
 
         return $id;
+    }
+
+    /**
+     * Slice 12c: the old form's photos stay in Google Drive. One `request_photos` row per `DocId=<file id>` in the sheet's
+     * `images` (path = the Drive file id); the older AppSheet paths have no Drive file and get none.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function driveRows(int $requestId, string $images): array
+    {
+        preg_match_all('/DocId=([\w-]+)/', $images, $m);
+
+        return array_map(fn ($file) => [
+            'request_id' => $requestId, 'source' => 'drive', 'path' => $file, 'name' => 'Old form photo', 'mime' => 'image/jpeg',
+            'uploaded_by' => null, 'created_at' => now(),
+        ], array_values(array_unique($m[1])));
     }
 
     /** The old fields nothing else keeps, so the history loses nothing. */

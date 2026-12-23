@@ -158,7 +158,8 @@ everyone; approved and issued sit at egg 3), remarks, Proof, the BOS card, detai
 The BOS card is green only when the pieces match and the delivery dates agree; otherwise amber, with a tick or cross per
 row. Staff see the word BOS; customers never will. **Proof** (slice 4d-2): the prototype's picture grid (2 columns on a phone), a card per file
 with its name; a photo opens large in a viewer dialog (name, X, Esc or a click outside closes it), a PDF opens in a new tab; filled in after the
-rest of the screen, never holding it up. Empty: "No photos yet." (an RA request says it came from the RA, an imported one from the old sheet). The grid
+rest of the screen, never holding it up. An old form photo from Google Drive (slice 12c) is captioned "Old form photo" and reads "Loading photo…"
+until it arrives (about 1 to 2 s the first time), or "Photo unavailable"; it has no ✕ on the Fix page. Empty: "No photos yet." (an RA request says it came from the RA, an imported one from the old sheet). The grid
 (`.proofs`, `.pf`) is in `base.css`, shared with the filing form. Differences from the prototype for now: the Customer row shows the BOS code
 because BOS has no email (no tick; a note after the code says when it is not confirmed, the customer has no code yet, or it is not one of theirs). Phone: the panel sits above History.
 

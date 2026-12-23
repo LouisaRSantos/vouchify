@@ -166,9 +166,13 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Seeing them (slice 4d-2, `requests.view`): the Proof section of the request screen lists the files (`GET /api/requests/{id}/photos`) and
   `GET /api/photos/{id}` sends one, inline and with `nosniff`. Same visibility as the request itself: `requests.every` sees all, otherwise
   only the requests assigned to the person (`VoucherRequest::mine`); a hidden one is an empty list, or a 404 for the file. Not cached by the
-  browser (user's decision: the app-wide `no-store` stays, so a photo is fetched again on every open). Only `source = upload` rows are shown.
-- Left out: the imported Drive links as `source = drive` rows (slice 12c, planned),
-  thumbnails, arrows between photos in the viewer, the 3-step wizard for staff (a customer has it on a phone since slice 33).
+  browser (user's decision: the app-wide `no-store` stays, so a photo is fetched again on every open). The list also gives `source = drive`
+  rows with `drive: true` (slice 12c: an old form photo still in Google Drive, `path` = its Drive file id; never removable). The file route sends a `drive` row as
+  Drive's 1,600 px JPEG, kept at `proofs/{request}/drive-{file id}.jpg` from its first open: until then it answers 202 "Loading photo…" and
+  fetches it **after the response** (`defer`; user's OK 2026-12-23 that this keeps the no-outside-call rule), one fetch per file at a time
+  (file-cache lock); a failed fetch answers 404 "Photo unavailable" for 10 minutes. The screen asks again every 1.5 s, up to 5 times. Only
+  opened photos are kept; the rest stay only in Drive. Customers never see imported requests, so their routes are unchanged.
+- Left out: thumbnails, arrows between photos in the viewer, the 3-step wizard for staff (a customer has it on a phone since slice 33).
 
 ## Vouchers (slice 7, user's decisions 2026-12-21)
 - One voucher per DR, one DR per voucher. The code is built from the DR: the site letters before `BDR` or `DR`, then the
@@ -264,7 +268,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   Sign-ins are listed but are not changes, so the four totals leave them out. The sentence of an action is in `config/audit.php`; an action not listed there is shown from
   its name. The Before / After table is read from `meta.before` and `meta.after` (a value, or a list of values) and a request event's stage move. **Never put a secret,
   token or password in `meta`**: it is shown to every admin. The list has no write route: no edit and no delete, for anyone.
-- **API log (slice 24a, user's decisions 2026-12-22; the screen is 24b; no Retry, removed by the user 2026-12-23).** `api_logs` holds one row per call Vouchify makes to Shopify, the ERP or email,
+- **API log (slice 24a, user's decisions 2026-12-22; the screen is 24b; no Retry, removed by the user 2026-12-23).** `api_logs` holds one row per call Vouchify makes to Shopify, the ERP, email or Google Drive (`google`, slice 12c: one row per photo fetch, after the response),
   written by `App\Support\ApiLog` from the code that makes the call, in jobs only (a page never calls out, so it never writes one). Never updated or deleted, **not even
   after 90 days** (user's decision: it is history). Shopify: `Shopify::graphql()` writes a row per HTTP attempt (a 401 retry is two rows), the token fetch writes
   "Get access key"; each Shopify method names its call, and a job that knows the request calls `$shopify->about($requestId)`. A 200 whose answer holds `userErrors`
@@ -384,8 +388,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `voucher_not_created`). Imported requests are never BOS-checked, never given a new code (`CheckDrInErp` and `CreateShopifyVoucher` skip
   `source = import`; `erp_status` stays `pending`), never mailed. Unknown customers are created (Shopify ID as text, left empty when
   another customer has it); unknown AS and approver emails become inactive users (roles Account Specialist and Logistics, activated
-  in slice 14). A row with no ticket or a bad email is skipped and counted. The old photo links stay in the `imported` event until
-  slice 12c shows them from Google Drive (planned, not built: `docs/progress.md`). Issue types are the sheet's: Returned breakages, Un-served, Wrong SKU delivered, Underweight, Others
+  in slice 14). A row with no ticket or a bad email is skipped and counted. The old photo links stay in the `imported` event; slice 12c-1
+  links each `DocId` as a `drive` photo (new rows on import, older ones once with `php artisan vouchify:link-drive-photos`, no Google call). Issue types are the sheet's: Returned breakages, Un-served, Wrong SKU delivered, Underweight, Others
   (`breakages` switched off, not deleted).
 - Sync (slice 12b-2, user's decisions 2026-12-21): job `SyncSheetRequests`, scheduler every 15 minutes, runs the same importer. Off until
   `php artisan vouchify:set-setting sheet_sync_on on` (default off; 1 query and no Google call while off). A run that created or

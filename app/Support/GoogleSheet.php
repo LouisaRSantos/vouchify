@@ -14,8 +14,6 @@ use RuntimeException;
  */
 class GoogleSheet
 {
-    private const TOKEN_KEY = 'google:sheets-token';
-
     /** @return list<array<string, string>> */
     public function rows(): array
     {
@@ -23,7 +21,7 @@ class GoogleSheet
         $range = rawurlencode("'".config('sheets.tab')."'");
 
         try {
-            $r = Http::withToken($this->token())->timeout(60)
+            $r = Http::withToken(self::token())->timeout(60)
                 ->get("https://sheets.googleapis.com/v4/spreadsheets/{$id}/values/{$range}", ['majorDimension' => 'ROWS', 'valueRenderOption' => 'FORMATTED_VALUE']);
         } catch (ConnectionException) {
             throw new RuntimeException('Could not reach Google Sheets.');
@@ -61,9 +59,10 @@ class GoogleSheet
         return trim(preg_replace('/[^a-z0-9]+/', '_', strtolower($header)), '_');
     }
 
-    private function token(): string
+    /** A service-account token for one read-only scope (`spreadsheets.readonly`, or `drive.readonly` for Drive, slice 12c), kept 50 minutes. */
+    public static function token(string $scope = 'spreadsheets.readonly'): string
     {
-        return Cache::remember(self::TOKEN_KEY, now()->addMinutes(50), function () {
+        return Cache::remember("google:token:{$scope}", now()->addMinutes(50), function () use ($scope) {
             $key = json_decode((string) @file_get_contents(config('sheets.key_file')), true);
             if (! isset($key['client_email'], $key['private_key'])) {
                 throw new RuntimeException('The service account key file is missing or unreadable.');
@@ -72,7 +71,7 @@ class GoogleSheet
             $b64 = fn (string $s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
             $now = time();
             $in = $b64('{"alg":"RS256","typ":"JWT"}').'.'.$b64(json_encode([
-                'iss' => $key['client_email'], 'scope' => 'https://www.googleapis.com/auth/spreadsheets.readonly',
+                'iss' => $key['client_email'], 'scope' => "https://www.googleapis.com/auth/{$scope}",
                 'aud' => 'https://oauth2.googleapis.com/token', 'iat' => $now, 'exp' => $now + 3600,
             ]));
             openssl_sign($in, $sig, $key['private_key'], OPENSSL_ALGO_SHA256) || throw new RuntimeException('The service account key cannot sign.');

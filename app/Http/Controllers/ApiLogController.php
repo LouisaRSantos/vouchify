@@ -8,7 +8,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The API logs screen (slice 24b, docs/rules.md, Logging): a read-only list of the calls Vouchify made to Shopify, the ERP and email,
+ * The API logs screen (slice 24b, docs/rules.md, Logging): a read-only list of the calls Vouchify made to Shopify, the ERP, email and Google Drive (slice 12c),
  * newest first, written by the jobs that make them (`App\Support\ApiLog`). No write route: a call is never edited or removed.
  */
 class ApiLogController extends Controller
@@ -19,7 +19,7 @@ class ApiLogController extends Controller
 
     private const MAX_PER = 500;
 
-    private const SYSTEMS = ['shopify', 'erp', 'email'];
+    private const SYSTEMS = ['shopify', 'erp', 'email', 'google']; // google: the old form photos in Drive (slice 12c)
 
     /** `!` is the escape character: SQLite's LIKE has no default one, so say so for both databases. */
     private function like(string $q): string
@@ -29,7 +29,7 @@ class ApiLogController extends Controller
 
     /**
      * GET /api/api-logs (api.view): 3 queries (auth, the counts, the page).
-     * ?period=1|7|30|all (the last 24 hours, 7 or 30 days, or everything; default 7); ?system=shopify|erp|email|err ("err" = failed
+     * ?period=1|7|30|all (the last 24 hours, 7 or 30 days, or everything; default 7); ?system=shopify|erp|email|google|err ("err" = failed
      * calls); ?q= searches the call, the endpoint, the request number and the JSON that was sent (so a voucher code finds its calls);
      * ?per= (100 to 500) is how many rows to show ("Show 50 more" asks for 50 more than before).
      * `counts` (the chips) follow the search and the period but not the chip; `totals` follow no filter (calls and failed calls in the

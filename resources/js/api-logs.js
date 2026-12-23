@@ -8,13 +8,14 @@ import { call } from './http.js';
  */
 const STEP = 50; // "Show 50 more"
 const FIRST = 100; // the first page
-const SYSTEMS = { shopify: 'Shopify', erp: 'ERP', email: 'Email' };
-const CHIPS = [['', 'All', 'all'], ['shopify', 'Shopify', 'shopify'], ['erp', 'ERP', 'erp'], ['email', 'Email', 'email'], ['err', 'Errors', 'err']];
+const SYSTEMS = { shopify: 'Shopify', erp: 'ERP', email: 'Email', google: 'Google Drive' };
+const CHIPS = [['', 'All', 'all'], ['shopify', 'Shopify', 'shopify'], ['erp', 'ERP', 'erp'], ['email', 'Email', 'email'], ['google', 'Google Drive', 'google'], ['err', 'Errors', 'err']];
 // 24x24 stroked icons from the prototype: a bag, a box, an envelope
 const ICON = {
     shopify: 'M6 8h12l1 12H5zM9 10V7a3 3 0 0 1 6 0v3',
     erp: 'M3.500 8 12 4l8.500 4v8.500L12 20.500l-8.500-4zM3.500 8l8.500 4 8.500-4M12 12v8.500',
     email: 'M3 6h18v13H3zM3 7l9 7 9-7',
+    google: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9a1 1 0 1 0 .01 0',
 };
 const MANILA = { timeZone: 'Asia/Manila' };
 // the calendar day in Manila, as "2026-12-22": what "Today" and "Yesterday" are measured against

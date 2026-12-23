@@ -1,5 +1,5 @@
 import Alpine from 'alpinejs';
-import { call, say } from './http.js';
+import { call, drivePhoto, say } from './http.js';
 
 /*
  * File a request, for a customer (staff with requests.add). With { fix: true } (/requests/{id}/fix) it is the same form
@@ -85,7 +85,10 @@ Alpine.data('filing', (opt = {}) => ({
         this.opts = r.data;
         this.reset();
         if (this.fix) this.fill(q);
-        if (ph?.ok) this.kept = ph.data.photos.map((p) => ({ ...p, gone: false }));
+        if (ph?.ok) {
+            this.kept = ph.data.photos.map((p) => ({ ...p, gone: false }));
+            this.kept.filter((p) => p.drive).forEach(drivePhoto); // old form photos come from Google Drive (slice 12c)
+        }
     },
 
     destroy() {

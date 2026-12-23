@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -178,11 +179,12 @@ class RequestPhotoTest extends TestCase
         $r = $this->request($as);
         $a = $this->stored($r, 'tray photo.jpg');
         $b = $this->stored($r, 'dr.pdf', 'application/pdf');
-        $this->stored($r, 'old-link', 'image/jpeg', 'drive'); // an imported Drive link has no file here
+        $c = $this->stored($r, 'Old form photo', 'image/jpeg', 'drive'); // an old form photo still in Google Drive (slice 12c)
 
         $this->read($as, "/api/requests/{$r->id}/photos")->assertOk()->assertExactJson(['photos' => [
-            ['id' => $a, 'name' => 'tray photo.jpg', 'pdf' => false, 'url' => "/api/photos/{$a}"],
-            ['id' => $b, 'name' => 'dr.pdf', 'pdf' => true, 'url' => "/api/photos/{$b}"],
+            ['id' => $a, 'name' => 'tray photo.jpg', 'pdf' => false, 'drive' => false, 'url' => "/api/photos/{$a}"],
+            ['id' => $b, 'name' => 'dr.pdf', 'pdf' => true, 'drive' => false, 'url' => "/api/photos/{$b}"],
+            ['id' => $c, 'name' => 'Old form photo', 'pdf' => false, 'drive' => true, 'url' => "/api/photos/{$c}"],
         ]]);
     }
 
@@ -215,7 +217,6 @@ class RequestPhotoTest extends TestCase
     {
         $r = $this->request($this->staff('account_specialist'));
         $id = $this->stored($r);
-        $drive = $this->stored($r, 'link', 'image/jpeg', 'drive');
         $gone = $this->stored($r);
         Storage::disk('local')->delete(DB::table('request_photos')->where('id', $gone)->value('path'));
         $deleted = $this->request();
@@ -224,7 +225,6 @@ class RequestPhotoTest extends TestCase
         $admin = $this->staff('admin');
 
         $this->read($this->staff('account_specialist'), "/api/photos/{$id}")->assertNotFound(); // not their request
-        $this->read($admin, "/api/photos/{$drive}")->assertNotFound();
         $this->read($admin, "/api/photos/{$gone}")->assertNotFound();
         $this->read($admin, "/api/photos/{$inDeleted}")->assertNotFound();
         $this->read($admin, '/api/photos/99999')->assertNotFound();
@@ -344,5 +344,70 @@ class RequestPhotoTest extends TestCase
 
         $this->remove(null, $r, $id, 0)->assertUnauthorized();
         $this->gone($id, false);
+    }
+
+    /** Slice 12c: an old form photo in Google Drive. Drive's sign-in is skipped: a token sits in the cache. */
+    private function drive(VoucherRequest $r, string $file = 'F1le-id_9'): int
+    {
+        Cache::put('google:token:drive.readonly', 'test-token', 600);
+
+        return DB::table('request_photos')->insertGetId(['request_id' => $r->id, 'source' => 'drive', 'path' => $file, 'name' => 'Old form photo', 'mime' => 'image/jpeg', 'created_at' => now()]);
+    }
+
+    private function fakeDrive(int $status = 200, string $body = self::JPEG): void
+    {
+        Http::fake([
+            'www.googleapis.com/drive/v3/files/*' => Http::response(['thumbnailLink' => 'https://lh3.googleusercontent.com/drive-storage/abc=s220']),
+            'lh3.googleusercontent.com/*' => Http::response($body, $status, ['Content-Type' => 'image/jpeg']),
+        ]);
+    }
+
+    public function test_a_drive_photo_is_fetched_after_the_first_open_and_sent_from_disk_after_that(): void
+    {
+        $this->fakeDrive();
+        $admin = $this->staff('admin');
+        $r = $this->request();
+        $id = $this->drive($r);
+
+        // 2 queries for the answer; the 3rd is the API log row written after it (defer runs inside the test call)
+        $this->read($admin, "/api/photos/{$id}", 3)->assertStatus(202)->assertJson(['message' => 'Loading photo…']);
+        Storage::disk('local')->assertExists("proofs/{$r->id}/drive-F1le-id_9.jpg");
+        Http::assertSent(fn ($q) => $q->url() === 'https://lh3.googleusercontent.com/drive-storage/abc=s1600' && $q->hasHeader('Authorization', 'Bearer test-token'));
+        $this->assertSame(['google', 1], [DB::table('api_logs')->value('system'), (int) DB::table('api_logs')->value('ok')]);
+
+        $res = $this->read($admin, "/api/photos/{$id}")->assertOk();
+        $this->assertSame(self::JPEG, $res->streamedContent());
+        $this->assertSame('image/jpeg', $res->headers->get('Content-Type'));
+        $this->assertSame('nosniff', $res->headers->get('X-Content-Type-Options'));
+        Http::assertSentCount(2); // the details and the picture, once
+    }
+
+    public function test_a_drive_photo_that_fails_is_unavailable_for_ten_minutes(): void
+    {
+        $this->fakeDrive(200, '<html>not a picture</html>');
+        $admin = $this->staff('admin');
+        $r = $this->request();
+        $id = $this->drive($r);
+
+        $this->read($admin, "/api/photos/{$id}", 3)->assertStatus(202);
+        Storage::disk('local')->assertMissing("proofs/{$r->id}/drive-F1le-id_9.jpg");
+        $this->assertSame(0, (int) DB::table('api_logs')->value('ok'));
+
+        $this->read($admin, "/api/photos/{$id}")->assertNotFound()->assertJson(['message' => 'Photo unavailable.']);
+        Http::assertSentCount(2); // not asked again
+        $this->travel(11)->minutes();
+        Cache::put('google:token:drive.readonly', 'test-token', 600);
+        $this->read($admin, "/api/photos/{$id}", 3)->assertStatus(202);
+        Http::assertSentCount(4);
+    }
+
+    public function test_a_drive_photo_follows_who_may_see_the_request_and_asks_drive_nothing_otherwise(): void
+    {
+        $this->fakeDrive();
+        $r = $this->request($this->staff('account_specialist'));
+        $id = $this->drive($r);
+
+        $this->read($this->staff('account_specialist'), "/api/photos/{$id}")->assertNotFound();
+        Http::assertNothingSent();
     }
 }
