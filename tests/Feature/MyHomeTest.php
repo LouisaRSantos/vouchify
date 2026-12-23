@@ -93,6 +93,27 @@ class MyHomeTest extends TestCase
         $this->assertFileExists(public_path('vendor/three-r128/three.min.js'));
     }
 
+    public function test_the_shell_keeps_the_crack_and_carries_the_activity_pop_up(): void
+    {
+        $c = $this->customer();
+        $this->req($c, ['stage' => 'returned', 'ticket_no' => 'RTV-SECRET-9', 'remarks' => 'Blurry photo']);
+
+        $page = $this->assertMaxQueries(1, fn () => $this->acting($c)->get('/home')->assertOk());
+
+        // slice 32d moved the egg, not its wiring: the tap, the hover tick-tock and the reveal dialog are still there
+        $page->assertSee('@click="$store.reveal.open(ready)"', false)
+            ->assertSee('@mouseenter="$store.reveal.hover($el)"', false)
+            ->assertSee('@mouseleave="$store.reveal.unhover()"', false)
+            ->assertSee('<dialog class="reveal"', false)
+            // the chips, the glass pop-up, the phone sections and the steps are shells too: no ticket, no remarks in the page
+            ->assertSee('<dialog class="act"', false)
+            ->assertSee('class="chips"', false)
+            ->assertSee('class="band acts"', false)
+            ->assertSee('How your egg fills up')
+            ->assertDontSee('RTV-SECRET-9')
+            ->assertDontSee('Blurry photo');
+    }
+
     public function test_the_hero_has_four_states_worth_of_data(): void
     {
         // nothing at all

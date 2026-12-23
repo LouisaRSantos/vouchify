@@ -5,7 +5,8 @@ import './reveal.js';
 /*
  * The customer Home, the egg wallet (slice 32b). The Blade page carries no data; this reads GET /api/my/home (the voucher totals, the open
  * requests, the latest used vouchers) once. Loaded before shell.js (see the @push in customer-home.blade.php): components must exist
- * before Alpine starts. No live polling; the customer bell (slice 35) sends #crack here. The hero's four states follow the prototype's wallet().
+ * before Alpine starts. No live polling; the customer bell (slice 35) sends #crack here. The hero's four states follow the prototype's wallet();
+ * the layout is slice 32d's (the egg in the spotlight, the activity in a glass pop-up on a desktop and in sections on a phone).
  */
 const DAY = 864e5;
 
@@ -52,6 +53,27 @@ Alpine.data('customerHome', () => ({
 
     get hasVouchers() {
         return this.ready + this.usedN > 0;
+    },
+
+    // the activity (slice 32d): the open requests (the newest 10, returned first), how many wait on the customer, and nothing at all yet
+    get openN() {
+        return this.data?.progress.length ?? 0;
+    },
+
+    get needsYou() {
+        return this.data?.progress.filter((r) => r.stage === 'returned').length ?? 0;
+    },
+
+    get nothing() {
+        return !!this.data && !this.ready && !this.openN && !this.usedN;
+    },
+
+    // the desktop's glass pop-up, opened by a chip on its tab ('p' in progress, 'u' used)
+    tab: 'p',
+
+    act(t) {
+        this.tab = t;
+        this.$refs.act.showModal();
     },
 
     // the newest open request that is not waiting on the customer (open ones come returned first)
