@@ -68,7 +68,8 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   The active item is a yolk tab with a notch. Four or fewer stay on a top bar.
   With the sidebar, a pill sits above the page (`#hub`): the path ("Dashboard / Requests"), which slides up to
   "Search pages" on hover. It opens page search (also `/` or Ctrl+K): the pages by group, arrow keys and Enter.
-  The bell sits beside it (slice 27a, see The bell).
+  The bell sits at the row's right end (slice 27a, see The bell). **More room than the prototype (user's OK, 2026-12-23):**
+  1 rem above the pill (prototype 0.6) and 1.25 rem between the pill and the page title (prototype 0.5), so the title does not look cramped under it.
   **Find requests (slice 29):** the page search also finds requests: once something is typed, a "Requests" group lists up to 5 under the pages
   (customer, ticket, status; 200 ms after typing). Arrow keys run through pages then requests; Enter or a click opens `/requests/{id}` (the full page,
   not the popup, which only some screens carry). The placeholder reads "Search pages and requests". A list that marks the current row uses
@@ -316,7 +317,7 @@ the person can act on (filed ones for a verifier, endorsed ones for an approver 
 ## The bell (slice 27a, user's decisions 2026-12-22)
 `bell.js` (an Alpine store in the shell), the bell buttons, the dropdown `#notes-dlg` and the toast container `#notes` in `layouts/app.blade.php`, styles at the end of `shell.css`. The prototype's `notes()` list; the toast is the user's design
 (`docs/design/notification-toast-sample.html` is the approved sample).
-- **Where:** beside the page pill with the sidebar on a desktop, in the top bar beside the avatar everywhere else (phone, a desktop without the sidebar). Orange count badge (9+). It swings once and the count pops when something new arrives. Only someone with a notification list has it (`/api/me` `bell`).
+- **Where:** at the right end of the page pill's row with the sidebar on a desktop (a bare icon, no box; the dropdown opens right-aligned under it), in the top bar beside the avatar everywhere else (phone, a desktop without the sidebar). Orange count badge (9+). It swings once and the count pops when something new arrives. Only someone with a notification list has it (`/api/me` `bell`).
 - **Dropdown:** the account menu's frame (a bottom sheet on a phone). "Notifications", **Mark all as read**, groups New and Earlier, a row = coral, orange or green icon, bold line, detail, time ("8:15 PM" today, "Yesterday", "N days ago"), an orange dot while unread. A row opens the request (the popup with the sidebar layout, else its page) and marks that one read. Empty: the egg and "Nothing yet".
 - **Toast:** small (21 rem), one bold line and one grey line, an icon, a quiet ×. Slides in under the top bar (top right on a desktop, centred on a phone), stays full for about a second, then fades until gone (3 s in all); the ones below close the gap. Pointing at it holds it at full. Click = open the request and mark it read; × = only close it (still unread). At most 3 at once; more than 3 new in one check is one toast, "N new notifications", which opens the bell. Reduced motion: a plain fade, no swing.
 - **Sound:** two soft sine notes made in the browser (no file), once per check even when several arrive. A **Sound** On / Off row in the account menu (kept in the browser, `localStorage` `vouchify-sound`, On by default; shown only with a bell). No toast or sound for what was waiting at page load, only for what arrives afterwards.

@@ -317,17 +317,16 @@ Alpine.data('shell', () => ({
         menu.showModal();
     },
 
-    // the bell's dropdown: under the bell (left-aligned beside the page pill, right-aligned in the top bar); a bottom sheet on phones
+    // the bell's dropdown: under the bell, right-aligned (the bell is at the right end of the pill row and of the top bar); a bottom sheet on phones
     openNotes(btn) {
         const menu = this.$refs.notes;
         if (!btn || menu.open) return;
         const q = btn.getBoundingClientRect();
-        const left = !!btn.closest('#hub');
 
         menu.className = 'menu nm';
-        menu.style.inset = `${q.bottom + 12}px ${left ? 'auto' : Math.max(12, document.documentElement.clientWidth - q.right) + 'px'} auto ${left ? q.left + 'px' : 'auto'}`;
+        menu.style.inset = `${q.bottom + 12}px ${Math.max(12, document.documentElement.clientWidth - q.right)}px auto auto`;
         menu.style.maxHeight = innerHeight - q.bottom - 24 + 'px';
-        menu.style.transformOrigin = left ? '0 0' : '100% 0';
+        menu.style.transformOrigin = '100% 0';
         btn.setAttribute('aria-expanded', 'true');
         menu.showModal();
         Alpine.store('bell').load(); // the list is never older than the click
