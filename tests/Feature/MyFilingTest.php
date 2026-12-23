@@ -1,0 +1,293 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Customer;
+use App\Models\IssueType;
+use App\Models\Role;
+use App\Models\User;
+use App\Models\VoucherRequest;
+use App\Support\CacheWarmer;
+use Database\Seeders\IssueTypeSeeder;
+use Database\Seeders\RoleAndPermissionSeeder;
+use Database\Seeders\SettingSeeder;
+use Illuminate\Auth\SessionGuard;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** A customer files their own request, adds proof, and fixes a returned one (slice 33). */
+class MyFilingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const JPEG = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xFF\xD9";
+
+    private int $n = 0;
+
+    private User $as;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        Storage::fake('local');
+        $this->seed([RoleAndPermissionSeeder::class, IssueTypeSeeder::class, SettingSeeder::class]);
+        Cache::flush();
+        CacheWarmer::run();
+        $this->as = $this->staff('account_specialist', 'Paolo Reyes');
+    }
+
+    private function staff(string $role, string $name = 'Staff'): User
+    {
+        $u = User::factory()->create(['name' => $name, 'role_id' => Role::where('code', $role)->value('id')]);
+        Role::cached($u->role_id);
+
+        return $u;
+    }
+
+    private function customer(string $email = 'maria@example.com'): Customer
+    {
+        $c = new Customer;
+        $c->forceFill(['email' => $email, 'name' => 'MARIA SANTOS', 'shopify_customer_id' => 'S'.++$this->n, 'is_active' => true, 'password' => 'secret-pass-1'])->save();
+
+        return $c;
+    }
+
+    private function acting(Customer $c): static
+    {
+        app('auth')->forgetGuards();
+
+        return $this->withSession(['login_customer_'.sha1(SessionGuard::class) => $c->id]);
+    }
+
+    // the issue type comes from the cache, so building a form inside a counted closure runs no query
+    private function form(array $over = []): array
+    {
+        return [
+            'order_reference' => 'crs45500', 'dr_no' => 'MADBDR0000037690', 'dr_date' => '2026-12-18',
+            'issue_type_id' => array_column(IssueType::cached(), 'id', 'code')['un_served'], 'pcs_claimed' => 12,
+            'account_specialist_id' => $this->as->id, 'notes' => '  two trays short ', ...$over,
+        ];
+    }
+
+    private function req(Customer $c, array $over = []): VoucherRequest
+    {
+        $this->n++;
+
+        return VoucherRequest::unguarded(fn () => VoucherRequest::create([
+            'ticket_no' => "RTV-1-{$this->n}", 'customer_id' => $c->id, 'dr_no' => "MADBDR000000{$this->n}", 'customer_dr' => "MADBDR000000{$this->n}",
+            'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-18', 'issue_type_id' => IssueType::where('code', 'returned_breakages')->value('id'),
+            'pcs_claimed' => 5, 'source' => 'customer', 'stage' => 'returned', 'remarks' => 'Add a photo of the DR.', 'account_specialist_id' => $this->as->id, ...$over,
+        ]));
+    }
+
+    private function revoke(string $code): void
+    {
+        DB::table('role_permissions')->where('role_id', Role::customerId())
+            ->where('permission_id', DB::table('permissions')->where('code', $code)->value('id'))->delete();
+        Cache::flush();
+        CacheWarmer::run();
+    }
+
+    public function test_the_page_is_a_one_query_shell_with_no_data(): void
+    {
+        $c = $this->customer();
+
+        $this->assertMaxQueries(1, fn () => $this->acting($c)->get('/file')->assertOk()->assertSee('filing(', false)->assertDontSee('MARIA SANTOS')->assertDontSee('Paolo Reyes'));
+    }
+
+    public function test_options_list_the_active_specialists_and_preselect_the_last_one(): void
+    {
+        $c = $this->customer();
+        $other = $this->staff('account_specialist', 'Ana Cruz');
+        $this->staff('logistics', 'Logan Logistics');
+        User::factory()->create(['name' => 'Gone', 'is_active' => false, 'role_id' => $this->as->role_id]);
+        $this->req($c, ['account_specialist_id' => $this->as->id]);
+        $this->req($c, ['account_specialist_id' => $other->id]); // the newest
+
+        $r = $this->assertMaxQueries(2, fn () => $this->acting($c)->getJson('/api/my/file/options')->assertOk());
+
+        $names = array_column($r->json('specialists'), 'name');
+        $this->assertContains('Ana Cruz', $names);
+        $this->assertContains('Paolo Reyes', $names);
+        $this->assertNotContains('Gone', $names);
+        $this->assertNotContains('Logan Logistics', $names);
+        $this->assertSame($other->id, $r->json('last'));
+        $this->assertSame(['MARIA SANTOS', 'maria@example.com'], [$r->json('name'), $r->json('email')]);
+        $this->assertNotEmpty($r->json('issue_types'));
+        $this->assertNotContains('Breakages', array_column($r->json('issue_types'), 'name')); // turned off in the seeder
+    }
+
+    public function test_options_have_no_last_specialist_for_a_new_customer(): void
+    {
+        $this->acting($this->customer())->getJson('/api/my/file/options')->assertOk()->assertJsonPath('last', null);
+    }
+
+    public function test_a_customer_files_for_themselves_in_three_queries(): void
+    {
+        $c = $this->customer();
+        $someoneElse = $this->customer('else@example.com');
+
+        $r = $this->assertMaxQueries(3, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form(['customer_id' => $someoneElse->id]))->assertCreated());
+
+        $r->assertJsonPath('request.ticket_no', 'RTV-45500-37690')->assertJsonPath('request.stage', 'filed');
+        $row = VoucherRequest::findOrFail($r->json('request.id'));
+        $this->assertSame($c->id, $row->customer_id); // the body's customer_id is ignored
+        $this->assertSame(['MADBDR0000037690', 'MADBDR0000037690', 'CRS45500', 'customer', 'filed', $this->as->id, 'two trays short', 12],
+            [$row->dr_no, $row->customer_dr, $row->shopify_order_name, $row->source, $row->stage, $row->account_specialist_id, $row->notes, $row->pcs_claimed]);
+        $this->assertDatabaseHas('request_events', ['request_id' => $row->id, 'action' => 'filed', 'actor_type' => 'customer', 'actor_id' => $c->id, 'to_stage' => 'filed']);
+        $this->assertNotNull($row->created_at);
+    }
+
+    public function test_the_required_fields(): void
+    {
+        $c = $this->customer();
+
+        $this->acting($c)->postJson('/api/my/requests', [])->assertStatus(422)
+            ->assertJsonValidationErrors(['order_reference', 'dr_no', 'dr_date', 'issue_type_id', 'pcs_claimed', 'account_specialist_id'])
+            ->assertJsonPath('errors.account_specialist_id.0', 'Choose your account specialist.');
+        $this->acting($c)->postJson('/api/my/requests', $this->form(['issue_type_id' => IssueType::where('code', 'others')->value('id'), 'notes' => ' ']))
+            ->assertStatus(422)->assertJsonPath('message', 'Describe the issue in the notes.');
+        $this->acting($c)->postJson('/api/my/requests', $this->form(['issue_type_id' => IssueType::where('code', 'breakages')->value('id')]))
+            ->assertStatus(422)->assertJsonValidationErrors('issue_type_id'); // turned off
+        $this->assertSame(0, VoucherRequest::count());
+    }
+
+    public function test_the_specialist_must_be_an_active_person_who_can_endorse(): void
+    {
+        $c = $this->customer();
+        $logistics = $this->staff('logistics');
+        $gone = User::factory()->create(['is_active' => false, 'role_id' => $this->as->role_id]);
+
+        foreach ([$logistics->id, $gone->id, 999999] as $id) {
+            $this->acting($c)->postJson('/api/my/requests', $this->form(['account_specialist_id' => $id]))
+                ->assertStatus(422)->assertJsonPath('message', 'Choose your account specialist from the list.');
+        }
+        $this->assertSame(0, VoucherRequest::count());
+        $this->assertSame(0, DB::table('request_events')->count());
+    }
+
+    public function test_a_dr_already_filed_is_refused_without_naming_the_ticket(): void
+    {
+        $this->req($this->customer('else@example.com'), ['ticket_no' => 'RTV-9-37690', 'customer_dr' => 'MADBDR0000037690', 'stage' => 'filed']);
+        $c = $this->customer();
+
+        $r = $this->assertMaxQueries(2, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form())->assertStatus(422));
+
+        $r->assertJsonPath('message', 'This delivery was already filed. See your Requests, or ask your account specialist.');
+        $this->assertStringNotContainsString('RTV-', $r->getContent());
+    }
+
+    public function test_photos_go_only_to_their_own_open_request(): void
+    {
+        $c = $this->customer();
+        $mine = $this->req($c, ['stage' => 'filed']);
+        $theirs = $this->req($this->customer('else@example.com'), ['stage' => 'filed']);
+        $done = $this->req($c, ['stage' => 'endorsed']);
+        $file = fn () => UploadedFile::fake()->createWithContent('dr.jpg', self::JPEG);
+
+        $this->assertMaxQueries(2, fn () => $this->acting($c)->post("/api/my/requests/{$mine->id}/photos", ['file' => $file()], ['Accept' => 'application/json'])->assertCreated());
+        $this->acting($c)->post("/api/my/requests/{$theirs->id}/photos", ['file' => $file()], ['Accept' => 'application/json'])->assertStatus(409);
+        $this->acting($c)->post("/api/my/requests/{$done->id}/photos", ['file' => $file()], ['Accept' => 'application/json'])->assertStatus(409);
+
+        $this->assertDatabaseHas('request_photos', ['request_id' => $mine->id, 'source' => 'upload', 'uploaded_by' => null]);
+        $this->assertSame(1, DB::table('request_photos')->count());
+        $this->assertCount(1, Storage::disk('local')->allFiles()); // the refused files were removed again
+    }
+
+    public function test_a_returned_request_is_fixed_and_sent_again_with_the_same_ticket(): void
+    {
+        $c = $this->customer();
+        $r = $this->req($c, ['ticket_no' => 'RTV-1-77', 'endorsed_by' => $this->as->id, 'endorsed_at' => now()]);
+
+        $this->assertMaxQueries(3, fn () => $this->acting($c)->postJson("/api/my/requests/{$r->id}/fix", $this->form(['pcs_claimed' => 7]))->assertOk()->assertJsonPath('request.stage', 'filed'));
+
+        $r->refresh();
+        $this->assertSame(['filed', null, null, 7, 'RTV-1-77', 'pending'], [$r->stage, $r->remarks, $r->endorsed_by, $r->pcs_claimed, $r->ticket_no, $r->erp_status]);
+        $this->assertDatabaseHas('request_events', ['request_id' => $r->id, 'action' => 'fixed', 'actor_type' => 'customer', 'actor_id' => $c->id, 'from_stage' => 'returned']);
+    }
+
+    public function test_only_their_own_returned_request_can_be_fixed(): void
+    {
+        $c = $this->customer();
+        $theirs = $this->req($this->customer('else@example.com'));
+        $filed = $this->req($c, ['stage' => 'filed']);
+        $imported = $this->req($c, ['source' => 'import', 'customer_dr' => null]);
+
+        $this->acting($c)->postJson("/api/my/requests/{$theirs->id}/fix", $this->form())->assertNotFound();
+        $this->acting($c)->postJson("/api/my/requests/{$imported->id}/fix", $this->form())->assertNotFound();
+        $this->assertMaxQueries(3, fn () => $this->acting($c)->postJson("/api/my/requests/{$filed->id}/fix", $this->form())->assertStatus(409));
+        $this->assertSame('returned', $theirs->fresh()->stage);
+        $this->assertSame('returned', $imported->fresh()->stage);
+    }
+
+    public function test_a_fix_with_a_specialist_who_cannot_endorse_is_refused(): void
+    {
+        $c = $this->customer();
+        $r = $this->req($c);
+
+        $this->acting($c)->postJson("/api/my/requests/{$r->id}/fix", $this->form(['account_specialist_id' => $this->staff('logistics')->id]))
+            ->assertStatus(422)->assertJsonPath('message', 'Choose your account specialist from the list.');
+        $this->assertSame('returned', $r->fresh()->stage);
+    }
+
+    public function test_the_request_screen_offers_the_fix_with_what_the_form_needs(): void
+    {
+        $c = $this->customer();
+        $r = $this->req($c);
+
+        $this->acting($c)->getJson("/api/my/requests/{$r->id}")->assertOk()
+            ->assertJsonPath('request.actions', ['fix'])
+            ->assertJsonPath('request.issue_id', $r->issue_type_id)
+            ->assertJsonPath('request.specialist_id', $this->as->id)
+            ->assertJsonPath('request.remarks', 'Add a photo of the DR.');
+        $this->assertMaxQueries(1, fn () => $this->acting($c)->get("/my-requests/{$r->id}/fix")->assertOk()->assertSee('filing(', false)->assertDontSee('Add a photo of the DR.'));
+
+        $this->revoke('requests.edit');
+        $this->acting($c)->getJson("/api/my/requests/{$r->id}")->assertJsonPath('request.actions', []);
+        $this->acting($c)->get("/my-requests/{$r->id}/fix")->assertForbidden();
+        $this->acting($c)->postJson("/api/my/requests/{$r->id}/fix", $this->form())->assertForbidden();
+    }
+
+    public function test_without_the_add_permission_there_is_no_filing(): void
+    {
+        $c = $this->customer();
+        $this->acting($c)->getJson('/api/me')->assertJsonPath('file', '/file');
+
+        $this->revoke('requests.add');
+
+        $this->acting($c)->getJson('/api/me')->assertJsonPath('file', null);
+        $this->acting($c)->get('/file')->assertForbidden();
+        $this->acting($c)->postJson('/api/my/requests', $this->form())->assertForbidden();
+        $this->acting($c)->getJson('/api/my/file/options')->assertOk(); // still open for Fix and resend (requests.edit)
+    }
+
+    public function test_staff_and_guests_cannot_reach_the_customer_routes_and_customers_not_the_staff_ones(): void
+    {
+        $admin = $this->staff('admin');
+        $c = $this->customer();
+
+        $this->actingAs($admin)->getJson('/api/my/file/options')->assertUnauthorized();
+        $this->actingAs($admin)->postJson('/api/my/requests', $this->form())->assertUnauthorized();
+        app('auth')->forgetGuards();
+        $this->postJson('/api/my/requests', $this->form())->assertUnauthorized();
+        $this->acting($c)->postJson('/api/requests', [...$this->form(), 'customer_id' => $c->id])->assertUnauthorized();
+        $this->acting($c)->getJson('/api/requests/options')->assertUnauthorized();
+        $this->assertSame(0, VoucherRequest::count());
+    }
+
+    public function test_a_cold_cache_stays_in_budget_once_warmed(): void
+    {
+        $c = $this->customer();
+        Cache::flush();
+        CacheWarmer::run();
+
+        $this->assertMaxQueries(2, fn () => $this->acting($c)->getJson('/api/my/file/options')->assertOk());
+        $this->assertMaxQueries(3, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form())->assertCreated());
+    }
+}

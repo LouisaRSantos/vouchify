@@ -13,6 +13,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MeController;
+use App\Http\Controllers\MyFileController;
 use App\Http\Controllers\MyHomeController;
 use App\Http\Controllers\MyRequestController;
 use App\Http\Controllers\MyRequestDetailController;
@@ -88,6 +89,21 @@ Route::middleware(['auth:customer', 'active', 'no-store', 'can:requests.view'])-
         Route::get('/api/my/requests/{id}/history', 'history');
         Route::get('/api/my/requests/{id}/photos', 'photos');
         Route::get('/api/my/photos/{id}', 'photo');
+    });
+});
+
+// Customer filing (slice 33): a new request with requests.add, Fix and resend with requests.edit; the form's options open for either.
+// The customer is the signed-in one; photos share the staff controller, which scopes a customer to their own requests.
+Route::middleware(['auth:customer', 'active', 'no-store'])->group(function () {
+    Route::get('/api/my/file/options', [MyFileController::class, 'options'])->middleware('can:requests.form');
+    Route::middleware('can:requests.add')->group(function () {
+        Route::view('/file', 'file', ['mine' => true])->name('my.file');
+        Route::post('/api/my/requests', [MyFileController::class, 'store'])->middleware('throttle:10,1,my-file');
+        Route::post('/api/my/requests/{id}/photos', [RequestPhotoController::class, 'store'])->whereNumber('id')->middleware('throttle:30,1,my-photo');
+    });
+    Route::middleware('can:requests.edit')->group(function () {
+        Route::view('/my-requests/{id}/fix', 'file', ['mine' => true, 'fix' => true])->whereNumber('id')->name('my.fix');
+        Route::post('/api/my/requests/{id}/fix', [MyFileController::class, 'fix'])->whereNumber('id')->middleware('throttle:10,1,my-file');
     });
 });
 

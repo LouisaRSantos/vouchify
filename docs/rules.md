@@ -77,8 +77,17 @@ Business rules, one place each. Tables, columns, the stage table, background job
   only) blocks a second customer request on it, even after the first is closed. The message is "Already filed, see
   RTV-...". To change a closed request, an admin reopens it (a button for the review slice), never a refile.
   An RA request and a customer claim can still share a DR (`customer_dr` is empty on RA and imported requests).
-- Until customer filing is built (slice 33), staff file requests for a customer. The permission is `requests.add`
-  (Admin and Account Specialist by default; code checks the permission, never the role).
+- Staff file requests for a customer with `requests.add` (Admin and Account Specialist by default; code checks the permission, never the role).
+- **A customer files their own** (slice 33, user's decisions 2026-12-23): `/file` (the Customer role's `requests.add`) posts to `POST /api/my/requests`.
+  The customer is always the signed-in one (a `customer_id` in the body is ignored); name and email are shown, not typed. Required: order reference,
+  DR number, delivery date, pcs, issue type and **account specialist**; notes only for "Others"; at least one photo or PDF (the form checks it, see
+  Proof photos). The customer **picks the account specialist from a dropdown** of active people who can endorse (`requests.endorse`), shown with
+  their full names; the one on the customer's newest request is preselected. The server writes only if the chosen person is such a person
+  ("Choose your account specialist from the list."). Customers see **every issue type that is on** (no "customer sees" flag). The request is
+  `source = customer`, `filed`, its event `filed` by `customer`, and it takes the same AS > Logistics path. A DR already filed answers "This
+  delivery was already filed. See your Requests, or ask your account specialist." without the ticket (it may be another customer's). 10 filings
+  and fixes a minute per customer, 30 photo uploads a minute. `/api/me` carries `file` (the page's address, or null without `requests.add`): the
+  phone egg and the File a request buttons follow it.
 - Ticket number: `RTV-` + the order reference's digits + `-` + the DR's last digits without leading zeros
   (`CRS45500` + `MADBDR0000037690` = `RTV-45500-37690`). Built when the request is filed and stored in `ticket_no`.
   The order reference is required when filing.
@@ -96,7 +105,9 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Stages: filed (To verify) -> returned or endorsed -> approved -> issued (Ready) -> used.
   Side exits: covered, rejected. RA requests go straight to approved.
 - Fix and resend (slice 6d): a returned request is corrected by staff for the customer (`requests.edit`; an AS only their own)
-  in the filing form, filled with what was entered. It goes back to filed, the BOS check starts again, and the earlier
+  in the filing form, filled with what was entered. A customer fixes their own (slice 33, the Customer role's `requests.edit`):
+  `/my-requests/{id}/fix` with "What to fix" (the remarks) on top, `POST /api/my/requests/{id}/fix`, the same required fields as filing, an
+  event `fixed` by `customer`; they may add photos while fixing (optional). It goes back to filed, the BOS check starts again, and the earlier
   endorsement and the return remarks are cleared. **The ticket number never changes**, even if the DR or order is corrected.
   The history keeps the new values, not the old ones.
 - Reject and reopen (slice 6d, permission `requests.close`, Admin only by default): a request that is filed, returned or
@@ -137,14 +148,15 @@ Business rules, one place each. Tables, columns, the stage table, background job
 ## Proof photos (slice 4d-1, user's decisions 2026-12-22)
 - A new request needs at least one photo or PDF as proof. Only the filing form checks it: each file is its own call after the request is
   saved (`POST /api/requests/{id}/photos`, one file a call), so the server cannot refuse a request that has none. The AS sees "no photos"
-  and can return it. This applies to customer filing too, once it is built (slice 33). Fix and resend does not ask for photos yet.
+  and can return it. This applies to customer filing too (slice 33). Fix and resend does not ask for photos (a customer may add some).
 - Files: JPEG, PNG, WebP or PDF, at most 6 per request, 2 MB each (the PHP upload limit; the hosting's is unknown). The browser scales a photo
   to 1600 px on its long side and saves it as a JPEG (0.8), because GD is off locally and the server does not resize. The server checks what
   is inside the file, not its name.
 - Stored in `storage/app/private/proofs/{request_id}/`, never public; they are served only through a signed-in route. `request_photos`
   keeps the path, the file's name, its type and who added it. A photo writes no `request_events` row (user's decision).
 - Who may add: only to a request that is filed or returned, and only `requests.every`, the assigned AS (or any AS for an unassigned RA
-  request), or whoever filed it (an AS can file for another AS's customer). The route needs `requests.add`.
+  request), or whoever filed it (an AS can file for another AS's customer). The route needs `requests.add`. A customer adds only to their
+  own request (`POST /api/my/requests/{id}/photos`, slice 33); `uploaded_by` stays empty, because it points at staff.
 - If some uploads fail after the request is saved, the filing modal offers "Try again" (only the failed ones) or "Carry on without". Skipped
   photos cannot be added later until slice 4d-3.
 - Seeing them (slice 4d-2, `requests.view`): the Proof section of the request screen lists the files (`GET /api/requests/{id}/photos`) and
@@ -152,7 +164,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   only the requests assigned to the person (`VoucherRequest::mine`); a hidden one is an empty list, or a 404 for the file. Not cached by the
   browser (user's decision: the app-wide `no-store` stays, so a photo is fetched again on every open). Only `source = upload` rows are shown.
 - Left out: adding or removing photos when fixing a returned request (4d-3), the imported Drive links as `source = drive` rows,
-  thumbnails, arrows between photos in the viewer, the phone's 3-step wizard (and the egg tray on a phone).
+  thumbnails, arrows between photos in the viewer, the 3-step wizard for staff (a customer has it on a phone since slice 33).
 
 ## Vouchers (slice 7, user's decisions 2026-12-21)
 - One voucher per DR, one DR per voucher. The code is built from the DR: the site letters before `BDR` or `DR`, then the
@@ -398,6 +410,5 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
 - **Role views (slices 25 to 35, asked 2026-12-22).** Answer the one that touches the slice you start:
   - *RA records (28):* list only RA requests Vouchify made, or also RA returns that made no request (needs RA to send them)?
   - *Customer sign-in (30):* answered 2026-12-22, see Roles. The Customer role exists (slice 22a) and its three boxes are editable on the Roles screen.
-  - *Customer filing (33):* does the customer pick their account specialist or sales contact (the prototype does), or is it set from the
-    customer (the Open item "AS per customer")? Which issue types do customers see (the "customer sees" flag)?
+  - *Customer filing (33):* answered 2026-12-23, see Requests ("A customer files their own").
   - *Orders (34):* where Shopify orders and DRs come from (the BOS API item above), and how far back they go.

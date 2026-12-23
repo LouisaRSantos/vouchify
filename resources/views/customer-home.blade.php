@@ -17,11 +17,12 @@
                     <h1 x-text="heading">&nbsp;</h1>
                     <p class="hv" x-show="ready"><b x-text="peso(readyAmt)"></b><span>ready to spend</span></p>
                     <p :class="ready ? 'opt' : ''" x-text="lead"></p>
-                    <div class="row only" x-show="!ready && wait" x-cloak>
-                        <a class="btn" :href="wait ? '/my-requests/' + wait.id : '#'" x-text="wait ? 'Track ' + wait.ticket : ''"></a>
+                    {{-- Track the request being checked, else File a request (slice 33; only for a customer who may file, me.file) --}}
+                    <div class="row only" x-show="!ready && (wait || me?.file)" x-cloak>
+                        <a class="btn" :href="wait ? '/my-requests/' + wait.id : me?.file" x-text="wait ? 'Track ' + wait.ticket : 'File a request'"></a>
                     </div>
-                    <div class="row opt" x-show="(!ready && wait) || hasVouchers" x-cloak>
-                        <a class="btn" x-show="!ready && wait" x-cloak :href="wait ? '/my-requests/' + wait.id : '#'" x-text="wait ? 'Track ' + wait.ticket : ''"></a>
+                    <div class="row opt" x-show="(!ready && wait) || me?.file || hasVouchers" x-cloak>
+                        <a class="btn" x-show="(!ready && wait) || me?.file" x-cloak :href="!ready && wait ? '/my-requests/' + wait.id : me?.file" x-text="!ready && wait ? 'Track ' + wait.ticket : 'File a request'"></a>
                         <a class="btn alt" x-show="hasVouchers" x-cloak href="/my-vouchers">See all vouchers</a>
                     </div>
                 </div>

@@ -72,6 +72,7 @@ Alpine.data('shell', () => ({
     pages: [],
     key: '',
     typing: false, // a text box has focus (the keyboard is open on a phone): the bottom bar steps aside
+    wizard: false, // the phone's 3-step filing wizard is open (slice 33b): it has its own Back / Next dock, so the bar steps aside
     // the last layout, so the sidebar is already there on the first paint (the layout also sets these classes)
     side: store.get('vouchify-side') === 1,
     mini: store.get('vouchify-mini') ?? innerWidth < 1180,
@@ -161,6 +162,7 @@ Alpine.data('shell', () => ({
         const field = (e) => e.target.closest('input:not([type=checkbox],[type=radio],[type=button],[type=submit]), textarea, select');
         addEventListener('focusin', (e) => (this.typing = !!field(e)));
         addEventListener('focusout', () => (this.typing = false));
+        addEventListener('wizard', (e) => (this.wizard = !!e.detail));
 
         // the yolk bar follows the current page: after the nav draws, after the menu folds, and on resize
         this.$watch('pages', () => this.$nextTick(() => this.yolk()));
@@ -252,6 +254,7 @@ Alpine.data('shell', () => ({
             const here = document.getElementById('main');
             [...here.children].forEach((c) => Alpine.destroyTree(c));
             stopPulse(); // the next screen that shows requests starts it again
+            this.wizard = false; // the filing wizard, if it was open, is gone
             if (push) history.pushState(null, '', u); // before the swap: screens read the address when they start
             document.title = doc.title;
             this.key = app.dataset.k;

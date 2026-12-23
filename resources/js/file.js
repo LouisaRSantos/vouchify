@@ -9,6 +9,10 @@ import { call, say } from './http.js';
  * follows; "Add a new customer" turns name and email into typed fields, and on Send they are made (POST /api/customers, found by
  * email if they exist). Then it files the request (POST /api/requests). A modal shows it happening: an animated egg while sending, then
  * success (the ticket) or the error. Loaded before shell.js (see the @push in file.blade.php).
+ *
+ * With { mine: true } (slice 33) a customer files their own request: /file and /my-requests/{id}/fix, the /api/my/... endpoints, no
+ * customer picker (they are the customer), the account specialist and proof required, and on a phone (820 px and under) the prototype's
+ * 3-step wizard: one step at a time, three bars on top, a Back / Next dock, the phone bar out of the way ('wizard' event to shell.js).
  */
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const blank = () => ({ order: '', dr: '', date: '', pcs: '', name: '', email: '', issue: null, as: '', notes: '' });
@@ -16,6 +20,7 @@ const blank = () => ({ order: '', dr: '', date: '', pcs: '', name: '', email: ''
 const HITS = Array.from({ length: 30 }, (_, i) => i).sort((a, b) => ((a * 7) % 30) - ((b * 7) % 30));
 const MAX_FILES = 6; // the same as RequestPhotoController::MAX
 const MAX_BYTES = 2 * 1024 * 1024;
+const PHONE = matchMedia('(max-width: 820px)'); // the wizard's width, the same as the phone bar's
 
 // A photo, scaled down so the DR text stays readable and the file stays small. Always saved as a JPEG.
 async function shrink(file) {
@@ -32,7 +37,12 @@ async function shrink(file) {
 
 Alpine.data('filing', (opt = {}) => ({
     fix: !!opt.fix,
-    id: Number(location.pathname.match(/\/requests\/(\d+)\/fix/)?.[1]),
+    mine: !!opt.mine, // a customer's own request
+    phone: PHONE.matches,
+    stepNo: 1, // the wizard's step (a customer on a phone)
+    remarks: '', // Fix and resend: what staff asked for
+    had: 0, // Fix and resend: files the request already has
+    id: Number(location.pathname.match(/requests\/(\d+)\/fix/)?.[1]), // /requests/{id}/fix or a customer's /my-requests/{id}/fix
     ticket: '', // the request being fixed
     locked: false, // it cannot be fixed (not returned, or not found)
     opts: null, // null while loading
@@ -61,12 +71,36 @@ Alpine.data('filing', (opt = {}) => ({
 
     async init() {
         this.$watch('f.pcs', () => this.sync());
-        const [r, q] = await Promise.all([call('GET', '/api/requests/options'), this.fix ? call('GET', `/api/requests/${this.id}`) : null]);
+        this.onPhone = () => (this.phone = PHONE.matches);
+        PHONE.addEventListener('change', this.onPhone);
+        this.$watch('wiz', (on) => dispatchEvent(new CustomEvent('wizard', { detail: on })));
+        const api = this.mine ? '/api/my' : '/api';
+        const [r, q, ph] = await Promise.all([
+            call('GET', this.mine ? '/api/my/file/options' : '/api/requests/options'),
+            this.fix ? call('GET', `${api}/requests/${this.id}`) : null,
+            this.fix && this.mine ? call('GET', `/api/my/requests/${this.id}/photos`) : null,
+        ]);
         if (!r || (this.fix && !q)) return;
         if (!r.ok) return (this.err = 'Could not load the form. Reload the page.');
         this.opts = r.data;
         this.reset();
         if (this.fix) this.fill(q);
+        if (ph?.ok) this.had = ph.data.photos.length;
+    },
+
+    destroy() {
+        PHONE.removeEventListener('change', this.onPhone);
+        dispatchEvent(new CustomEvent('wizard', { detail: false }));
+    },
+
+    // the phone wizard is on: a customer, on a phone, with a form to fill
+    get wiz() {
+        return this.mine && this.phone && !!this.opts && !this.locked;
+    },
+
+    // files that can still be added (6 a request, counting those already sent)
+    get room() {
+        return Math.max(0, MAX_FILES - this.had);
     },
 
     // the form as the request stands now
@@ -77,13 +111,18 @@ Alpine.data('filing', (opt = {}) => ({
         if (!r.actions.includes('fix')) return (this.err = 'This request is not waiting for a fix.');
         this.locked = false;
         this.ticket = r.ticket;
-        this.f = { order: r.order ?? '', dr: r.dr, date: r.delivered, pcs: r.pcs, name: r.customer, email: r.email, issue: r.issue_id, as: r.specialist_id ?? '', notes: r.notes ?? '' };
-        this.picked = { id: null, name: r.customer, email: r.email, store_code: null }; // already a customer; found again by email when sent
+        this.remarks = r.remarks ?? '';
+        this.f = { order: r.order ?? '', dr: r.dr, date: r.delivered, pcs: r.pcs, name: r.customer ?? '', email: r.email, issue: r.issue_id, as: r.specialist_id ?? '', notes: r.notes ?? '' };
+        if (!this.mine) this.picked = { id: null, name: r.customer, email: r.email, store_code: null }; // already a customer; found again by email when sent
     },
 
     reset() {
         const as = this.f.as;
-        this.f = { ...blank(), issue: this.opts.issue_types[0]?.id ?? null, as: as || (this.opts.specialists.some((s) => s.id === this.opts.me) ? this.opts.me : '') };
+        const listed = (id) => this.opts.specialists.some((s) => s.id === id);
+        // staff: themselves if they verify; a customer: their account specialist last time, if still on the list
+        const first = this.mine ? (listed(this.opts.last) ? this.opts.last : '') : listed(this.opts.me) ? this.opts.me : '';
+        this.f = { ...blank(), issue: this.opts.issue_types[0]?.id ?? null, as: as || first };
+        this.stepNo = 1;
         this.who = null;
         this.picked = null;
         this.addNew = false;
@@ -101,7 +140,7 @@ Alpine.data('filing', (opt = {}) => ({
     async add(list) {
         this.err = '';
         for (const f of list) {
-            if (this.files.length >= MAX_FILES) return (this.err = `You can add up to ${MAX_FILES} files.`);
+            if (this.files.length >= this.room) return (this.err = `You can add up to ${this.room} ${this.room === 1 ? 'file' : 'files'}.`);
             const pdf = f.type === 'application/pdf';
             if (!pdf && !f.type.startsWith('image/')) {
                 this.err = `${f.name} is not a photo or PDF.`;
@@ -276,9 +315,43 @@ Alpine.data('filing', (opt = {}) => ({
         this.f.pcs = Math.max(1, (parseInt(this.f.pcs, 10) || 0) + by);
     },
 
+    // A customer's form is checked here first, step by step on the wizard (the prototype's checks); the server checks it all again.
+    // [step, field, message, wrong]
+    problem() {
+        const f = this.f, t = (x) => String(x ?? '').trim();
+        return [
+            [1, 'f-order', 'Enter the order reference, like CRS45500.', !t(f.order)],
+            [1, 'f-dr', 'Enter the DR number from your delivery receipt.', !t(f.dr)],
+            [1, 'f-date', 'Pick the delivery date.', !f.date],
+            [1, 'f-date', 'The delivery date cannot be in the future.', f.date > (this.opts?.today ?? '')],
+            [2, 'f-pcs', 'Enter how many pcs, as a whole number.', !(Number.isInteger(+f.pcs) && +f.pcs > 0)],
+            [2, 'f-notes', 'Describe the issue in the notes.', this.needsNotes && !t(f.notes)],
+            [3, 'f-as', 'Choose your account specialist.', !f.as],
+            [3, null, 'Add at least one photo or PDF as proof.', !this.fix && !this.files.length],
+        ].find((x) => x[3] && (!this.wiz || x[0] <= this.stepNo));
+    },
+
+    back() {
+        this.err = '';
+        this.stepNo = Math.max(1, this.stepNo - 1);
+        scrollTo(0, 0);
+    },
+
     async send() {
         if (this.busy) return;
-        if (!this.addNew && !this.picked) return (this.err = 'Pick the customer from the list, or add a new one.');
+        if (this.mine) {
+            const m = this.problem();
+            if (m) {
+                if (this.wiz) this.stepNo = m[0];
+                this.err = m[2];
+                if (m[1]) this.focusField(m[1]);
+                return;
+            }
+            if (this.wiz && this.stepNo < 3) {
+                this.stepNo++;
+                return scrollTo(0, 0);
+            }
+        } else if (!this.addNew && !this.picked) return (this.err = 'Pick the customer from the list, or add a new one.');
         if (!this.fix && !this.files.length) return (this.err = 'Add at least one photo or PDF as proof.');
         this.busy = true;
         this.err = '';
@@ -312,7 +385,8 @@ Alpine.data('filing', (opt = {}) => ({
     },
 
     popClosed() {
-        if (this.pop === 'ok' && this.fix) return dispatchEvent(new CustomEvent('go', { detail: `/requests/${this.id}` }));
+        if (this.pop === 'ok' && this.fix) return dispatchEvent(new CustomEvent('go', { detail: `${this.mine ? '/my-requests' : '/requests'}/${this.id}` }));
+        if (this.fix && this.pop === 'part') return dispatchEvent(new CustomEvent('go', { detail: `/my-requests/${this.id}` })); // sent again; skipped photos stay out
         if (this.pop === 'ok' || this.pop === 'part') this.reset();
         this.pop = null;
     },
@@ -327,7 +401,7 @@ Alpine.data('filing', (opt = {}) => ({
             const form = new FormData();
             form.append('file', p.blob, p.name);
             try {
-                const r = await call('POST', `/api/requests/${this.filedId}/photos`, form);
+                const r = await call('POST', `${this.mine ? '/api/my' : '/api'}/requests/${this.filedId}/photos`, form);
                 if (!r) return (this.pop = null); // signed out
                 if (r.ok) p.saved = true;
                 else {
@@ -348,7 +422,9 @@ Alpine.data('filing', (opt = {}) => ({
             // the customer first. Not again when only the claim was wrong and they send it a second time
             const key = f.name.trim() + '|' + f.email.trim().toLowerCase();
             this.up = '';
-            if (this.picked?.id) {
+            if (this.mine) {
+                this.who = { key, id: null, name: this.opts.name }; // the customer is the one signed in
+            } else if (this.picked?.id) {
                 this.who = { key, id: this.picked.id, name: this.picked.name }; // from the list: nothing to make
             } else if (this.who?.key !== key) {
                 const c = await call('POST', '/api/customers', { name: f.name, email: f.email });
@@ -357,8 +433,9 @@ Alpine.data('filing', (opt = {}) => ({
                 this.who = { key, id: c.data.customer.id, name: c.data.customer.name };
             }
 
-            const r = await call('POST', this.fix ? `/api/requests/${this.id}/fix` : '/api/requests', {
-                customer_id: this.who.id,
+            const api = this.mine ? '/api/my' : '/api';
+            const r = await call('POST', this.fix ? `${api}/requests/${this.id}/fix` : `${api}/requests`, {
+                ...(this.mine ? {} : { customer_id: this.who.id }),
                 order_reference: f.order,
                 dr_no: f.dr,
                 dr_date: f.date,
@@ -369,9 +446,9 @@ Alpine.data('filing', (opt = {}) => ({
             });
             if (!r) return (this.pop = null);
             if (!r.ok) return (this.err = say(r));
-            this.done = { ticket: this.fix ? this.ticket : r.data.request.ticket_no, customer: this.who.name };
-            if (!this.fix) {
-                this.filedId = r.data.request.id;
+            this.done = { id: r.data.request.id, ticket: this.fix ? this.ticket : r.data.request.ticket_no, customer: this.who.name };
+            if (!this.fix || (this.mine && this.files.length)) {
+                this.filedId = r.data.request.id; // a customer's fix may add photos too (slice 33c)
                 await this.upload();
             }
         } catch {

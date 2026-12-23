@@ -96,7 +96,7 @@ Issue types and Return reasons (`resources/views/reference.blade.php`, `referenc
 a card with search, an All / In use / Off filter and a sortable list, a switch per row, and an add/edit drawer
 (a bottom sheet on a phone). Rows open the drawer; a type is switched off, never deleted. Differences from the
 prototype, until the slice that needs them:
-- No "Customer sees" column on issue types (no column in the table). Decide at slice 4, with the filing form.
+- No "Customer sees" column on issue types: customers see every type that is on (user's decision 2026-12-23, slice 33).
 - No "Requests" count and no Delete: there is no requests table yet. Slice 4.
 - No "Sent to" on return reasons: what a return reason is for is an Open item in `docs/rules.md`. Reasons are a
   plain name and an on/off switch until it is answered.
@@ -104,7 +104,7 @@ prototype, until the slice that needs them:
 
 ## File a request and Requests
 `file.blade.php` and `requests.blade.php`, with `file.js`, `requests.js`, `file.css`, `requests.css` and the shared
-`lists.css`. For staff (the prototype's File page, filed for a customer; customers have no sign-in yet).
+`lists.css`. For staff (the prototype's File page, filed for a customer) and, since slice 33, for a customer filing their own (below).
 - **File a request:** a form sheet with order reference, DR number, delivery date, pieces (stepper), customer and
   email, issue type (tappable blocks), account specialist, notes. Notes are required for "Others", where they are
   "Describe the issue". Sending opens a modal (user's request, 2026-12-21): an egg hops inside a
@@ -125,6 +125,18 @@ prototype, until the slice that needs them:
   **+ Add a new customer** (the Shopify list is read nightly): typed name and email fields (two columns, one on a phone), the search text prefilled into
   the name (or the email if it has an @), and "Back to the customer list". Picking shows a card: avatar, name, email, store code and **Change** (full
   width on a phone); there is no separate email field. Sending needs a pick or a new customer. Fix and resend opens with the request's customer picked.
+- **A customer files their own** (slice 33; the same `file.blade.php` and `file.js` with `mine`; rules in `docs/rules.md`, Requests): no customer
+  picker; a "Filing as" card (avatar, name, email) on top. Order reference ("Your order number, like CRS45500."), DR, date, then **What went
+  wrong?** before **How many pcs?** (the prototype's order), then "Account specialist or sales contact" ("Choose a name", the last one
+  preselected), Proof, Notes. The desktop keeps the one form with the egg tray beside it. The result modal says "Your account specialist checks it
+  next. We email you if it needs a fix, and when your voucher is ready." with **Track it** and **File another**. **Phone (820 px and under): the
+  prototype's 3-step wizard**: "Step n of 3: your delivery / what went wrong / contact and proof" with three bars (orange up to the step), one
+  step's fields at a time (`.s1` to `.s3`, `data-step` on the form; the notes join step 2 for "Others"), the egg tray under the form on step 2 only,
+  and a dock fixed at the bottom (Back from step 2, then Next, "Send request" or "Send again" on step 3) while the phone bar steps aside (`wizard`
+  in `shell.js`). Next checks the step first (the prototype's messages) and an error on Send goes back to its step. **Fix and resend**
+  (`/my-requests/{id}/fix`, the request screen's "Fix and resend" button): "What to fix" (the remarks, `.say2`) on top, the form filled, Proof
+  optional with "(optional, N files already sent)". The phone egg is **File** for a customer who may file (`me.file`); desktop has no nav entry
+  (the prototype's customer nav): Home's hero and the Requests header carry **File a request**. The staff form keeps one scrolling form on a phone.
 - **Requests** (the prototype's admin list): title and subtitle, search, stage chips with counts (All, To verify,
   Logistics, Returned, Ready, Used; a select instead with the top-bar layout), sortable headers (Request, Issue, Filed,
   Amount, Status), an avatar per row, "Auto validated" under what was claimed, "Today / 1 day ago" for the age, "Not set"
@@ -386,8 +398,8 @@ The reveal uses the same pattern, loaded only on the screen that needs it, and o
 ## Not built
 - The demo account picker on the login screen.
 - The "Products and prices" reference page. Price per piece comes from the ERP lines (`docs/rules.md`).
-- Customer screens: Requests (31), Vouchers (32a), the Home wallet (32b) and the crack reveal (32c) exist; filing is slice 33, Orders 34.
-- The phone's 3-step filing wizard (progress eggs, Back/Next dock, the egg tray on step 2), and arrows between photos in the viewer.
+- Customer screens: Requests (31), Vouchers (32a), the Home wallet (32b), the crack reveal (32c) and filing (33) exist; Orders is 34.
+- The 3-step filing wizard for staff (customers have it on a phone, slice 33), and arrows between photos in the viewer.
 
 ## Scrollbars
 One design everywhere (page, dialogs, drawers, lists), set in `base.css` and `scrollbar.js`. Do not style a scrollbar anywhere else.

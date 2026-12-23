@@ -59,7 +59,7 @@ class MyRequestDetailController extends Controller
             ->where('r.id', $id)
             ->selectRaw(
                 "r.id, r.ticket_no, r.stage, r.source, r.dr_no, r.shopify_order_name, r.dr_date, r.issue_type_id, r.pcs_claimed, r.notes, r.remarks,
-                 r.amount_approved, r.created_at, r.endorsed_at, r.approved_by, r.approved_at, s.name as specialist, v.used_order_name, v.used_at,
+                 r.amount_approved, r.account_specialist_id, r.created_at, r.endorsed_at, r.approved_by, r.approved_at, s.name as specialist, v.used_order_name, v.used_at,
                  (select min(id) {$near} and id > r.id) as newer, (select max(id) {$near} and id < r.id) as older,
                  (select count(*) {$near} and id >= r.id) as pos, (select count(*) {$near}) as total",
                 [$me, $me, $me, $me],
@@ -96,7 +96,10 @@ class MyRequestDetailController extends Controller
             // which egg labels fit: the system approved it alone, or an RA request the account specialist approved without Logistics
             'auto' => $done && $r->approved_by === null && $r->approved_at !== null,
             'skipped' => $done && $r->source === 'ra' && $r->endorsed_at === null && $r->approved_by !== null,
-            'actions' => [],
+            // what the Fix form fills from (slice 33): the ids of the picked issue type and account specialist
+            'issue_id' => $r->issue_type_id,
+            'specialist_id' => $r->account_specialist_id,
+            'actions' => $r->stage === 'returned' && $request->user()->hasPermission('requests.edit') ? ['fix'] : [],
             'filed_at' => $r->created_at ? Carbon::parse($r->created_at)->toIso8601String() : null,
         ], 'nav' => ['newer' => $r->newer, 'older' => $r->older, 'pos' => (int) $r->pos, 'total' => (int) $r->total]]);
     }

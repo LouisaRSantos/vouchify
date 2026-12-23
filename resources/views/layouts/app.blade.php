@@ -83,11 +83,11 @@
     <main id="main" tabindex="-1">@yield('content')</main>
 
     {{-- Phone bar (820 px and under). The tabs and the egg are drawn from GET /api/me. --}}
-    <nav id="bar" aria-label="Main" :class="{ off: typing, egg: me?.find }" x-show="me" x-cloak>
+    <nav id="bar" aria-label="Main" :class="{ off: typing || wizard, egg: me?.find || me?.file }" x-show="me" x-cloak>
         <div class="tabs">
             <template x-for="(t, i) in tabs" :key="t.key">
                 <span class="tw" style="display: contents">
-                    <span class="gap" aria-hidden="true" x-show="me?.find && i === Math.ceil(tabs.length / 2)"></span>
+                    <span class="gap" aria-hidden="true" x-show="(me?.find || me?.file) && i === Math.ceil(tabs.length / 2)"></span>
                     <template x-if="t.url">
                         <a class="t new" :style="'--k:' + i" :href="t.url" :aria-current="t.key === key ? 'page' : null"
                            :aria-label="count(t) ? t.label + ', ' + count(t) : null">
@@ -111,6 +111,14 @@
                 <span class="ei"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.search"/></svg></span>
                 <b>Find</b>
             </button>
+        </template>
+        {{-- a customer's egg is File (slice 33b, the prototype's customer dock) --}}
+        <template x-if="me?.file">
+            <a class="cta" :href="me.file" aria-label="File a request" :aria-current="key === 'file' ? 'page' : null">
+                <svg class="egg" viewBox="0 0 60 72" aria-hidden="true"><circle cx="30" cy="36" r="26" fill="#ff9a00"/><path d="M56 36A26 26 0 0 1 10 52.600 26 26 0 0 0 51.500 21.500 26 26 0 0 1 56 36Z" fill="#e98300"/><ellipse cx="19" cy="25" rx="3.200" ry="6" transform="rotate(40 19 25)" fill="#ffc877"/></svg>
+                <span class="ei"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.file"/></svg></span>
+                <b>File</b>
+            </a>
         </template>
     </nav>
 

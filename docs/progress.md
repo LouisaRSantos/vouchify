@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** none queued; the user sets it (37, the customer phone-bar egg, is waiting for a plan; slice 35, the customer bell, is done) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Slices 23b (Export CSV) and 24c (Retry on API calls) are not wanted yet. Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
+**Next:** none queued; the user sets it (37, the customer phone-bar egg, is waiting for a plan and clashes with slice 33's File egg; slice 35, the customer bell, and slice 33, customer filing, are done) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Slices 23b (Export CSV) and 24c (Retry on API calls) are not wanted yet. Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
 Slices 18 to 24 are the system modules of `docs/design/prototype-v2.html`, to be done in that order (19 to 24 need 18's permission
 codes). Post the plan and wait for the user's OK, as always. Before planning a slice, ask the user the matching questions in
 `docs/rules.md`, Open (System modules). When a slice is done, set **Next** to the following number (19 -> 20 ... 24 -> nothing queued).
@@ -286,12 +286,29 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     tickets with **Copy code** and the order, **Used** list, search once there are more than 8.
   - The "crack the egg" reveal is a non-negotiable (`docs/design.md`): lazy-loaded, same pattern as the 3D login egg, reduced motion gets a still.
   - Routes: `GET /api/me/home`, `GET /api/me/vouchers` (3 queries each, scoped to the customer).
-- [ ] 33. Customer filing (the File page for a customer; prototype `file()`, the 3-step phone wizard, `fix`). Closes the "4d" leftover.
-  - Name and email come from the sign-in (not typed); DR number, delivery date, issue (only the issue types marked for customers), pieces,
-    account specialist or sales contact, proof photos or PDF, notes. Desktop: one form with the egg tray beside it. Phone: three steps with progress
-    eggs and a Back / Next dock, the bar hidden. Fix and resend for a returned request, with "What to fix" on top.
-  - Reuses `POST /api/requests`, `/photos`, `/fix` with a customer scope and the "customer sees" column of issue types (waits for this slice, see
-    `docs/design.md`, Reference data). A DR can still be filed once, ever. Needs the user's answer on what a customer may pick for the AS (see Open).
+- [x] 33. Customer filing (done 2026-12-23, as one slice by the user's choice (33a filing, 33b phone wizard, 33c fix and resend), from the plan the user approved
+  with the answers: the customer picks the account specialist from a dropdown of active ones, every active issue type, order reference, DR, pcs, AS and
+  issue type required (date and proof stay required too)). Built alongside another session's slice 35 in the same working tree.
+  - Server: `MyFileController` (`GET /api/my/file/options` 2 queries, `POST /api/my/requests` 3 (a DR already filed 2, no ticket named), `POST
+    /api/my/requests/{id}/fix` 3), `RequestPhotoController::store` with a customer scope for `POST /api/my/requests/{id}/photos` (2), the shells
+    `/file` and `/my-requests/{id}/fix` (1 each). The specialist check sits inside the write (`INSERT ... SELECT` from the specialist's row; the fix's
+    `UPDATE ... where exists`), so it costs no query. `RequestController::issueOptions` is shared; the `requests.form` gate now opens for a customer too;
+    `/api/my/requests/{id}` carries `issue_id`, `specialist_id` and `actions: ['fix']` for a returned request (the Customer role's `requests.edit`);
+    `/api/me` carries `file` for a customer. Throttles with their own keys (`my-file` 10 a minute, `my-photo` 30), so photos never eat the filing limit.
+  - Screens: `file.blade.php` / `file.js` with `mine` (the "Filing as" card, the customer's words, the issue before the pcs via `partials/file-pcs`),
+    the phone wizard (`.prog`, `.s1` to `.s3`, the `.wdock` dock, the tray under step 2, `wizard` in `shell.js` hides the bar), "What to fix" on top
+    of a fix, photos while fixing. The phone egg is **File** for a customer (the prototype's `nextStep()`), Home's hero and the Requests header have
+    **File a request** (the prototype's buttons, left out in 32b). `.say2` moved from `request.css` to `shell.css`. No migration.
+  - Verified: pint fixed 3 files; **685 tests pass** (`MyFilingTest` 15 new; `RequestFixTest` expects `mine: false` in the shell). Live in a sandbox
+    (SQLite through `php -S`, isolated storage; the real `budget.log` got no line): shell 40 to 44 ms (136 cold), options 34 ms (118 cold), filing
+    136 ms, a DR already filed 43 to 61 ms (262 cold), photo 83 ms, fix 71 ms, a second fix 45 ms (409); queries 1, 2, 3, 1, 2, 3, 3 as planned. Both
+    guarded writes `EXPLAIN` cleanly on the local MariaDB 10.4. Checked in headless Edge: desktop and 390 px phone, dark and light: the File egg,
+    each wizard step and its checks, the tray on step 2, Back, the bar hidden and back after leaving, filing with a photo, Fix and resend from the
+    request screen (filled, What to fix, a photo added, same ticket, history "You fixed this request"), and the staff form unchanged (no wizard).
+  - **Caught while checking:** the fix page's id regex needed `/requests/`, so `/my-requests/{id}/fix` read `NaN` (fixed); the File egg's label was
+    underlined (a link; fixed). **Not done:** the wizard for staff, "Report a problem" from an order (slice 34), removing photos while fixing.
+  - **Clash to settle:** slice 37 (written by the slice 35 session) puts a crack-the-egg button with a vouchers badge in the customer's bar gap;
+    slice 33 put the prototype's **File** egg there. The user decides which.
 - [ ] 34. Customer Orders and "Report a problem" (prototype `ordPage`, `ordRow`, `orderCard`). **Blocked** by the Open items "BOS API" and the orders data.
   - A list of the customer's orders (All, On the way, Delivered) with a four-step progress and total, and an order card (timeline, items, subtotal,
     voucher used, total, DR number). **Report a problem** on a delivered order opens the filing form with the DR and delivery date filled in.

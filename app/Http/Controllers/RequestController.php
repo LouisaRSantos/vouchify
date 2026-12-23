@@ -33,16 +33,22 @@ class RequestController extends Controller
             ->get(['users.id', 'users.name']);
 
         return response()->json([
-            'issue_types' => array_values(array_map(
-                fn ($t) => ['id' => $t['id'], 'name' => $t['name'], 'needs_notes' => $t['code'] === 'others',
-                    // the egg tray's word and look (user's mapping, 2026-12-22)
-                    'tray' => ['returned_breakages' => 'broken', 'un_served' => 'missing'][$t['code']] ?? 'other'],
-                array_filter(IssueType::cached(), fn ($t) => $t['is_active']),
-            )),
+            'issue_types' => self::issueOptions(),
             'specialists' => $staff,
             'me' => $request->user()->id,
             'today' => now()->toDateString(), // Asia/Manila: the latest delivery date that makes sense
         ]);
+    }
+
+    /** The issue types that are on, as the form shows them (staff and customers alike; 0 queries, cached). */
+    public static function issueOptions(): array
+    {
+        return array_values(array_map(
+            fn ($t) => ['id' => $t['id'], 'name' => $t['name'], 'needs_notes' => $t['code'] === 'others',
+                // the egg tray's word and look (user's mapping, 2026-12-22)
+                'tray' => ['returned_breakages' => 'broken', 'un_served' => 'missing'][$t['code']] ?? 'other'],
+            array_filter(IssueType::cached(), fn ($t) => $t['is_active']),
+        ));
     }
 
     /** The checks a filed claim passes, shared by filing and by fixing a returned one. */

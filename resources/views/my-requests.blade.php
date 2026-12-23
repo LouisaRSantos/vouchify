@@ -19,6 +19,7 @@
                     <h1>Requests</h1>
                     <p>Where each of your requests is, from filed to voucher.</p>
                 </div>
+                <a class="btn" x-show="me?.file" x-cloak :href="me?.file"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>File a request</a>
             </div>
 
             <div class="card">

@@ -149,7 +149,7 @@
 
                         {{-- Account specialist: endorse it, or return it with remarks. Logistics: approve with an amount, or send it back with remarks. --}}
                         <template x-if="can('fix')">
-                            <a class="btn" :href="'/requests/' + r.id + '/fix'">Fix and resend</a>
+                            <a class="btn" :href="(mine ? '/my-requests/' : '/requests/') + r.id + '/fix'">Fix and resend</a>
                         </template>
                         <template x-if="can('reopen')">
                             <button class="btn" type="button" :disabled="busy" @click="act('reopen')">Reopen request</button>

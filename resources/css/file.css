@@ -451,8 +451,8 @@ dialog.pop::backdrop { background: #2b1a0d66; }
 }
 
 /*
- * The egg tray beside the form (prototype .two, .tray, .cup, #ptray). Hidden when the content is under 861 px:
- * the prototype only shows it on step 2 of the phone wizard, which is not built (slice 33).
+ * The egg tray beside the form (prototype .two, .tray, .cup, #ptray). Hidden when the content is under 861 px,
+ * except on step 2 of a customer's phone wizard, where it sits under the form (slice 33b).
  */
 .fw { container-type: inline-size; }
 
@@ -474,6 +474,8 @@ dialog.pop::backdrop { background: #2b1a0d66; }
     .ftwo .sheet { max-width: 46rem; }
 
     .fside { display: none; }
+
+    .ftwo:has(.sheet[data-step='2']) .fside { display: block; position: static; }
 }
 
 #ptray { display: grid; gap: 0.8rem; }
@@ -521,4 +523,45 @@ dialog.pop::backdrop { background: #2b1a0d66; }
 
 @media (hover: hover) {
     .cup.gone:hover svg { opacity: 0.25; }
+}
+
+/*
+ * The phone wizard (slice 33b; a customer on 820 px and under, file.js `wiz`): the prototype's .prog bars, one step's fields at a time
+ * (.s1 to .s3 on each field, data-step on the form), and the Back / Next dock (#dock.wiz) fixed at the bottom in place of the phone bar.
+ */
+.prog { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; }
+.prog p { grid-column: 1 / -1; font-weight: 700; }
+.prog i { height: 0.4rem; border-radius: 0.2rem; background: var(--line); transition: background-color 0.25s ease-in-out; }
+
+.sheet[data-step='1'] .prog i:nth-of-type(1),
+.sheet[data-step='2'] .prog i:nth-of-type(-n + 2),
+.sheet[data-step='3'] .prog i { background: #ff9a00; }
+
+.sheet[data-step] .form { grid-template-columns: minmax(0, 1fr); }
+.sheet[data-step] .form > * { grid-column: 1 / -1; }
+.sheet[data-step='1'] .form > :is(.s2, .s3),
+.sheet[data-step='2'] .form > :is(.s1, .s3),
+.sheet[data-step='3'] .form > :is(.s1, .s2) { display: none; }
+
+.wdock {
+    position: fixed;
+    z-index: 3;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+    background: var(--sheet);
+    box-shadow: 0 -10px 24px -18px light-dark(#6b431866, #000);
+}
+
+.wdock .btn { flex: 1; }
+.wdock .btn .ic { margin: 0 0 0 0.4rem; }
+.wdock .alt { flex: 0 0 6.5rem; box-shadow: inset 0 0 0 2px currentColor; }
+.wdock .alt .ic { margin: 0 0.3rem 0 -0.3rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    .prog i { transition: none; }
 }

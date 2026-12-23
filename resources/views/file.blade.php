@@ -1,6 +1,9 @@
 @extends('layouts.app')
 
-@php $fix = $fix ?? false; @endphp
+@php
+    $fix = $fix ?? false;
+    $mine = $mine ?? false; // a customer filing their own request (slice 33): their endpoints, no customer picker, the phone wizard
+@endphp
 @section('title', $fix ? 'Fix and resend · Vouchify' : 'File a request · Vouchify')
 @section('page', $fix ? 'requests' : 'file')
 
@@ -10,48 +13,56 @@
 @endpush
 
 @section('content')
-    {{-- No data here: file.js reads GET /api/requests/options (and, to fix a returned request, GET /api/requests/{id}). --}}
+    {{-- No data here: file.js reads GET /api/requests/options (a customer: /api/my/file/options) and, to fix a returned request, the request. --}}
     <div class="band">
-        <div class="mod" x-data="filing({ fix: {{ $fix ? 'true' : 'false' }} })">
+        <div class="mod" x-data="filing({ fix: {{ $fix ? 'true' : 'false' }}, mine: {{ $mine ? 'true' : 'false' }} })">
             <div class="mh">
                 <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
                 <div>
                     @if ($fix)
-                    <p class="bc"><a href="{{ route('home') }}" x-text="pages[0]?.label ?? 'Home'">Home</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><a href="{{ route('requests.index') }}">Requests</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><span>Fix and resend</span></p>
+                    <p class="bc"><a href="{{ route('home') }}" x-text="pages[0]?.label ?? 'Home'">Home</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><a href="{{ route($mine ? 'my.requests' : 'requests.index') }}">Requests</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><span>Fix and resend</span></p>
                     <h1>Fix and resend</h1>
                     <p>Update what was asked for. Everything else you entered is kept.</p>
                     @else
                     <p class="bc"><a href="{{ route('home') }}" x-text="pages[0]?.label ?? 'Home'">Home</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><span>File a request</span></p>
                     <h1>File a voucher request</h1>
-                    <p>File a broken or missing eggs claim for a customer. An account specialist then verifies it.</p>
+                    <p>{{ $mine ? 'Broken or missing eggs in your delivery? Tell us what happened. Your account specialist checks it next.' : 'File a broken or missing eggs claim for a customer. An account specialist then verifies it.' }}</p>
                     @endif
                 </div>
             </div>
 
             {{-- The form, and beside it on a wide screen the prototype's egg tray (#ptray): tapping eggs sets the pcs, typing marks them --}}
             <div class="fw"><div class="ftwo">
-            <form class="sheet" novalidate @submit.prevent="send()" @input="err = ''" :aria-busy="!opts">
+            <form class="sheet" novalidate @submit.prevent="send()" @input="err = ''" :aria-busy="!opts" :data-step="wiz ? stepNo : null">
                 <p class="err" role="alert" x-show="!opts && err" x-text="err"></p>
+                {{-- the phone wizard (slice 33b, a customer on 820 px and under): which step, as three bars --}}
+                <div class="prog" x-show="wiz" x-cloak role="status"><p x-text="'Step ' + stepNo + ' of 3: ' + ['your delivery', 'what went wrong', 'contact and proof'][stepNo - 1]"></p><i></i><i></i><i></i></div>
+                {{-- Fix and resend: what staff asked for, on top (slice 33c) --}}
+                <div class="say2" x-show="remarks" x-cloak><b>What to fix</b><p x-text="remarks"></p></div>
                 <div class="form" :class="{ sk: !opts }">
-                    <label for="f-order">Order reference
-                        <input id="f-order" x-model="f.order" placeholder="CRS45500" autocapitalize="characters" autocomplete="off" required>
-                        <small>The Shopify order the eggs came with.</small>
-                    </label>
-                    <label for="f-dr">DR number
-                        <input id="f-dr" x-model="f.dr" placeholder="MADBDR0000037690" autocapitalize="characters" autocomplete="off" required>
-                        <small>At the top of the delivery receipt. A DR can only be filed once.</small>
-                    </label>
-                    <label for="f-date">Delivery date
-                        <input id="f-date" type="date" x-model="f.date" :max="opts?.today" required>
-                    </label>
-                    <div>
-                        <label for="f-pcs">How many pcs?</label>
-                        <div class="qty">
-                            <button type="button" @click="step(-1)" aria-label="One less">−</button>
-                            <input id="f-pcs" type="number" inputmode="numeric" min="1" step="1" x-model="f.pcs" required>
-                            <button type="button" @click="step(1)" aria-label="One more">+</button>
+                    @if ($mine)
+                    {{-- the customer is the one signed in: shown, not typed --}}
+                    <div class="w cust s1">
+                        <span class="lab">Filing as</span>
+                        <div class="pkd">
+                            <i class="ava" x-text="initials(opts?.name ?? '')"></i>
+                            <div><b x-text="opts?.name"></b><small><span x-text="opts?.email"></span></small></div>
                         </div>
                     </div>
+                    @endif
+                    <label class="s1" for="f-order">Order reference
+                        <input id="f-order" x-model="f.order" placeholder="CRS45500" autocapitalize="characters" autocomplete="off" required>
+                        <small>{{ $mine ? 'Your order number, like CRS45500.' : 'The Shopify order the eggs came with.' }}</small>
+                    </label>
+                    <label class="s1" for="f-dr">DR number
+                        <input id="f-dr" x-model="f.dr" placeholder="MADBDR0000037690" autocapitalize="characters" autocomplete="off" required>
+                        <small>{{ $mine ? 'Printed at the top of your delivery receipt. A DR can only be filed once.' : 'At the top of the delivery receipt. A DR can only be filed once.' }}</small>
+                    </label>
+                    <label class="s1" for="f-date">Delivery date
+                        <input id="f-date" type="date" x-model="f.date" :max="opts?.today" required>
+                    </label>
+                    @unless ($mine) @include('partials.file-pcs') @endunless
+                    @unless ($mine)
                     {{-- The customer (slice 4e): one full-width field. Search the customer list; a pick becomes a card with the email in it.
                          "+ Add a new customer" (last row of the list; the Shopify list is read nightly) turns it into typed name and email. --}}
                     <div class="w cust" @keydown.escape="cOpen = false" @focusout="$el.contains($event.relatedTarget) || (cOpen = false)">
@@ -107,7 +118,8 @@
                             </div>
                         </template>
                     </div>
-                    <fieldset class="w">
+                    @endunless
+                    <fieldset class="w s2">
                         <legend class="lab">What went wrong?</legend>
                         <div class="seg">
                             <template x-for="t in opts?.issue_types ?? []" :key="t.id">
@@ -115,19 +127,20 @@
                             </template>
                         </div>
                     </fieldset>
-                    <label class="w" for="f-as">Account specialist
+                    @if ($mine) @include('partials.file-pcs') @endif
+                    <label class="w s3" for="f-as">{{ $mine ? 'Account specialist or sales contact' : 'Account specialist' }}
                         <select id="f-as" x-model="f.as">
-                            <option value="">Not chosen yet</option>
+                            <option value="">{{ $mine ? 'Choose a name' : 'Not chosen yet' }}</option>
                             <template x-for="s in opts?.specialists ?? []" :key="s.id"><option :value="s.id" x-text="s.name" :selected="String(s.id) === String(f.as)"></option></template>
                         </select>
                     </label>
                     {{-- Proof: the files are scaled down in the browser and sent one by one after the request is filed (file.js) --}}
-                    @unless ($fix)
-                    <div class="w">
-                        <span class="lab">Proof</span>
+                    @if (! $fix || $mine)
+                    <div class="w s3">
+                        <span class="lab">Proof <small x-show="fix" x-text="'(optional, ' + had + (had === 1 ? ' file' : ' files') + ' already sent)'"></small></span>
                         <div class="drop" :class="{ over }" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="over = false; add($event.dataTransfer.files)">
                             <b>Add photos or a PDF</b>
-                            <p class="hint">Show the broken or missing eggs, and the signed DR. Up to 6 files, 2 MB each.</p>
+                            <p class="hint" x-text="'Show the broken or missing eggs, and the signed DR. Up to ' + room + (room === 1 ? ' file' : ' files') + ', 2 MB each.'">Show the broken or missing eggs, and the signed DR. Up to 6 files, 2 MB each.</p>
                             <input type="file" accept="image/*,application/pdf" multiple aria-label="Add proof files" @change="add($event.target.files).then(() => $event.target.value = '')">
                         </div>
                         <div class="proofs" x-show="files.length" x-cloak>
@@ -141,15 +154,21 @@
                             </template>
                         </div>
                     </div>
-                    @endunless
-                    <label class="w" for="f-notes">
+                    @endif
+                    <label class="w" :class="needsNotes ? 's2' : 's3'" for="f-notes">
                         <span x-text="needsNotes ? 'Describe the issue' : 'Notes'">Notes</span> <small x-show="!needsNotes">(optional)</small>
                         <textarea id="f-notes" rows="3" x-model="f.notes" maxlength="2000"></textarea>
                     </label>
                 </div>
                 <p class="err" role="alert" x-show="opts && err" x-text="err"></p>
-                <button class="btn wide" type="submit" :disabled="busy || !opts || locked">{{ $fix ? 'Resend request' : 'Send request' }}</button>
+                <button class="btn wide" type="submit" x-show="!wiz" :disabled="busy || !opts || locked">{{ $fix ? 'Resend request' : 'Send request' }}</button>
+                {{-- the wizard's dock: Back and Next, then Send on step 3 (the phone bar steps aside meanwhile) --}}
+                <div class="wdock" x-show="wiz" x-cloak>
+                    <button type="button" class="btn alt" x-show="stepNo > 1" @click="back()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6l-6 6 6 6"/></svg>Back</button>
+                    <button type="submit" class="btn" :disabled="busy || !opts || locked"><span x-text="stepNo < 3 ? 'Next' : '{{ $fix ? 'Send again' : 'Send request' }}'"></span><svg class="ic" x-show="stepNo < 3" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg></button>
+                </div>
             </form>
+            {{-- on the phone wizard it shows under the form on step 2 only (file.css) --}}
             <aside class="fside" x-show="opts" x-cloak>
                 <div id="ptray">
                     <h2 x-text="'Tap the ' + trayWord + ' eggs'"></h2>
@@ -188,15 +207,17 @@
                         <div>
                             <h2 id="pop-h" x-text="fix ? 'Request sent again' : 'Request filed'">Request filed</h2>
                             <p class="tk" x-text="done?.ticket"></p>
-                            <p id="pop-p" class="mute">For <b x-text="done?.customer"></b>. It is now waiting to be verified.</p>
+                            <p id="pop-p" class="mute" x-show="!mine">For <b x-text="done?.customer"></b>. It is now waiting to be verified.</p>
+                            <p class="mute" x-show="mine">Your account specialist checks it next. We email you if it needs a fix, and when your voucher is ready.</p>
                         </div>
                     </template>
                     <template x-if="pop === 'no'"><div><h2 id="pop-h">Not sent</h2><p id="pop-p" x-text="err"></p></div></template>
                 </div>
                 <div class="acts">
-                    <template x-if="pop === 'ok' && pages.some((p) => p.key === 'requests')"><a class="btn" href="{{ route('requests.index') }}">See requests</a></template>
+                    <template x-if="pop === 'ok' && !mine && pages.some((p) => p.key === 'requests')"><a class="btn" href="{{ route('requests.index') }}">See requests</a></template>
+                    <template x-if="pop === 'ok' && mine && !fix && done?.id"><a class="btn" :href="'/my-requests/' + done.id">Track it</a></template>
                     <template x-if="pop === 'ok' && !fix"><button class="btn alt" type="button" @click="closePop()">File another</button></template>
-                    <template x-if="pop === 'ok' && fix"><a class="btn alt" :href="'/requests/' + id">See this request</a></template>
+                    <template x-if="pop === 'ok' && fix"><a class="btn alt" :href="(mine ? '/my-requests/' : '/requests/') + id">See this request</a></template>
                     <template x-if="pop === 'no'"><button class="btn" type="button" @click="closePop()">Fix it</button></template>
                     <template x-if="pop === 'part'"><button class="btn" type="button" @click="retry()">Try again</button></template>
                     <template x-if="pop === 'part'"><button class="btn alt" type="button" @click="closePop()">Carry on without</button></template>

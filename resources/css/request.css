@@ -131,8 +131,7 @@
 @container (min-width: 861px) { .stick { position: sticky; top: 1rem; } }
 
 .sheet { background: var(--soft); border-radius: 1rem; padding: clamp(1.1rem, 2vw, 1.75rem); display: grid; gap: 1rem; align-content: start; }
-.say2 { background: light-dark(#ffe2dc, #6b1f1c); padding: 0.9rem 1.1rem; border-radius: 0.7rem; }
-.say2.ok { background: light-dark(#e3f1df, #1f3a24); }
+/* .say2 (a note box) is in shell.css: the filing form's "What to fix" uses it too (slice 33) */
 
 .evi { display: grid; gap: 1.6rem; align-items: start; }
 @container (min-width: 1300px) { .evi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -32,6 +32,6 @@ class AppServiceProvider extends ServiceProvider
         Gate::before(fn ($user, string $ability) => ($user instanceof User || $user instanceof Customer) && $user->hasPermission($ability) ?: null);
 
         // The filing form (new, or Fix and resend) opens for either: add files a new request, edit fixes a returned one.
-        Gate::define('requests.form', fn ($user) => $user instanceof User && ($user->hasPermission('requests.add') || $user->hasPermission('requests.edit')));
+        Gate::define('requests.form', fn ($user) => ($user instanceof User || $user instanceof Customer) && ($user->hasPermission('requests.add') || $user->hasPermission('requests.edit')));
     }
 }

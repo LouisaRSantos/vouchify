@@ -930,6 +930,8 @@ dialog.menu::backdrop { background: #2b1a0d4d; }
 
     #bar .cta > * { position: relative; }
 
+    a.cta { text-decoration: none; } /* a customer's egg is a link to File (slice 33b) */
+
     #bar .cta .egg {
         width: 3rem;
         height: 3.6rem;
@@ -1608,3 +1610,7 @@ dialog.inst .np > p { margin: 0.2rem 0 0.8rem; color: var(--mute); font-size: 0.
 @media (prefers-reduced-motion: reduce) {
     .i-hero .i-tile, .i-arrow { animation: none; }
 }
+
+/* a note box: the request screen's banners and the filing form's "What to fix" (moved from request.css, slice 33) */
+.say2 { background: light-dark(#ffe2dc, #6b1f1c); padding: 0.9rem 1.1rem; border-radius: 0.7rem; }
+.say2.ok { background: light-dark(#e3f1df, #1f3a24); }

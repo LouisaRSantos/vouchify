@@ -148,7 +148,7 @@ class RequestFixTest extends TestCase
         $as = $this->staff('account_specialist');
 
         $acting = $this->acting($as);
-        $this->assertMaxQueries(1, fn () => $acting->get("/requests/{$r->id}/fix")->assertOk()->assertSee('filing({ fix: true })', false)->assertSee('Fix and resend'));
+        $this->assertMaxQueries(1, fn () => $acting->get("/requests/{$r->id}/fix")->assertOk()->assertSee('filing({ fix: true, mine: false })', false)->assertSee('Fix and resend'));
         $this->acting($this->staff('logistics'))->get("/requests/{$r->id}/fix")->assertForbidden();
     }
 

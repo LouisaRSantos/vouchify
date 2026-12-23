@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
 use App\Models\VoucherRequest;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Proof photos and PDFs (docs/rules.md, Proof photos).
  *
- * POST /api/requests/{id}/photos (requests.add, one file a call): 2 queries (auth, one guarded INSERT ... SELECT).
+ * POST /api/requests/{id}/photos (requests.add, one file a call; a customer posts to /api/my/requests/{id}/photos, slice 33): 2 queries (auth, one guarded INSERT ... SELECT).
  * The insert only happens for a request that is filed or returned, that this person may see or filed themselves,
  * and that has fewer than MAX files; otherwise 0 rows and 409. The file is written first and removed again on a refusal.
  * No request_events row: the photo row keeps who and when.
@@ -49,17 +50,24 @@ class RequestPhotoController extends Controller
 
         Storage::disk('local')->putFileAs("proofs/{$id}", $file, basename($path));
 
-        // who may add: everyone who sees every request, the assigned AS (or any AS for an unassigned RA request), and whoever filed it
-        $anyone = $user->hasPermission('requests.every');
-        $who = $anyone ? '' : "and (r.account_specialist_id = ? or (r.account_specialist_id is null and r.source = 'ra')
-            or exists (select 1 from request_events e where e.request_id = r.id and e.action = 'filed' and e.actor_type = 'staff' and e.actor_id = ?))";
+        // who may add: a customer only to their own request (slice 33; uploaded_by stays empty, it points at staff);
+        // staff: everyone who sees every request, the assigned AS (or any AS for an unassigned RA request), and whoever filed it
+        if ($user instanceof Customer) {
+            [$who, $by, $whoArgs] = ["and r.customer_id = ? and r.source <> 'import'", null, [$user->id]];
+        } elseif ($user->hasPermission('requests.every')) {
+            [$who, $by, $whoArgs] = ['', $user->id, []];
+        } else {
+            [$who, $by, $whoArgs] = ["and (r.account_specialist_id = ? or (r.account_specialist_id is null and r.source = 'ra')
+                or exists (select 1 from request_events e where e.request_id = r.id and e.action = 'filed' and e.actor_type = 'staff' and e.actor_id = ?))",
+                $user->id, [$user->id, $user->id]];
+        }
 
         $added = DB::affectingStatement(
             "insert into request_photos (request_id, source, path, name, mime, uploaded_by, created_at)
              select r.id, 'upload', ?, ?, ?, ?, ? from voucher_requests r
              where r.id = ? and r.deleted_at is null and r.stage in ('filed', 'returned')
                and (select count(*) from request_photos p where p.request_id = r.id) < ? {$who}",
-            [$path, $name, $file->getMimeType(), $user->id, now()->toDateTimeString(), $id, self::MAX, ...($anyone ? [] : [$user->id, $user->id])],
+            [$path, $name, $file->getMimeType(), $by, now()->toDateTimeString(), $id, self::MAX, ...$whoArgs],
         );
 
         if (! $added) {
