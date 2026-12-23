@@ -104,6 +104,7 @@ Route::middleware(['auth:customer', 'active', 'no-store'])->group(function () {
     Route::middleware('can:requests.edit')->group(function () {
         Route::view('/my-requests/{id}/fix', 'file', ['mine' => true, 'fix' => true])->whereNumber('id')->name('my.fix');
         Route::post('/api/my/requests/{id}/fix', [MyFileController::class, 'fix'])->whereNumber('id')->middleware('throttle:10,1,my-file');
+        Route::delete('/api/my/requests/{id}/photos/{photo}', [RequestPhotoController::class, 'destroy'])->whereNumber(['id', 'photo'])->middleware('throttle:30,1,my-photo'); // slice 4d-3
     });
 });
 
@@ -229,6 +230,7 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         // Fix and resend: the filing form again, for a returned request
         Route::view('/requests/{id}/fix', 'file', ['fix' => true])->whereNumber('id')->name('requests.fix');
         Route::post('/api/requests/{id}/fix', [RequestFixController::class, 'store'])->whereNumber('id');
+        Route::delete('/api/requests/{id}/photos/{photo}', [RequestPhotoController::class, 'destroy'])->whereNumber(['id', 'photo']); // remove a proof file while fixing (slice 4d-3)
     });
     Route::middleware('can:requests.view')->group(function () {
         Route::view('/requests', 'requests')->name('requests.index');

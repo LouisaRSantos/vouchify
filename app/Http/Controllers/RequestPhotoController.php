@@ -15,6 +15,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Proof photos and PDFs (docs/rules.md, Proof photos).
  *
+ * DELETE .../photos/{photo} removes one while fixing (slice 4d-3, see destroy()).
+ *
  * POST /api/requests/{id}/photos (requests.add, one file a call; a customer posts to /api/my/requests/{id}/photos, slice 33): 2 queries (auth, one guarded INSERT ... SELECT).
  * The insert only happens for a request that is filed or returned, that this person may see or filed themselves,
  * and that has fewer than MAX files; otherwise 0 rows and 409. The file is written first and removed again on a refusal.
@@ -50,17 +52,7 @@ class RequestPhotoController extends Controller
 
         Storage::disk('local')->putFileAs("proofs/{$id}", $file, basename($path));
 
-        // who may add: a customer only to their own request (slice 33; uploaded_by stays empty, it points at staff);
-        // staff: everyone who sees every request, the assigned AS (or any AS for an unassigned RA request), and whoever filed it
-        if ($user instanceof Customer) {
-            [$who, $by, $whoArgs] = ["and r.customer_id = ? and r.source <> 'import'", null, [$user->id]];
-        } elseif ($user->hasPermission('requests.every')) {
-            [$who, $by, $whoArgs] = ['', $user->id, []];
-        } else {
-            [$who, $by, $whoArgs] = ["and (r.account_specialist_id = ? or (r.account_specialist_id is null and r.source = 'ra')
-                or exists (select 1 from request_events e where e.request_id = r.id and e.action = 'filed' and e.actor_type = 'staff' and e.actor_id = ?))",
-                $user->id, [$user->id, $user->id]];
-        }
+        [$who, $whoArgs, $by] = $this->who($request);
 
         $added = DB::affectingStatement(
             "insert into request_photos (request_id, source, path, name, mime, uploaded_by, created_at)
@@ -77,6 +69,49 @@ class RequestPhotoController extends Controller
         }
 
         return response()->json(['photo' => ['name' => $name]], 201);
+    }
+
+    /**
+     * DELETE /api/requests/{id}/photos/{photo} (requests.edit; a customer: /api/my/requests/{id}/photos/{photo}), slice 4d-3:
+     * 3 queries (auth, the guarded path, the guarded delete). Only while the request is returned (Fix and resend), and only for
+     * someone who may add to it (who()). The path is read first because the file's name is random; the file goes only if the row did.
+     */
+    public function destroy(Request $request, int $id, int $photo): JsonResponse
+    {
+        [$who, $whoArgs] = $this->who($request);
+        $guard = "exists (select 1 from voucher_requests r where r.id = request_photos.request_id and r.id = ? and r.deleted_at is null
+            and r.stage = 'returned' {$who})";
+        $args = [$photo, $id, ...$whoArgs];
+
+        $path = DB::table('request_photos')->where('id', $photo)->where('source', 'upload')->whereRaw($guard, [$id, ...$whoArgs])->value('path');
+        if (! $path || ! DB::delete("delete from request_photos where id = ? and {$guard}", $args)) {
+            return response()->json(['message' => 'That file cannot be removed. It was not found, or the request is no longer waiting for a fix.'], 404);
+        }
+        Storage::disk('local')->delete($path);
+
+        return response()->json(['removed' => $photo]);
+    }
+
+    /**
+     * Who may add or remove files, as SQL on `r` (voucher_requests), its bindings, and the uploaded_by to store.
+     * A customer only on their own request (slice 33; uploaded_by stays empty, it points at staff). Staff: everyone who sees
+     * every request, the assigned AS (or any AS for an unassigned RA request), and whoever filed it.
+     *
+     * @return array{0: string, 1: list<int>, 2: int|null}
+     */
+    private function who(Request $request): array
+    {
+        $user = $request->user();
+        if ($user instanceof Customer) {
+            return ["and r.customer_id = ? and r.source <> 'import'", [$user->id], null];
+        }
+        if ($user->hasPermission('requests.every')) {
+            return ['', [], $user->id];
+        }
+
+        return ["and (r.account_specialist_id = ? or (r.account_specialist_id is null and r.source = 'ra')
+            or exists (select 1 from request_events e where e.request_id = r.id and e.action = 'filed' and e.actor_type = 'staff' and e.actor_id = ?))",
+            [$user->id, $user->id], $user->id];
     }
 
     public function index(Request $request, int $id): JsonResponse

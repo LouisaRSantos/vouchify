@@ -148,7 +148,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 ## Proof photos (slice 4d-1, user's decisions 2026-12-22)
 - A new request needs at least one photo or PDF as proof. Only the filing form checks it: each file is its own call after the request is
   saved (`POST /api/requests/{id}/photos`, one file a call), so the server cannot refuse a request that has none. The AS sees "no photos"
-  and can return it. This applies to customer filing too (slice 33). Fix and resend does not ask for photos (a customer may add some).
+  and can return it. This applies to customer filing too (slice 33). Fix and resend needs one file left, kept or new (slice 4d-3, user's OK 2026-12-23).
 - Files: JPEG, PNG, WebP or PDF, at most 6 per request, 2 MB each (the PHP upload limit; the hosting's is unknown). The browser scales a photo
   to 1600 px on its long side and saves it as a JPEG (0.8), because GD is off locally and the server does not resize. The server checks what
   is inside the file, not its name.
@@ -158,12 +158,16 @@ Business rules, one place each. Tables, columns, the stage table, background job
   request), or whoever filed it (an AS can file for another AS's customer). The route needs `requests.add`. A customer adds only to their
   own request (`POST /api/my/requests/{id}/photos`, slice 33); `uploaded_by` stays empty, because it points at staff.
 - If some uploads fail after the request is saved, the filing modal offers "Try again" (only the failed ones) or "Carry on without". Skipped
-  photos cannot be added later until slice 4d-3.
+  photos can be added on Fix and resend once the request is returned.
+- Removing (slice 4d-3, user's OK 2026-12-23): only while the request is `returned`, by whoever may add to it (the same rule, one method
+  `RequestPhotoController::who`), any of its uploaded files. `DELETE /api/requests/{id}/photos/{photo}` (`requests.edit`) or
+  `/api/my/requests/{id}/photos/{photo}` for the customer. The form only marks a file; the removals are sent when the fix is sent, before
+  the fix itself (leaving the page keeps every file). The row and the file are deleted for good, with no history line (as for adding).
 - Seeing them (slice 4d-2, `requests.view`): the Proof section of the request screen lists the files (`GET /api/requests/{id}/photos`) and
   `GET /api/photos/{id}` sends one, inline and with `nosniff`. Same visibility as the request itself: `requests.every` sees all, otherwise
   only the requests assigned to the person (`VoucherRequest::mine`); a hidden one is an empty list, or a 404 for the file. Not cached by the
   browser (user's decision: the app-wide `no-store` stays, so a photo is fetched again on every open). Only `source = upload` rows are shown.
-- Left out: adding or removing photos when fixing a returned request (4d-3), the imported Drive links as `source = drive` rows,
+- Left out: the imported Drive links as `source = drive` rows (slice 12c, planned),
   thumbnails, arrows between photos in the viewer, the 3-step wizard for staff (a customer has it on a phone since slice 33).
 
 ## Vouchers (slice 7, user's decisions 2026-12-21)
@@ -260,7 +264,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   Sign-ins are listed but are not changes, so the four totals leave them out. The sentence of an action is in `config/audit.php`; an action not listed there is shown from
   its name. The Before / After table is read from `meta.before` and `meta.after` (a value, or a list of values) and a request event's stage move. **Never put a secret,
   token or password in `meta`**: it is shown to every admin. The list has no write route: no edit and no delete, for anyone.
-- **API log (slice 24a, user's decisions 2026-12-22; the screen is 24b; Retry, 24c, is not wanted yet).** `api_logs` holds one row per call Vouchify makes to Shopify, the ERP or email,
+- **API log (slice 24a, user's decisions 2026-12-22; the screen is 24b; no Retry, removed by the user 2026-12-23).** `api_logs` holds one row per call Vouchify makes to Shopify, the ERP or email,
   written by `App\Support\ApiLog` from the code that makes the call, in jobs only (a page never calls out, so it never writes one). Never updated or deleted, **not even
   after 90 days** (user's decision: it is history). Shopify: `Shopify::graphql()` writes a row per HTTP attempt (a 401 retry is two rows), the token fetch writes
   "Get access key"; each Shopify method names its call, and a job that knows the request calls `$shopify->about($requestId)`. A 200 whose answer holds `userErrors`
@@ -381,7 +385,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `source = import`; `erp_status` stays `pending`), never mailed. Unknown customers are created (Shopify ID as text, left empty when
   another customer has it); unknown AS and approver emails become inactive users (roles Account Specialist and Logistics, activated
   in slice 14). A row with no ticket or a bad email is skipped and counted. The old photo links stay in the `imported` event until
-  `request_photos` exists (slice 4d). Issue types are the sheet's: Returned breakages, Un-served, Wrong SKU delivered, Underweight, Others
+  slice 12c copies them (planned, not built: `docs/progress.md`). Issue types are the sheet's: Returned breakages, Un-served, Wrong SKU delivered, Underweight, Others
   (`breakages` switched off, not deleted).
 - Sync (slice 12b-2, user's decisions 2026-12-21): job `SyncSheetRequests`, scheduler every 15 minutes, runs the same importer. Off until
   `php artisan vouchify:set-setting sheet_sync_on on` (default off; 1 query and no Google call while off). A run that created or
@@ -403,10 +407,9 @@ When a task touches one, stop and ask. Once answered, move the rule into a secti
     "Send a password reset link" (token table or columns, public set-password page, mail job) and needs its own plan. Link lifetime
     (user's decision, 2026-12-22): 7 days by default, an admin setting `invite_valid_days` in Settings. Still to confirm: the old
     password is kept until a new one is set.
-  - *Audit logs (23), answered 2026-12-22:* merged list, sign-ins under Users, kinds as in Logging above, `sync_runs` left out. Still open (23b): the export size cap and format (proposed: CSV, 5,000 rows of the filtered period, the export itself logged).
+  - *Audit logs (23), answered 2026-12-22:* merged list, sign-ins under Users, kinds as in Logging above, `sync_runs` left out. No export (23b removed by the user, 2026-12-23).
   - *API logs (24), answered 2026-12-22:* never deleted (no prune job); ERP: one row per BOS read; the recipient address is stored. Built as 24a (the table and the
-    writers, see Logging), 24b (the screen, `api.view`); 24c (Retry, `api.retry`) is **not wanted yet** (user, 2026-12-22): the API logs are a log only. If it is asked
-    for, its proposal is in `docs/progress.md`, slice 24c.
+    writers, see Logging), 24b (the screen, `api.view`). No Retry: 24c was removed by the user (2026-12-23); the API logs are a log only.
 - **Role views (slices 25 to 35, asked 2026-12-22).** Answer the one that touches the slice you start:
   - *RA records (28):* list only RA requests Vouchify made, or also RA returns that made no request (needs RA to send them)?
   - *Customer sign-in (30):* answered 2026-12-22, see Roles. The Customer role exists (slice 22a) and its three boxes are editable on the Roles screen.

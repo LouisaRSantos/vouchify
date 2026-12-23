@@ -117,7 +117,8 @@ prototype, until the slice that needs them:
   `un_served` missing (the egg goes), every other code affected (cracked). The eggs are not in the Tab order: type the number instead. **Proof** (slice 4d-1, the prototype's drop area and picture
   grid, 2 columns on a phone): a dashed "Add photos or a PDF" area (tap or drag), a card per file with a round ✕, at least one required; a
   PDF shows a "PDF" tile. While sending, the modal says "Sending photo 2 of 3". If some photos fail: "Filed, but not all photos went" with
-  "Try again" and "Carry on without". Not shown when fixing a returned request. Rules in `docs/rules.md`, Proof photos.
+  "Try again" and "Carry on without". On Fix and resend (slice 4d-3) the files already sent come first as the same cards; their ✕ hides
+  the card, and the removal is sent with the fix. Rules in `docs/rules.md`, Proof photos.
   **The customer (slice 4e, user's request, 2026-12-22, redesigned the same day as the "picked card"; the prototype types name and email):** one full-width
   **Customer** field with a search icon and a clear ✕ (2 characters or more of a name, email or store code, 250 ms after typing). Up to 8 matches, best
   first (name starts with it, then a word in the name does, then email or store code starts with it), the typed letters marked; a row is initials avatar,
@@ -263,7 +264,7 @@ What happened (the sentence, the request number as a link that opens the request
 the kind chip and an arrow; the whole row opens a drawer. 50 rows, then **Show 50 more** under "Showing 50 of 139 entries." (500 at most). Under 1100 px the Kind column
 goes; on a phone a row is two lines (the sentence and the time, then who). The drawer (a bottom sheet on a phone): who (name, role, email, or "Done by the system"), When
 (with seconds), Kind, Action, Request, Note, other details, a **What changed** table (Field, Before in red and struck through, After in bold) and "Entry A-12. Audit
-entries can’t be edited or removed, not even by admins." No Edit or Delete anywhere. Export CSV is slice 23b.
+entries can’t be edited or removed, not even by admins." No Edit or Delete anywhere. No Export CSV (removed by the user, 2026-12-23).
 
 ## API logs
 `/api-logs` (slice 24b, the prototype-v2 `apiPage`, `apiRows`, `apiView`; `api.view`, Admin only by default), `api-logs.blade.php` + `api-logs.js` + `api-logs.css`, a shell with no data:
@@ -274,7 +275,7 @@ Time ("Today" or "Yesterday" or the date, and the time, in Manila), System (an i
 and email have no HTTP code, so just `OK` or `Error`; a Shopify 200 that failed is `Error`), Took (ms) and the request number (a link that opens the request popup). A failed row has a red edge. 100 rows, then **Show 50 more**
 under "Showing 100 of N calls." (500 at most; the same as Audit logs). A row opens a drawer (a bottom sheet on a phone): the system and time, "Succeeded or Failed in N ms", Endpoint, Result, Request, the note
 "Shopify answered 200 but sent back userErrors, so Vouchify counts it as failed." when it applies, **Sent** and **Received** as pretty JSON, and "Keys, secrets and full customer IDs are masked (•••) before a call is
-logged." No Edit, Delete or Retry (Retry, slice 24c, is not wanted yet: the screen is a log only). On a phone a row is two lines (the call and the result, then the time and how long it took) and the chips sit tighter so all five show.
+logged." No Edit, Delete or Retry (no Retry, removed by the user 2026-12-23: the screen is a log only). On a phone a row is two lines (the call and the result, then the time and how long it took) and the chips sit tighter so all five show.
 
 ## The staff Home
 Home for staff without `dashboard.view` (Account Specialist, Logistics; the prototype's `staff()`, slice 25). `home.blade.php` with the same `reqs` component as

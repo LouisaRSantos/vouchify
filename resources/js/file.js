@@ -41,7 +41,7 @@ Alpine.data('filing', (opt = {}) => ({
     phone: PHONE.matches,
     stepNo: 1, // the wizard's step (a customer on a phone)
     remarks: '', // Fix and resend: what staff asked for
-    had: 0, // Fix and resend: files the request already has
+    kept: [], // Fix and resend: the files already sent { id, name, pdf, url, gone }; a gone one is removed when the fix is sent (slice 4d-3)
     id: Number(location.pathname.match(/requests\/(\d+)\/fix/)?.[1]), // /requests/{id}/fix or a customer's /my-requests/{id}/fix
     ticket: '', // the request being fixed
     locked: false, // it cannot be fixed (not returned, or not found)
@@ -61,7 +61,7 @@ Alpine.data('filing', (opt = {}) => ({
     cDone: false, // a search has answered (the list may show "no match")
     cSeq: 0, // the newest search wins
     cTimer: 0,
-    files: [], // the proof: { name, blob, url, pdf, saved } (a new request only; fixing a returned one adds photos in a later slice)
+    files: [], // the proof to send: { name, blob, url, pdf, saved }
     over: false, // a file is being dragged over the drop area
     filedId: null, // the request once it is filed, so a retry only sends the photos that did not go
     up: '', // "Sending photo 2 of 3"
@@ -78,14 +78,14 @@ Alpine.data('filing', (opt = {}) => ({
         const [r, q, ph] = await Promise.all([
             call('GET', this.mine ? '/api/my/file/options' : '/api/requests/options'),
             this.fix ? call('GET', `${api}/requests/${this.id}`) : null,
-            this.fix && this.mine ? call('GET', `/api/my/requests/${this.id}/photos`) : null,
+            this.fix ? call('GET', `${api}/requests/${this.id}/photos`) : null,
         ]);
         if (!r || (this.fix && !q)) return;
         if (!r.ok) return (this.err = 'Could not load the form. Reload the page.');
         this.opts = r.data;
         this.reset();
         if (this.fix) this.fill(q);
-        if (ph?.ok) this.had = ph.data.photos.length;
+        if (ph?.ok) this.kept = ph.data.photos.map((p) => ({ ...p, gone: false }));
     },
 
     destroy() {
@@ -98,9 +98,19 @@ Alpine.data('filing', (opt = {}) => ({
         return this.mine && this.phone && !!this.opts && !this.locked;
     },
 
-    // files that can still be added (6 a request, counting those already sent)
+    // the files already sent that stay (not marked to remove)
+    get left() {
+        return this.kept.filter((p) => !p.gone).length;
+    },
+
+    // files that can still be added (6 a request, counting those already sent that stay: removals go before the uploads)
     get room() {
-        return Math.max(0, MAX_FILES - this.had);
+        return Math.max(0, MAX_FILES - this.left);
+    },
+
+    // proof: a new request needs a file; a fix needs one left, kept or new (slice 4d-3)
+    get noProof() {
+        return !this.files.length && !(this.fix && this.left);
     },
 
     // the form as the request stands now
@@ -327,7 +337,7 @@ Alpine.data('filing', (opt = {}) => ({
             [2, 'f-pcs', 'Enter how many pcs, as a whole number.', !(Number.isInteger(+f.pcs) && +f.pcs > 0)],
             [2, 'f-notes', 'Describe the issue in the notes.', this.needsNotes && !t(f.notes)],
             [3, 'f-as', 'Choose your account specialist.', !f.as],
-            [3, null, 'Add at least one photo or PDF as proof.', !this.fix && !this.files.length],
+            [3, null, 'Add at least one photo or PDF as proof.', this.noProof],
         ].find((x) => x[3] && (!this.wiz || x[0] <= this.stepNo));
     },
 
@@ -352,7 +362,7 @@ Alpine.data('filing', (opt = {}) => ({
                 return scrollTo(0, 0);
             }
         } else if (!this.addNew && !this.picked) return (this.err = 'Pick the customer from the list, or add a new one.');
-        if (!this.fix && !this.files.length) return (this.err = 'Add at least one photo or PDF as proof.');
+        if (this.noProof) return (this.err = 'Add at least one photo or PDF as proof.');
         this.busy = true;
         this.err = '';
         this.done = null;
@@ -386,7 +396,7 @@ Alpine.data('filing', (opt = {}) => ({
 
     popClosed() {
         if (this.pop === 'ok' && this.fix) return dispatchEvent(new CustomEvent('go', { detail: `${this.mine ? '/my-requests' : '/requests'}/${this.id}` }));
-        if (this.fix && this.pop === 'part') return dispatchEvent(new CustomEvent('go', { detail: `/my-requests/${this.id}` })); // sent again; skipped photos stay out
+        if (this.fix && this.pop === 'part') return dispatchEvent(new CustomEvent('go', { detail: `${this.mine ? '/my-requests' : '/requests'}/${this.id}` })); // sent again; skipped photos stay out
         if (this.pop === 'ok' || this.pop === 'part') this.reset();
         this.pop = null;
     },
@@ -434,6 +444,13 @@ Alpine.data('filing', (opt = {}) => ({
             }
 
             const api = this.mine ? '/api/my' : '/api';
+            // the files marked to remove go first, while the request is still returned (slice 4d-3)
+            for (const p of this.kept.filter((k) => k.gone)) {
+                const d = await call('DELETE', `${api}/requests/${this.id}/photos/${p.id}`);
+                if (!d) return (this.pop = null);
+                if (!d.ok) return (this.err = say(d));
+                this.kept = this.kept.filter((k) => k !== p);
+            }
             const r = await call('POST', this.fix ? `${api}/requests/${this.id}/fix` : `${api}/requests`, {
                 ...(this.mine ? {} : { customer_id: this.who.id }),
                 order_reference: f.order,
@@ -447,8 +464,8 @@ Alpine.data('filing', (opt = {}) => ({
             if (!r) return (this.pop = null);
             if (!r.ok) return (this.err = say(r));
             this.done = { id: r.data.request.id, ticket: this.fix ? this.ticket : r.data.request.ticket_no, customer: this.who.name };
-            if (!this.fix || (this.mine && this.files.length)) {
-                this.filedId = r.data.request.id; // a customer's fix may add photos too (slice 33c)
+            if (!this.fix || this.files.length) {
+                this.filedId = r.data.request.id; // a fix may add photos too (slice 33c, staff since 4d-3)
                 await this.upload();
             }
         } catch {

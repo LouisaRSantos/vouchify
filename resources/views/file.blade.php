@@ -135,15 +135,23 @@
                         </select>
                     </label>
                     {{-- Proof: the files are scaled down in the browser and sent one by one after the request is filed (file.js) --}}
-                    @if (! $fix || $mine)
+                    {{-- On a fix the files already sent show first; a ✕ marks one to remove when the fix is sent (slice 4d-3) --}}
                     <div class="w s3">
-                        <span class="lab">Proof <small x-show="fix" x-text="'(optional, ' + had + (had === 1 ? ' file' : ' files') + ' already sent)'"></small></span>
+                        <span class="lab">Proof</span>
                         <div class="drop" :class="{ over }" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="over = false; add($event.dataTransfer.files)">
                             <b>Add photos or a PDF</b>
                             <p class="hint" x-text="'Show the broken or missing eggs, and the signed DR. Up to ' + room + (room === 1 ? ' file' : ' files') + ', 2 MB each.'">Show the broken or missing eggs, and the signed DR. Up to 6 files, 2 MB each.</p>
                             <input type="file" accept="image/*,application/pdf" multiple aria-label="Add proof files" @change="add($event.target.files).then(() => $event.target.value = '')">
                         </div>
-                        <div class="proofs" x-show="files.length" x-cloak>
+                        <div class="proofs" x-show="left || files.length" x-cloak>
+                            <template x-for="p in kept" :key="p.id">
+                                <div class="pf" x-show="!p.gone">
+                                    <template x-if="!p.pdf"><img :src="p.url" alt=""></template>
+                                    <template x-if="p.pdf"><div class="ph">PDF</div></template>
+                                    <span x-text="p.name"></span>
+                                    <button type="button" class="x" @click="p.gone = true; err = ''" :aria-label="'Remove ' + p.name">✕</button>
+                                </div>
+                            </template>
                             <template x-for="(p, i) in files" :key="p.url">
                                 <div class="pf">
                                     <template x-if="!p.pdf"><img :src="p.url" alt=""></template>
@@ -154,7 +162,6 @@
                             </template>
                         </div>
                     </div>
-                    @endif
                     <label class="w" :class="needsNotes ? 's2' : 's3'" for="f-notes">
                         <span x-text="needsNotes ? 'Describe the issue' : 'Notes'">Notes</span> <small x-show="!needsNotes">(optional)</small>
                         <textarea id="f-notes" rows="3" x-model="f.notes" maxlength="2000"></textarea>

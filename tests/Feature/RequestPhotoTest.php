@@ -239,4 +239,110 @@ class RequestPhotoTest extends TestCase
         $this->read(null, "/api/requests/{$r->id}/photos", 0)->assertUnauthorized();
         $this->read(null, "/api/photos/{$id}", 0)->assertUnauthorized();
     }
+
+    // ---- removing a file while fixing (slice 4d-3) ----
+
+    private function remove(User|Customer|null $who, VoucherRequest $r, int $photo, int $queries = 3)
+    {
+        app('auth')->forgetGuards();
+        $acting = match (true) {
+            $who instanceof Customer => $this->withSession(['login_customer_'.sha1(SessionGuard::class) => $who->id]),
+            $who instanceof User => $this->withSession(['login_web_'.sha1(SessionGuard::class) => $who->id]),
+            default => $this,
+        };
+        $url = ($who instanceof Customer ? '/api/my' : '/api')."/requests/{$r->id}/photos/{$photo}";
+
+        return $this->assertMaxQueries($queries, fn () => $acting->deleteJson($url));
+    }
+
+    private function gone(int $id, bool $gone = true): void
+    {
+        $path = DB::table('request_photos')->where('id', $id)->value('path');
+        $this->assertSame($gone, $path === null);
+    }
+
+    public function test_the_assigned_specialist_removes_a_file_of_a_returned_request_in_three_queries(): void
+    {
+        $as = $this->staff('account_specialist');
+        $r = $this->request($as, 'returned');
+        $id = $this->stored($r);
+        $path = DB::table('request_photos')->where('id', $id)->value('path');
+
+        $this->remove($as, $r, $id)->assertOk()->assertJsonPath('removed', $id);
+
+        $this->gone($id);
+        Storage::disk('local')->assertMissing($path);
+        $this->assertSame(0, RequestEvent::where('request_id', $r->id)->count(), 'a removal writes no history line');
+    }
+
+    public function test_a_file_is_removed_only_while_the_request_is_returned(): void
+    {
+        $as = $this->staff('account_specialist');
+        foreach (['filed', 'endorsed', 'approved'] as $stage) {
+            $r = $this->request($as, $stage);
+            $id = $this->stored($r);
+            $this->remove($as, $r, $id)->assertNotFound();
+            $this->gone($id, false);
+        }
+    }
+
+    public function test_a_file_of_another_request_or_a_drive_link_is_not_removed(): void
+    {
+        $as = $this->staff('account_specialist');
+        $mine = $this->request($as, 'returned');
+        $other = $this->request($as, 'returned');
+        $id = $this->stored($other);
+        $drive = $this->stored($mine, source: 'drive');
+
+        $this->remove($as, $mine, $id)->assertNotFound();
+        $this->remove($as, $mine, $drive)->assertNotFound();
+        $this->gone($id, false);
+        $this->gone($drive, false);
+    }
+
+    public function test_a_specialist_cannot_remove_from_another_specialists_request(): void
+    {
+        $r = $this->request($this->staff('account_specialist'), 'returned');
+        $id = $this->stored($r);
+
+        $this->remove($this->staff('account_specialist'), $r, $id)->assertNotFound();
+        $this->gone($id, false);
+    }
+
+    public function test_a_customer_removes_from_their_own_returned_request_only(): void
+    {
+        $r = $this->request(null, 'returned');
+        $own = $this->stored($r);
+        $c = Customer::find($r->customer_id);
+        $c->forceFill(['shopify_customer_id' => 'S1', 'is_active' => true, 'password' => 'secret-pass-1'])->save();
+        Role::cached(Role::customerId()); // warm, as after the first page of a session
+
+        $theirs = $this->request(null, 'returned');
+        $other = $this->stored($theirs);
+
+        $this->remove($c, $theirs, $other)->assertNotFound();
+        $this->gone($other, false);
+        $this->remove($c, $r, $own)->assertOk();
+        $this->gone($own);
+    }
+
+    public function test_a_removal_makes_room_for_a_sixth_file_again(): void
+    {
+        $as = $this->staff('account_specialist');
+        $r = $this->request($as, 'returned');
+        $ids = array_map(fn () => $this->stored($r), range(1, 6));
+
+        $this->send($as, $r, $this->jpg())->assertStatus(409);
+        $this->remove($as, $r, $ids[0])->assertOk();
+        $this->send($as, $r, $this->jpg())->assertCreated();
+    }
+
+    public function test_a_signed_out_visitor_cannot_remove(): void
+    {
+        $r = $this->request(null, 'returned');
+        $id = $this->stored($r);
+
+        $this->remove(null, $r, $id, 0)->assertUnauthorized();
+        $this->gone($id, false);
+    }
 }
