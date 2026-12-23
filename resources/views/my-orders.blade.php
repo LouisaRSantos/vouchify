@@ -24,7 +24,11 @@
 
             <div class="card">
                 <div class="cap">
-                    <h2>Your orders</h2>
+                    <h2 x-show="!many">Your orders</h2>
+                    <div class="find" x-show="many" x-cloak>
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 .01 0M16 16l5 5"/></svg>
+                        <input type="search" x-model="q" @input="search()" aria-label="Search order, item or voucher" placeholder="Search order, item or voucher" autocomplete="off" maxlength="50">
+                    </div>
                     <div class="sg" role="group" aria-label="Filter">
                         <template x-for="s in segs" :key="s[0]">
                             <button type="button" :aria-pressed="of === s[0]" @click="of = s[0]"><span x-text="s[1]"></span><i x-text="fit(s[0]).length"></i></button>
@@ -46,7 +50,7 @@
                         </li>
                     </template>
                     <template x-if="orders && !list.length">
-                        <li class="none">No orders here yet.</li>
+                        <li class="none" x-text="q.trim() ? `No orders match “${q.trim()}”.` : 'No orders here yet.'"></li>
                     </template>
                 </ul>
                 <p class="err pad" role="alert" x-show="err" x-text="err"></p>

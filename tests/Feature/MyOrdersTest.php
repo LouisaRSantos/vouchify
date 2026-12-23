@@ -101,6 +101,41 @@ class MyOrdersTest extends TestCase
         $this->assertSame([false, 1, 'packing', false], [$list[0]['paid'], $list[0]['at'], $list[0]['state'], $list[0]['can_report']]);
     }
 
+    public function test_search_finds_an_order_number_an_item_or_a_voucher_code_among_their_own_orders_only(): void
+    {
+        $c = $this->customer();
+        $this->order('CRS45500', ['items' => json_encode([['title' => 'Ordinary Brown Eggs - Large (L) 30s (Luzon)', 'sku' => 'LBA', 'qty' => 16, 'price' => '300.00']])]);
+        $this->order('CRS45460');
+        $this->order('CRS45501', ['shopify_customer_id' => '111', 'items' => json_encode([['title' => 'Ordinary Brown Eggs - Large (L) 30s (Luzon)', 'sku' => 'LBA', 'qty' => 1, 'price' => '300.00']])]); // someone else's
+        $type = IssueType::where('code', 'returned_breakages')->value('id');
+        $r = VoucherRequest::unguarded(fn () => VoucherRequest::create(['ticket_no' => 'RTV-1', 'customer_id' => $c->id, 'dr_no' => 'MADBDR1', 'customer_dr' => 'MADBDR1',
+            'dr_date' => '2026-12-18', 'issue_type_id' => $type, 'pcs_claimed' => 6, 'source' => 'customer', 'stage' => 'issued']));
+        DB::table('vouchers')->insert(['request_id' => $r->id, 'customer_id' => $c->id, 'dr_no' => 'MADBDR1', 'code' => 'MAD004902', 'amount' => '120.00',
+            'status' => 'used', 'used_order_name' => 'CRS45460', 'created_at' => now(), 'updated_at' => now()]);
+        $find = fn (string $q) => array_column($this->assertMaxQueries(2, fn () => $this->acting($c)->getJson('/api/my/orders?'.http_build_query(['q' => $q]))->assertOk())->json('orders'), 'name');
+
+        $this->assertSame(['CRS45500'], $find('45500'));
+        $this->assertSame(['CRS45500'], $find('#crs45500')); // a pasted "#", any case
+        $this->assertSame(['CRS45500'], $find('brown eggs - large')); // an item, theirs only
+        $this->assertSame(['CRS45460'], $find('MAD004902')); // the voucher used on it
+        $this->assertSame([], $find('%'));
+        $this->assertSame([], $find('CRS_5500')); // _ is literal
+        $this->assertCount(2, $find('  '));
+    }
+
+    public function test_search_in_the_preview_looks_through_the_previewed_customers_orders(): void
+    {
+        $tester = $this->customer('S-TESTER', 'systembfpartner@bvapcloud.com');
+        $real = $this->customer('9929405431999', 'gabriel@example.com');
+        $this->order('CRS45500');
+        $this->order('CRS1', ['shopify_customer_id' => 'S-TESTER']);
+        $this->setting('preview_on', true);
+        $this->setting('preview_customer', 'gabriel@example.com');
+        $this->acting($tester)->postJson('/api/my/preview', ['on' => true])->assertOk();
+
+        $this->assertSame(['CRS45500'], array_column($this->acting($tester)->getJson('/api/my/orders?q=CRS')->json('orders'), 'name'));
+    }
+
     public function test_a_customer_with_no_shopify_id_has_no_orders_for_one_query(): void
     {
         $c = $this->customer(null);

@@ -407,6 +407,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
   since 2021; the months are ignored), on Settings, Background jobs. The job fills older orders over its runs and every 15 minutes until done;
   a new reach starts the fill again; lowering it hides nothing. Past 60 days needs `read_all_orders` (granted 2026-12-23, docs/shopify.md);
   Settings shows what the latest Shopify Test reported. The Orders page shows a customer's newest 200 kept orders; the browser gets no SKU.
+- Search (slice 34s): `?q=` over every kept order of the customer (or the previewed one): order number (a leading # is dropped), an item name,
+  or a Vouchify code used on it; any letter case; % and _ are literal. The box shows once the customer has more than 8 orders.
 - Settings: `orders_sync_on` (default on; off: no Shopify call) and `orders_sync_minutes` (15 to 1440, default 60: the wait between runs;
   the scheduler wakes the job every 15 minutes).
   Both are on Settings, Background jobs (34a-2); its **Run now** skips the wait, never the switch, and is refused while the sync is off.

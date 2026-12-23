@@ -382,6 +382,11 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     database: Test passed with the five scopes; one sync run, 9.1 s, 9 pages, filled 3 months (246 -> 378 orders, oldest 2026-09-23), then done.
     Checked in headless Edge: Settings, Background jobs, desktop and 390 px phone dark; no console errors. Page budgets unchanged (Settings
     2 / 3, Orders 2). **Known:** `UsersTest` failed once in a full run and passed 3 times alone (flaky, not this slice).
+  - [x] 34s. Search on the customer's Orders (done 2026-12-23, plan approved with the recommendations): `?q=` on `GET /api/my/orders` (order
+    number, item name, voucher code used; still 2 queries), the box past 8 orders (`my-orders.blade.php`, `my-orders.js`). **Caught:** the items
+    column is `utf8mb4_bin` on MariaDB (JSON), so a plain LIKE was case-sensitive there ("brown eggs" 0, "Brown Eggs" 302): it compares in lower
+    case. Live on the local MariaDB (6 to 34 ms, 1 statement after auth). Tests: `MyOrdersTest` +2; 737 pass, pint passes. Checked in headless Edge
+    (desktop and 390 px phone dark: box, a match, counts following it, no match); no console errors.
   - A list of the customer's orders (All, On the way, Delivered) with a four-step progress and total, and an order card (timeline, items, subtotal,
     voucher used, total, DR number). **Report a problem** on a delivered order opens the filing form with the DR and delivery date filled in.
   - Shopify gives only recent orders to this app (no `read_all_orders`, `docs/shopify.md`) and DR numbers come from BOS. Needs: where orders are read

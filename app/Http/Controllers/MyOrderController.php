@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\Route;
  * nothing here calls Shopify. One statement brings each order with the request filed on it (the newest that is not closed) and the
  * Vouchify codes used on it. A customer with no Shopify ID has no orders (1 query). Cancelled orders are left out.
  * The tester's customer preview (`Preview::of`) swaps in another customer's orders, with no Report a problem.
+ * `?q=` (slice 34s) searches every kept order of the customer, in the same statement: order number ("CRS45500", "45500", "#CRS45500"),
+ * an item name, or a Vouchify code used on it. % and _ are taken literally.
  * Steps: Placed, Packed (paid), On the way (fulfilled), Delivered (the BOS date of its DR, slice 34c: never yet).
  */
 class MyOrderController extends Controller
@@ -39,11 +41,18 @@ class MyOrderController extends Controller
             ->where('customer_id', $customerId)->whereNull('deleted_at')->where('source', '<>', 'import')
             ->whereNotIn('stage', ['rejected', 'covered'])->whereNotNull('shopify_order_name')->groupBy('shopify_order_name');
 
+        $q = mb_substr(ltrim(trim((string) $request->query('q', '')), '#'), 0, 50);
+        $like = '%'.strtr($q, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+
         $rows = DB::table('orders as o')
             ->leftJoinSub($open, 'x', 'x.shopify_order_name', '=', 'o.name')
             ->leftJoin('voucher_requests as r', 'r.id', '=', 'x.rid')
             ->where('o.shopify_customer_id', $shopifyId)
             ->whereNull('o.cancelled_at')
+            // ponytail: items is the JSON text, so a SKU or a price in it can match too; json_search when that annoys anyone
+            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->whereRaw("o.name like ? escape '!'", [$like])
+                ->orWhereRaw("lower(o.items) like ? escape '!'", [mb_strtolower($like)]) // items is utf8mb4_bin (JSON) on MariaDB: case-sensitive
+                ->orWhereRaw("exists (select 1 from vouchers v where v.customer_id = ? and v.used_order_name = o.name and v.code like ? escape '!')", [$customerId, $like])))
             ->orderByDesc('o.placed_at')
             ->limit(self::MAX)
             ->select(['o.name', 'o.placed_at', 'o.financial_status', 'o.fulfilled_at', 'o.subtotal', 'o.discounts', 'o.total', 'o.items',
