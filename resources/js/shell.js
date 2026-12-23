@@ -19,6 +19,7 @@ const icons = {
     customers: 'M12 4a4 4 0 1 0 .01 0M4 21c0-5 4-7 8-7s8 2 8 7',
     ras: 'M3.500 8 12 4l8.500 4v8.500L12 20.500l-8.500-4zM3.500 8l8.500 4 8.500-4M12 12v8.500',
     file: 'M12 5v14M5 12h14',
+    orders: 'M6 8h12l1 12H5zM9 10V7a3 3 0 0 1 6 0v3',
     items: 'M12 3c4 0 7 6 7 10.500a7 7 0 0 1-14 0C5 9 8 3 12 3z',
     issues: 'M12 4 3 19.500h18zM12 10v4M12 17v.01',
     reasons: 'M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3',
@@ -132,9 +133,10 @@ Alpine.data('shell', () => ({
     },
 
     // phone tabs, never more than 4 (the egg takes the middle): up to 3 pages show as they are, plus Me. More pages:
-    // the first 3 plus More (Me stays in the top bar)
+    // the first 3 plus More (Me stays in the top bar). A customer's four pages all show (the prototype's customer dock, slice 34b).
     get tabs() {
         const p = this.pages;
+        if (this.me?.role === 'Customer' && p.length === 4) return p;
         return p.length > 3
             ? [...p.slice(0, 3), { key: 'more', label: 'More', icon: 'more' }]
             : [...p, { key: 'me', label: 'Me', icon: 'me' }];

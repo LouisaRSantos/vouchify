@@ -41,6 +41,9 @@ class Setting extends Model
         // Shopify order copy for the customer's Orders page (docs/rules.md, Orders): on, and how long to wait between runs
         'orders_sync_on' => true,
         'orders_sync_minutes' => 60,
+        // the customer's Orders page (docs/rules.md, Orders): how long after an order ships Report a problem shows; off = no limit
+        'report_window_on' => true,
+        'report_window_days' => 7,
     ];
 
     protected $primaryKey = 'key';

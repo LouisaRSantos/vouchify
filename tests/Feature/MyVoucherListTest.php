@@ -185,7 +185,7 @@ class MyVoucherListTest extends TestCase
 
         $this->acting($c)->getJson('/api/my/vouchers')->assertForbidden();
         $this->acting($c)->get('/my-vouchers')->assertForbidden();
-        $this->acting($c)->getJson('/api/me')->assertOk()->assertJsonCount(2, 'pages');
+        $this->acting($c)->getJson('/api/me')->assertOk()->assertJsonCount(3, 'pages'); // Home, Orders and Requests
     }
 
     public function test_after_a_cache_clear_the_warm_up_keeps_the_routes_within_budget(): void

@@ -65,12 +65,12 @@ class SettingsTest extends TestCase
         $this->assertSame(['Every 15 minutes', 'Every 2 hours', 'Every 90 minutes'], array_map(SettingsController::every(...), [15, 120, 90]));
     }
 
-    public function test_the_list_has_the_fourteen_values_and_costs_3_queries_cold_2_warm(): void
+    public function test_the_list_has_the_sixteen_values_and_costs_3_queries_cold_2_warm(): void
     {
         $admin = $this->as('admin');
         $r = $this->assertMaxQueries(3, fn () => $admin->getJson('/api/settings')->assertOk());
         $r->assertJsonPath('settings.auto_approve_limit', '0.00')->assertJsonPath('settings.bos_recheck_times', ['08:00', '13:00'])->assertJsonPath('can.edit', true);
-        $this->assertSame(14, count($r->json('settings')));
+        $this->assertSame(16, count($r->json('settings')));
         $this->assertArrayNotHasKey('returned_reminder_days', $r->json('settings'));
 
         $this->assertMaxQueries(2, fn () => $admin->getJson('/api/settings')->assertOk());

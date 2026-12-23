@@ -409,7 +409,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
   Both are on Settings, Background jobs (34a-2); its **Run now** skips the wait, never the switch, and is refused while the sync is off.
 - Steps (34b): Placed, Packed (paid), On the way (fulfilled), Delivered (the BOS received date of the order's DR, slice 34c).
   Shopify has no delivery event. **Report a problem** shows once an order is fulfilled.
-- Report window (34b): settings `report_window_on` (default on) and `report_window_days` (default 7). Off = no time limit.
+- Report window (34b): settings `report_window_on` (default on) and `report_window_days` (default 7, 1 to 365), counted from the shipping
+  (fulfilled) time, on Settings, General. Off = no time limit. The button also needs the Customer role's `requests.add` and no open request on the order.
   The window only hides the shortcut: the File egg still files at any time.
 - Quantities show as Shopify units ("Medium 30s × 25"), never as pieces: Shopify SKUs are not BOS item codes.
 - Cancelled orders are kept in `orders` and hidden on the page.

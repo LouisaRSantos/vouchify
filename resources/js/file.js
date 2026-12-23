@@ -85,6 +85,9 @@ Alpine.data('filing', (opt = {}) => ({
         this.opts = r.data;
         this.reset();
         if (this.fix) this.fill(q);
+        // Report a problem on an order (slice 34b): /file?order=CRS45524 fills in the order number
+        const order = this.mine && !this.fix ? new URLSearchParams(location.search).get('order') : null;
+        if (order && /^[A-Za-z0-9#-]{1,20}$/.test(order)) this.f.order = order;
         if (ph?.ok) {
             this.kept = ph.data.photos.map((p) => ({ ...p, gone: false }));
             this.kept.filter((p) => p.drive).forEach(drivePhoto); // old form photos come from Google Drive (slice 12c)

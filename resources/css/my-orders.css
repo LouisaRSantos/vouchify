@@ -1,0 +1,72 @@
+/*
+ * The customer's Orders (slice 34b): the prototype's `.ord` rows and order card (`.ocd`, `.otl`, `.oit`). The rows, dots and remark box are
+ * the Requests list's (my-requests.css); the card's header is the request pop-up's `.mhd` shape.
+ */
+.ord li { grid-template-columns: minmax(0, 1fr) minmax(0, 15rem) 6.5rem auto; }
+.ord .rqw small { font-size: 0.875rem; }
+.ord .rqw a { overflow-wrap: anywhere; }
+.otot { text-align: right; font-variant-numeric: tabular-nums; }
+.ord .go { width: 1.2rem; height: 1.2rem; color: var(--mute); }
+.orp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.1rem; }
+.orp .btn { min-height: 2.4rem; }
+
+.cap h2 { margin: 0; font-size: 1rem; }
+
+/* the order card */
+dialog.ocm { width: min(40rem, calc(100vw - 1.5rem)); padding: 0; container-type: inline-size; }
+dialog.ocm::backdrop { background: #2b1a0db8; }
+
+.ocm .mhd {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.7rem 1rem 0.7rem 1.5rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--sheet);
+}
+
+.ocm .mhd > b { flex: 1; overflow-wrap: anywhere; font-family: var(--disp); font-size: 1rem; font-stretch: 112%; font-weight: 800; }
+
+.ocm .rnd { display: grid; flex: none; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--soft); transition: background-color 0.2s ease-in-out; }
+.ocm .rnd:hover { background: light-dark(#ffe3ba, #5a3a12); }
+
+.ocd { display: grid; gap: 1.1rem; padding: 1.1rem 1.5rem 1.5rem; }
+.ocd .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0; }
+.ocd .mute { margin: 0; color: var(--mute); }
+.ocd .stack { display: grid; gap: 0.7rem; }
+.ocd .say2 p { margin: 0.2rem 0 0; }
+
+.otl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.otl li { display: grid; padding-top: 0.5rem; border-top: 0.35rem solid light-dark(#eee5da, #46362a); border-radius: 0.2rem; }
+.otl .on { border-color: #ff9a00; }
+.otl .now { border-image: linear-gradient(90deg, #ff9a00 50%, light-dark(#ffdca8, #6b4713) 50%) 1; }
+.otl b { font-size: 0.9375rem; }
+.otl small { color: var(--mute); font-size: 13px; }
+
+.oit { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.oit th, .oit td { padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--line); text-align: left; }
+.oit thead th { color: var(--mute); font-size: 0.8125rem; font-weight: 600; }
+.oit .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.oit tfoot th { font-weight: 600; }
+.oit tfoot tr:not(.tot) > * { border-bottom: 0; padding-block: 0.3rem; }
+.oit .tot > * { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 800; }
+.oit .ids { font-family: ui-monospace, monospace; font-size: 0.8125rem; }
+
+@container (max-width: 560px) {
+    .ord li { grid-template-columns: minmax(0, 1fr) auto auto; }
+    .ord .rqp { grid-column: 1 / -1; order: 2; }
+    .ord .orp { order: 3; }
+    .otl { gap: 0.25rem; }
+    .otl b { font-size: 13px; }
+    .ocd { padding: 1rem 1.1rem 1.3rem; }
+    .oit { font-size: 0.875rem; }
+    .oit th, .oit td { padding-inline: 0.25rem; }
+}
+
+@media (max-width: 600px) {
+    dialog.ocm { width: 100vw; max-height: 94dvh; }
+    .ocm .mhd { padding-left: 1.1rem; }
+}

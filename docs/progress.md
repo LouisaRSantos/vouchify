@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** 34b (the customer's Orders page and Report a problem), after the user's OK. (slice 35, the customer bell, and slice 33, customer filing, are done; slice 37, a crack egg in the customer's phone bar, was dropped by the user on 2026-12-23: the bar's egg stays File, as in the prototype) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Export CSV (23b) and Retry on API calls (24c) were removed by the user (2026-12-23). Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
+**Next:** none queued; the user sets it (34c waits for the BOS API). (slice 35, the customer bell, and slice 33, customer filing, are done; slice 37, a crack egg in the customer's phone bar, was dropped by the user on 2026-12-23: the bar's egg stays File, as in the prototype) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Export CSV (23b) and Retry on API calls (24c) were removed by the user (2026-12-23). Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
 Slices 18 to 24 are the system modules of `docs/design/prototype-v2.html`, to be done in that order (19 to 24 need 18's permission
 codes). Post the plan and wait for the user's OK, as always. Before planning a slice, ask the user the matching questions in
 `docs/rules.md`, Open (System modules). When a slice is done, set **Next** to the following number (19 -> 20 ... 24 -> nothing queued).
@@ -346,6 +346,16 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     (isolated storage; real cache 19 files before and after): `GET /api/settings` 2 queries warm (3 cold), 31 to 46 ms; `PUT` minutes 3 queries,
     49 ms (422 for 14: 1 query); `POST /api/settings/jobs/orders/run` 3 queries, 55 ms warm (1.2 s on the server's first hit, cold start), 422 while
     off. Checked in headless Edge, desktop and 390 px phone, dark and light; the off confirm cancels cleanly; no console errors.
+  - [x] 34b. The customer's Orders page (done 2026-12-23): `/my-orders` shell (1 query) and `GET /api/my/orders` (`MyOrderController`, 2 queries;
+    31 to 33 ms in a sandbox), `auth:customer` only (staff: 401 / redirect, no tab). Nav: Orders second in `config/pages.php`; the customer's phone bar
+    shows all four pages (`shell.js`) and keeps the avatar (`#app.metab`, `shell.css`). Card in a dialog from the same answer. Report a problem
+    links to `/file?order=CRS…` (`file.js` fills it). Settings `report_window_on` / `report_window_days` on General. Item amounts are `bcmul` on the
+    server. Tests: `MyOrdersTest` 9; nav lists updated in `CustomerAuthTest`, `MyRequestListTest`, `MyVoucherListTest`; `SettingsTest` 14 -> 16 values;
+    720 pass, pint passes. Checked in headless Edge (desktop and 390 px phone, dark and light, list, card, filter counts, Report a problem landing on
+    the form with CRS45524 filled); no console errors; real cache untouched. **Caught:** the phone top bar hid the avatar whenever there was no
+    sidebar, so with four tabs a customer had no account menu (fixed); the phone card's table lost a column but not its footer (fixed).
+    **Known:** a shipped order stays "On the way" and Delivered stays empty until 34c (the user's answer 2: fulfilled = sent out). The build's
+    `Unexpected "}"` CSS warning was there before this slice.
   - A list of the customer's orders (All, On the way, Delivered) with a four-step progress and total, and an order card (timeline, items, subtotal,
     voucher used, total, DR number). **Report a problem** on a delivered order opens the filing form with the DR and delivery date filled in.
   - Shopify gives only recent orders to this app (no `read_all_orders`, `docs/shopify.md`) and DR numbers come from BOS. Needs: where orders are read

@@ -22,7 +22,7 @@
 <body>
 @include('partials.egg-symbols')
 {{-- The staff shell. No data here: shell.js fills the nav and the account from GET /api/me. --}}
-<div id="app" x-data="shell" data-k="@yield('page')" :class="{ side, mini: side && mini }">
+<div id="app" x-data="shell" data-k="@yield('page')" :class="{ side, mini: side && mini, metab: tabs.some((t) => t.key === 'me') }">
     <script>
         // the layout used last time, so the sidebar does not jump in after the first paint
         try {

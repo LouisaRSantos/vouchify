@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\IssueType;
+use App\Support\SettingRules;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+
+/**
+ * The customer's own orders (slice 34b, docs/rules.md, Orders): `auth:customer` only, no permission box, no staff view.
+ * GET /api/my/orders: 2 queries (auth, the orders), 3 on a cold settings cache. The orders are the local copy SyncShopifyOrders keeps:
+ * nothing here calls Shopify. One statement brings each order with the request filed on it (the newest that is not closed) and the
+ * Vouchify codes used on it. A customer with no Shopify ID has no orders (1 query). Cancelled orders are left out.
+ * Steps: Placed, Packed (paid), On the way (fulfilled), Delivered (the BOS date of its DR, slice 34c: never yet).
+ */
+class MyOrderController extends Controller
+{
+    // ponytail: newest 200 only; a page of them when a customer passes that
+    private const MAX = 200;
+
+    public function __invoke(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        if ($me->shopify_customer_id === null) {
+            return response()->json(['orders' => []]);
+        }
+
+        // the request on each order: the newest of the customer's own that is not closed (the prototype's reqOf)
+        $open = DB::table('voucher_requests')->selectRaw('shopify_order_name, max(id) as rid')
+            ->where('customer_id', $me->id)->whereNull('deleted_at')->where('source', '<>', 'import')
+            ->whereNotIn('stage', ['rejected', 'covered'])->whereNotNull('shopify_order_name')->groupBy('shopify_order_name');
+
+        $rows = DB::table('orders as o')
+            ->leftJoinSub($open, 'x', 'x.shopify_order_name', '=', 'o.name')
+            ->leftJoin('voucher_requests as r', 'r.id', '=', 'x.rid')
+            ->where('o.shopify_customer_id', $me->shopify_customer_id)
+            ->whereNull('o.cancelled_at')
+            ->orderByDesc('o.placed_at')
+            ->limit(self::MAX)
+            ->select(['o.name', 'o.placed_at', 'o.financial_status', 'o.fulfilled_at', 'o.subtotal', 'o.discounts', 'o.total', 'o.items',
+                'r.id as rid', 'r.ticket_no', 'r.stage', 'r.pcs_claimed', 'r.issue_type_id'])
+            ->selectRaw('(select group_concat(v.code) from vouchers v where v.customer_id = ? and v.used_order_name = o.name) as codes', [$me->id])
+            ->get();
+
+        $set = SettingRules::all();
+        $since = $set['report_window_on'] ? now()->subDays($set['report_window_days']) : null;
+        $canFile = Route::has('my.file') && $me->hasPermission('requests.add');
+        $types = $rows->contains(fn ($o) => $o->rid) ? array_column(IssueType::cached(), 'name', 'id') : []; // only when a request shows
+
+        return response()->json(['orders' => $rows->map(fn ($o) => self::row($o, $types, $canFile, $since))->values()]);
+    }
+
+    /** @param array<int, string> $types issue type names by id */
+    private static function row(object $o, array $types, bool $canFile, ?Carbon $since): array
+    {
+        $fulfilled = $o->fulfilled_at ? Carbon::parse($o->fulfilled_at) : null;
+        $paid = in_array($o->financial_status, ['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'], true);
+
+        return [
+            'name' => $o->name,
+            'placed_at' => Carbon::parse($o->placed_at)->toIso8601String(),
+            'fulfilled_at' => $fulfilled?->toIso8601String(),
+            'paid' => $paid,
+            // the dots that are lit, the next one is "now" (as on the Requests list): fulfilled lights Placed and Packed, On the way is now
+            'at' => $fulfilled ? 2 : 1,
+            'state' => $fulfilled ? 'way' : 'packing',
+            'subtotal' => bcadd((string) $o->subtotal, '0', 2), // DECIMAL as a string: no float touches the money
+            'discounts' => bcadd((string) $o->discounts, '0', 2),
+            'total' => bcadd((string) $o->total, '0', 2),
+            'codes' => $o->codes ? explode(',', $o->codes) : [],
+            'items' => array_map(fn ($i) => [...$i, 'amount' => bcmul((string) $i['price'], (string) $i['qty'], 2)], json_decode($o->items, true)),
+            'request' => $o->rid ? ['id' => $o->rid, 'ticket' => $o->ticket_no, 'stage' => $o->stage, 'pcs' => $o->pcs_claimed, 'issue' => $types[$o->issue_type_id] ?? ''] : null,
+            // Report a problem: fulfilled, nothing filed on it yet, inside the window (or the window is off), and the Customer role may file
+            'can_report' => $canFile && $fulfilled !== null && ! $o->rid && ($since === null || $fulfilled->gte($since)),
+        ];
+    }
+}

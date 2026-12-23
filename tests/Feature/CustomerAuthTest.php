@@ -249,7 +249,7 @@ class CustomerAuthTest extends TestCase
         $this->assertMaxQueries(1, fn () => $this->signedIn($c)->get('/home'))->assertOk()->assertSee('customerHome', false);
         $this->assertMaxQueries(1, fn () => $this->signedIn($c)->getJson('/api/me'))->assertOk()
             ->assertJson(['name' => 'MARIA SANTOS', 'role' => 'Customer', 'find' => false, 'bell' => true])
-            ->assertJsonPath('pages.0.key', 'home')->assertJsonPath('pages.1.key', 'requests')
+            ->assertJsonPath('pages.0.key', 'home')->assertJsonPath('pages.1.key', 'orders')->assertJsonPath('pages.2.key', 'requests')
             ->assertJsonMissingPath('password');
     }
 

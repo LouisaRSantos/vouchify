@@ -773,8 +773,8 @@ dialog.menu::backdrop { background: #2b1a0d4d; }
 @media (max-width: 820px) {
     #app { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom, 0px)); }
 
-    /* the Me tab replaces the avatar; with More, the avatar stays */
-    #app:not(.side) #me { display: none; }
+    /* the Me tab replaces the avatar; with More, or a customer's four tabs (slice 34b), the avatar stays */
+    #app.metab:not(.side) #me { display: none; }
 
     #bar {
         --ring: light-dark(#e3d8cb, #ffffff30);

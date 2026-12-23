@@ -15,6 +15,7 @@ use App\Http\Controllers\LogController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\MyFileController;
 use App\Http\Controllers\MyHomeController;
+use App\Http\Controllers\MyOrderController;
 use App\Http\Controllers\MyRequestController;
 use App\Http\Controllers\MyRequestDetailController;
 use App\Http\Controllers\MyVoucherController;
@@ -110,6 +111,12 @@ Route::middleware(['auth:customer', 'active', 'no-store'])->group(function () {
 
 // The customer's Home data (slice 32b): any signed-in customer; the controller leaves out the part the Customer role may not see.
 Route::middleware(['auth:customer', 'active', 'no-store'])->get('/api/my/home', MyHomeController::class);
+
+// The customer's own orders (slice 34b, docs/rules.md, Orders): any signed-in customer, their own only; staff have none (they have Shopify).
+Route::middleware(['auth:customer', 'active', 'no-store'])->group(function () {
+    Route::view('/my-orders', 'my-orders')->name('my.orders');
+    Route::get('/api/my/orders', MyOrderController::class);
+});
 
 // The customer's own vouchers (slice 32a): its own group, because it needs vouchers.view, not requests.view.
 Route::middleware(['auth:customer', 'active', 'no-store', 'can:vouchers.view'])->group(function () {

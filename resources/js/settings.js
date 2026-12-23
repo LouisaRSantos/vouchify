@@ -27,11 +27,13 @@ const fields = [
     { key: 'reset_resend_seconds', sec: 'general', type: 'number', unit: 'seconds', label: 'Wait before a new code', help: 'How long someone waits before asking for another code (0 to 600; 0 means no wait).' },
     { key: 'reset_codes_per_hour', sec: 'general', type: 'number', unit: 'codes', label: 'Codes per email, per hour', help: 'The most codes one email address can ask for in an hour (1 to 20).' },
     { key: 'orders_sync_minutes', sec: 'jobs', type: 'number', unit: 'minutes', label: 'Sync Shopify orders every', help: 'How long the order sync waits between runs (15 to 1440, a day). Shopify keeps about 60 days of orders, so a sync left off longer than that leaves a gap.' },
+    { key: 'report_window_on', sec: 'general', type: 'switch', label: 'Limit when customers can report a problem', help: 'On: "Report a problem" shows on an order only for the days below after it ships. Off: no time limit. Customers can still file from the File button at any time.' },
+    { key: 'report_window_days', sec: 'general', type: 'number', unit: 'days', label: 'Report a problem shows for', help: 'Days after an order ships (1 to 365). Used only while the limit is on.' },
     { key: 'notifications_poll_seconds', sec: 'general', type: 'number', unit: 'seconds', label: 'Look for new notifications every', help: 'How often every open screen checks the bell (15 to 600). A change reaches open screens on their next check.' },
 ];
 
 // which section a changed value belongs to (for the dot on the section list)
-const home = { sheet_sync_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
+const home = { report_window_on: 'general', report_window_days: 'general', sheet_sync_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
 
 // a plain copy: the page's reactive objects cannot go through structuredClone
 const clone = (v) => JSON.parse(JSON.stringify(v));
