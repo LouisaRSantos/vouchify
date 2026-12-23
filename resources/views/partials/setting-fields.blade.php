@@ -16,6 +16,9 @@
             <template x-if="f.type === 'number'">
                 <span class="fx sf"><input :id="'s-' + f.key" type="text" inputmode="numeric" autocomplete="off" :value="draft?.[f.key]" @input="draft[f.key] = $event.target.value.trim()"><i x-text="f.unit"></i></span>
             </template>
+            <template x-if="f.type === 'email'">
+                <span class="fx em"><input :id="'s-' + f.key" type="email" autocomplete="off" spellcheck="false" placeholder="name@example.com" :value="draft?.[f.key]" @input="draft[f.key] = $event.target.value.trim()"></span>
+            </template>
             <template x-if="f.type === 'times'">
                 <span class="tchips" :id="'s-' + f.key">
                     <template x-for="t in draft?.[f.key] ?? []" :key="t"><span class="chip"><span x-text="t"></span><button type="button" :aria-label="'Remove ' + t" @click="dropTime(f, t)">×</button></span></template>

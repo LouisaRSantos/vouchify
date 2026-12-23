@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\IssueType;
+use App\Support\Preview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -30,12 +31,14 @@ class MyHomeController extends Controller
         $me = $request->user();
         $canRequests = $me->hasPermission('requests.view');
         $canVouchers = $me->hasPermission('vouchers.view');
+        // the tester's customer preview: the wallet, used vouchers and requests in progress are another customer's (read only)
+        $whose = Preview::of($me)['id'] ?? $me->id;
 
         $wallet = null;
         if ($canVouchers) {
             $s = DB::table('vouchers as v')
                 ->join('voucher_requests as r', 'r.id', '=', 'v.request_id')
-                ->where('v.customer_id', $me->id)->whereIn('v.status', ['active', 'used'])->whereNull('r.deleted_at')
+                ->where('v.customer_id', $whose)->whereIn('v.status', ['active', 'used'])->whereNull('r.deleted_at')
                 ->selectRaw("coalesce(sum(case when v.status = 'active' then 1 else 0 end), 0) as ready_n,
                     coalesce(sum(case when v.status = 'active' then v.amount else 0 end), 0) as ready_amt,
                     coalesce(sum(case when v.status = 'used' then 1 else 0 end), 0) as used_n,
@@ -54,7 +57,7 @@ class MyHomeController extends Controller
         if ($canRequests) {
             $parts[] = DB::table('voucher_requests as r')
                 ->leftJoin('users as s', 's.id', '=', 'r.account_specialist_id')
-                ->where('r.customer_id', $me->id)->whereNull('r.deleted_at')->where('r.source', '<>', 'import')->whereIn('r.stage', self::OPEN)
+                ->where('r.customer_id', $whose)->whereNull('r.deleted_at')->where('r.source', '<>', 'import')->whereIn('r.stage', self::OPEN)
                 ->orderByRaw("case when r.stage = 'returned' then 0 else 1 end")->orderByDesc('r.id')->limit(self::PROGRESS)
                 ->selectRaw($select([
                     'kind' => "'p'", 'id' => 'r.id', 'ticket_no' => 'r.ticket_no', 'issue_type_id' => 'r.issue_type_id', 'pcs_claimed' => 'r.pcs_claimed', 'stage' => 'r.stage',
@@ -65,7 +68,7 @@ class MyHomeController extends Controller
         if ($canVouchers && $wallet['used']['n'] > 0) {
             $parts[] = DB::table('vouchers as v')
                 ->join('voucher_requests as r', 'r.id', '=', 'v.request_id')
-                ->where('v.customer_id', $me->id)->where('v.status', 'used')->whereNull('r.deleted_at')
+                ->where('v.customer_id', $whose)->where('v.status', 'used')->whereNull('r.deleted_at')
                 ->orderByDesc('v.used_at')->orderByDesc('v.id')->limit(self::USED)
                 ->selectRaw($select(['kind' => "'u'", 'id' => 'v.id', 'code' => 'v.code', 'amount' => 'v.amount', 'used_at' => 'v.used_at', 'used_order_name' => 'v.used_order_name']));
         }

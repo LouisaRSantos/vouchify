@@ -33,16 +33,16 @@
                 </div>
                 <ul class="rqs ord" aria-label="Your orders">
                     <template x-for="i in (orders ? 0 : 4)" :key="i"><li class="sk" aria-hidden="true"><div class="rqw"><i></i><i class="s"></i></div><div class="rqp"><i class="s"></i></div></li></template>
-                    <template x-for="o in list" :key="o.name">
+                    <template x-for="row in list" :key="row.name">
                         <li>
-                            <div class="rqw"><a :href="'#' + o.name" @click.prevent="open(o)" x-text="'Order ' + o.name"></a><small x-text="day(o.placed_at) + ', ' + what(o)"></small></div>
+                            <div class="rqw"><a :href="'#' + row.name" @click.prevent="open(row)" x-text="'Order ' + row.name"></a><small x-text="day(row.placed_at) + ', ' + what(row)"></small></div>
                             <div class="rqp">
-                                <div aria-hidden="true"><template x-for="n in [0, 1, 2, 3]" :key="n"><i :class="n < o.at ? 'on' : n === o.at ? 'now' : ''"></i></template></div>
-                                <span x-text="line(o)"></span>
+                                <div aria-hidden="true"><template x-for="n in [0, 1, 2, 3]" :key="n"><i :class="n < row.at ? 'on' : n === row.at ? 'now' : ''"></i></template></div>
+                                <span x-text="line(row)"></span>
                             </div>
-                            <b class="otot" x-text="peso(o.total)"></b>
+                            <b class="otot" x-text="peso(row.total)"></b>
                             <svg class="ic go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg>
-                            <div class="rqf orp" x-show="o.can_report"><p>Eggs broken or missing?</p><a class="btn alt" :href="report(o)">Report a problem</a></div>
+                            <div class="rqf orp" x-show="row.can_report"><p>Eggs broken or missing?</p><a class="btn alt" :href="report(row)">Report a problem</a></div>
                         </li>
                     </template>
                     <template x-if="orders && !list.length">

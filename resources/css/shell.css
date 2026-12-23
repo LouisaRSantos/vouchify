@@ -1614,3 +1614,37 @@ dialog.inst .np > p { margin: 0.2rem 0 0.8rem; color: var(--mute); font-size: 0.
 /* a note box: the request screen's banners and the filing form's "What to fix" (moved from request.css, slice 33) */
 .say2 { background: light-dark(#ffe2dc, #6b1f1c); padding: 0.9rem 1.1rem; border-radius: 0.7rem; }
 .say2.ok { background: light-dark(#e3f1df, #1f3a24); }
+
+/* ---------- customer preview (docs/rules.md, Customer preview): the tester's banner and its menu row ---------- */
+#pv {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: 76rem;
+    padding: 0.5rem 0.5rem 0.5rem 0.85rem;
+    border: 1px solid #ff839180;
+    border-radius: 0.9rem;
+    background: light-dark(#fff0f2, #ff839126);
+    color: var(--ink);
+    font-size: 0.9rem;
+}
+
+.band.pvb { padding-bottom: 0; }
+#app:has(#main .band.hero) .band.pvb { padding-bottom: 1rem; } /* Home's hero has no space above it */
+#pv > .ic { flex: none; width: 1.2rem; height: 1.2rem; color: #e0566a; }
+#pv > span { flex: 1; min-width: 0; }
+
+#pv button {
+    flex: none;
+    min-height: 2.25rem;
+    padding: 0.25rem 0.9rem;
+    border-radius: 0.6rem;
+    background: #2b1a0d;
+    color: #fff;
+    font-weight: 600;
+}
+
+.prf.pv > span small { display: block; overflow: hidden; color: var(--mute); font-size: 0.75rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.prf.pv > span { min-width: 0; }
+.prf .sg button:disabled { opacity: 0.45; cursor: not-allowed; }
+.pv-err { margin: 0.25rem 0 0.4rem 0.6rem; color: #e0566a; font-size: 0.8rem; }

@@ -44,6 +44,10 @@ class Setting extends Model
         // the customer's Orders page (docs/rules.md, Orders): how long after an order ships Report a problem shows; off = no limit
         'report_window_on' => true,
         'report_window_days' => 7,
+        // customer preview (docs/rules.md, Customer preview): off until an admin turns it on; the tester account and the customer it shows
+        'preview_on' => false,
+        'preview_tester' => 'systembfpartner@bvapcloud.com',
+        'preview_customer' => '',
     ];
 
     protected $primaryKey = 'key';

@@ -356,6 +356,22 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     sidebar, so with four tabs a customer had no account menu (fixed); the phone card's table lost a column but not its footer (fixed).
     **Known:** a shipped order stays "On the way" and Delivered stays empty until 34c (the user's answer 2: fulfilled = sent out). The build's
     `Unexpected "}"` CSS warning was there before this slice.
+  - [x] 34p. Customer preview (asked 2026-12-23, before 34c): the tester account sees one real customer's orders, vouchers and requests
+    (`docs/rules.md`, Customer preview). **Part 1, server (done 2026-12-23):** `App\Support\Preview` (the session switch, checked against the
+    settings on every request), `POST /api/my/preview` (`MyPreviewController`, 3 queries on, 2 off), settings `preview_on`, `preview_tester`,
+    `preview_customer` (email clean), `/api/me` `preview` for the tester only; the My controllers (orders, vouchers, home, requests, request screen,
+    history, photos) read the previewed customer's id; no Report a problem and no Fix while previewing. No added query on any page.
+    Tests: `CustomerPreviewTest` 7; `SettingsTest` 16 -> 19 values; 727 pass, pint passes.
+    **Part 2, screens (done 2026-12-23):** the three settings on Settings, General (a new `email` field type in `setting-fields.blade.php`), the
+    Preview row in the account menu and the banner (`layouts/app.blade.php`, `shell.js` `previewSet`, `shell.css`); `docs/design.md`, Customer
+    preview. `SettingsTest` +1 (the email settings save); 728 pass, pint passes. Checked in headless Edge against a sandbox SQLite database (tester
+    plus a customer with 5 orders, 1 voucher, 2 requests): own data 1 order, On shows the 5 with the banner, no Report a problem, the returned
+    request with no Fix, Stop goes back; desktop and 390 px phone, dark and light, Settings both sizes; no console errors; real cache 20 files
+    before and after. `budget.log`: one `POST /api/my/preview` at 222 ms (3 queries), the first after the server started; the rest under 200 ms.
+    **Caught:** the banner first sat off the page's edges (now in a `.band`), and touched Home's hero (spacing added).
+    **Caught while the user tested (2026-12-23):** (1) a settings cache written before the preview keys existed made Save fail with
+    "Undefined array key": `SettingRules::all()` and `warm()` now treat a cache missing a key as stale (`SettingsTest` +1); (2) a 34b bug: clicking
+    an order opened an empty card, because the rows' `x-for="o in list"` hid the card's `o` (`this.o = …` set the row's): the loop is `row` now.
   - A list of the customer's orders (All, On the way, Delivered) with a four-step progress and total, and an order card (timeline, items, subtotal,
     voucher used, total, DR number). **Report a problem** on a delivered order opens the filing form with the DR and delivery date filled in.
   - Shopify gives only recent orders to this app (no `read_all_orders`, `docs/shopify.md`) and DR numbers come from BOS. Needs: where orders are read

@@ -36,8 +36,7 @@ class CacheWarmer
             }
         }
         // a deploy that adds a setting key finds the old cache without it: rebuild it then
-        if (! SettingRules::warm() || array_diff(SettingRules::KEYS, array_keys(SettingRules::all()))) {
-            SettingRules::forget();
+        if (! SettingRules::warm()) {
             SettingRules::all();
             $filled[] = 'settings';
         }

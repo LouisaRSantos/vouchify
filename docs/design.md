@@ -371,6 +371,13 @@ ships." Not shown until slice 34c: the DR number and a Delivered date (the Deliv
 The customer's phone bar has four tabs (Home, Orders, the File egg, Requests, Vouchers) and keeps the avatar in the top bar (`#app.metab` hides it
 only when a Me tab is there).
 
+## Customer preview (slice 34p)
+Only for the tester account (`docs/rules.md`, Customer preview). The account menu gets a **Preview** row under Sound: an eye icon, "Preview" with
+the preview customer's email under it ("No customer set in Settings" when empty, On disabled), and On / Off like Sound. While on, every page shows
+a coral banner above the page, in the page's own `.band` edges: eye, "Viewing **NAME**'s pages. Read only.", and a dark **Stop**. On, Off and
+Stop reload the page. The crack reveal still opens (it only shows). Settings, General: the switch "Customer preview", then "Tester account" and
+"Preview customer" as left-aligned email boxes (21rem wide on a desktop).
+
 ## The customer's Vouchers (slice 32a)
 `my-vouchers.blade.php` + `my-vouchers.js` + `my-vouchers.css`, a shell with no data (`GET /api/my/vouchers`); the coral ticket, the bar and the ticket grid are `vouchers.css`'s. The prototype's customer `vouchers()`: title "Vouchers" ("Codes you can use, and where you used the rest."), a summary card (big "₱29,310.00", "still usable out of ₱42,135.00 issued", a bar of the usable share, "60 ready to use" and "25 used, ₱12,825.00"), a search box only past 8 vouchers ("Search code or order"), **Ready to use** coral tickets (`.tk.cp`: "23 pcs, returned breakages", the amount, the code, and a **Copy code** stub that turns to "Copied" for 1.8 s with the toast "MAD000060 copied"), and a **Used** card listing "Order #1062" (or "Used" when Shopify gave no order), the date and code, and the amount. The server gives the newest 50 ready and 20 used tickets; under them "Showing 50 of 163" and **Show 50 more** (**Show 20 more** for Used) ask for a longer list, so nothing is out of reach (the user's choice). Nothing to use: "Nothing to use right now. The next approved request adds a voucher here."; no vouchers at all: a card "No vouchers yet" (no File button until slice 33); a search with no hit: "No vouchers match. Clear the search." A ticket opens nothing (the prototype's voucher drawer is staff only here); a phone shows one ticket a row. Left out: the egg picture and the crack reveal (slice 32c). The phone bar has no egg badge (slice 37 dropped by the user).
 

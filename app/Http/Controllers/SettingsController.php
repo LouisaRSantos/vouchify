@@ -166,6 +166,7 @@ class SettingsController extends Controller
             'bos_recheck_times' => 'Enter 1 to 6 times like 08:00.',
             'bos_recheck_days', 'invite_valid_days' => 'Enter a whole number of days, 1 to 60.',
             'report_window_days' => 'Enter a whole number of days, 1 to 365.',
+            'preview_tester', 'preview_customer' => 'Enter an email address, or leave it empty.',
             default => isset(SettingRules::RANGES[$key]) ? 'Enter a whole number, '.SettingRules::RANGES[$key][0].' to '.SettingRules::RANGES[$key][1].'.' : 'Choose on or off.',
         };
     }

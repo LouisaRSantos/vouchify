@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\VoucherRequest;
 use App\Support\Notifications;
+use App\Support\Preview;
+use App\Support\SettingRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -40,7 +42,11 @@ class MeController extends Controller
             // `file` (slice 33): the File page, for the phone egg and the File buttons; null when the Customer role may not file
             $file = Route::has('my.file') && $user->hasPermission('requests.add') ? route('my.file', [], false) : null;
 
-            return response()->json(['name' => $user->name, 'email' => $user->email, 'role' => 'Customer', 'pages' => $pages, 'find' => false, 'file' => $file, 'bell' => Notifications::enabled($user), 'counts' => (object) []]);
+            // the customer preview switch, only for the tester account while an admin has it on (docs/rules.md, Customer preview; no query)
+            $shown = Preview::of($user);
+            $preview = Preview::allowed($user) ? ['on' => $shown !== null, 'name' => $shown['name'] ?? null, 'email' => SettingRules::all()['preview_customer']] : null;
+
+            return response()->json(['name' => $user->name, 'email' => $user->email, 'role' => 'Customer', 'pages' => $pages, 'find' => false, 'file' => $file, 'bell' => Notifications::enabled($user), 'counts' => (object) [], 'preview' => $preview]);
         }
 
         $counts = [];

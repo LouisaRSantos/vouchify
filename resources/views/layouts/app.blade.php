@@ -80,6 +80,13 @@
             <i class="cnt" x-show="$store.bell.unread" x-text="$store.bell.unread > 9 ? '9+' : $store.bell.unread" aria-hidden="true"></i>
         </button>
     </div>
+    <div class="band pvb" x-show="me?.preview?.on" x-cloak>
+        <div id="pv" role="status">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.eye"/></svg>
+            <span>Viewing <b x-text="me?.preview?.name"></b>'s pages. Read only.</span>
+            <button type="button" @click="previewSet(false)">Stop</button>
+        </div>
+    </div>
     <main id="main" tabindex="-1">@yield('content')</main>
 
     {{-- Phone bar (820 px and under). The tabs and the egg are drawn from GET /api/me. --}}
@@ -147,6 +154,16 @@
                             <button type="button" @click="$store.bell.setSound(false)" :aria-pressed="!$store.bell.sound">Off</button>
                         </div>
                     </div>
+                    {{-- Customer preview (docs/rules.md): only the tester account gets me.preview --}}
+                    <div class="prf pv" x-show="me.preview">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.eye"/></svg>
+                        <span id="p-prev">Preview<small x-text="me.preview?.email || 'No customer set in Settings'"></small></span>
+                        <div class="sg" role="group" aria-labelledby="p-prev">
+                            <button type="button" @click="previewSet(true)" :disabled="!me.preview?.email" :aria-pressed="!!me.preview?.on">On</button>
+                            <button type="button" @click="previewSet(false)" :aria-pressed="!me.preview?.on">Off</button>
+                        </div>
+                    </div>
+                    <p class="pv-err" role="alert" x-show="pvErr" x-text="pvErr"></p>
                     {{-- Install on the phone (slice 36): the whole row is the button. Shown only where the browser can install. --}}
                     <template x-if="$store.install.kind">
                         <div>

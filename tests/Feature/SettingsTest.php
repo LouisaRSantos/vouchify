@@ -9,6 +9,7 @@ use App\Models\Role;
 use App\Models\Setting;
 use App\Models\SyncRun;
 use App\Models\User;
+use App\Support\SettingRules;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Database\Seeders\SettingSeeder;
 use Illuminate\Auth\SessionGuard;
@@ -50,6 +51,28 @@ class SettingsTest extends TestCase
         $this->as('logistics')->putJson('/api/settings/bos_recheck_days', ['value' => 3])->assertForbidden();
     }
 
+    public function test_the_preview_settings_save_an_email_or_nothing(): void
+    {
+        $admin = $this->as('admin');
+        $admin->getJson('/api/settings'); // warm
+
+        $admin->putJson('/api/settings/preview_customer', ['value' => 'not an email'])->assertStatus(422)->assertJsonPath('message', 'Enter an email address, or leave it empty.');
+        $this->assertMaxQueries(3, fn () => $admin->putJson('/api/settings/preview_customer', ['value' => 'Gabriel@Example.com'])->assertOk()->assertJsonPath('value', 'gabriel@example.com'));
+        $admin->putJson('/api/settings/preview_tester', ['value' => ''])->assertOk()->assertJsonPath('value', '');
+        $admin->putJson('/api/settings/preview_on', ['value' => true])->assertOk()->assertJsonPath('value', true);
+    }
+
+    public function test_a_cache_written_before_a_new_setting_existed_is_rebuilt_not_read_short(): void
+    {
+        $admin = $this->as('admin');
+        $admin->getJson('/api/settings'); // warm
+        Cache::forever('settings:editable', array_diff_key(SettingRules::all(), ['preview_customer' => 1])); // as before the deploy
+
+        $admin->putJson('/api/settings/preview_customer', ['value' => 'a@b.ph'])->assertStatus(409)->assertJsonPath('reload', true); // was a 500
+        $this->assertMaxQueries(3, fn () => $admin->getJson('/api/settings')->assertOk()->assertJsonPath('settings.preview_customer', ''));
+        $admin->putJson('/api/settings/preview_customer', ['value' => 'a@b.ph'])->assertOk()->assertJsonPath('value', 'a@b.ph');
+    }
+
     public function test_the_order_sync_minutes_save_within_15_to_1440_and_change_the_run_wording(): void
     {
         $admin = $this->as('admin');
@@ -65,12 +88,12 @@ class SettingsTest extends TestCase
         $this->assertSame(['Every 15 minutes', 'Every 2 hours', 'Every 90 minutes'], array_map(SettingsController::every(...), [15, 120, 90]));
     }
 
-    public function test_the_list_has_the_sixteen_values_and_costs_3_queries_cold_2_warm(): void
+    public function test_the_list_has_the_nineteen_values_and_costs_3_queries_cold_2_warm(): void
     {
         $admin = $this->as('admin');
         $r = $this->assertMaxQueries(3, fn () => $admin->getJson('/api/settings')->assertOk());
         $r->assertJsonPath('settings.auto_approve_limit', '0.00')->assertJsonPath('settings.bos_recheck_times', ['08:00', '13:00'])->assertJsonPath('can.edit', true);
-        $this->assertSame(16, count($r->json('settings')));
+        $this->assertSame(19, count($r->json('settings')));
         $this->assertArrayNotHasKey('returned_reminder_days', $r->json('settings'));
 
         $this->assertMaxQueries(2, fn () => $admin->getJson('/api/settings')->assertOk());

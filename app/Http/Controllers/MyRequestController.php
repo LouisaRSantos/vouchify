@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\IssueType;
+use App\Support\Preview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -27,7 +28,7 @@ class MyRequestController extends Controller
         // `!` is the escape character: SQLite's LIKE has no default one, so say so for both databases
         $like = '%'.strtr($q, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
         $mine = fn () => DB::table('voucher_requests as r')
-            ->where('r.customer_id', $request->user()->id)
+            ->where('r.customer_id', Preview::of($request->user())['id'] ?? $request->user()->id) // the tester's preview: another customer's, read only
             ->whereNull('r.deleted_at')
             ->where('r.source', '<>', 'import')
             ->when($q !== '', fn ($query) => $query->whereRaw("(r.ticket_no like ? escape '!' or r.dr_no like ? escape '!' or r.shopify_order_name like ? escape '!')", [$like, $like, $like]));

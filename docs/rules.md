@@ -417,6 +417,16 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Until the BOS API (Open) gives an order's DRs, Report a problem fills in the order number only ("We fill in the order number for you")
   and the customer types the DR.
 
+## Customer preview (user's decisions 2026-12-23)
+- One tester customer account (setting `preview_tester`, default `systembfpartner@bvapcloud.com`) can switch to see one real customer's
+  Orders, Vouchers and Requests (list, request screen, history, photos, Home), to check how the customer pages look with real data.
+  The admin sets it on Settings: `preview_on` (default off) and `preview_customer` (an email, or empty). No terminal is needed (cPanel).
+- Read only: every write (filing, Fix, photo upload) still acts as the tester's own account, so the previewed data cannot change.
+  While previewing there is no Report a problem and no Fix; the File egg still files for the tester's own account.
+- The switch lives in the tester's session. Turning `preview_on` off or changing either email in Settings drops it on the next page.
+- Each switch on and off is logged (`customer.preview_on`, `customer.preview_off`, with the previewed customer).
+- Nobody else, staff included, can switch.
+
 ## Open: do not decide these silently
 When a task touches one, stop and ask. Once answered, move the rule into a section above and delete it here.
 - **BOS API.** Endpoint, how it signs in, a sample response for one CRS number and for an order with two DRs.

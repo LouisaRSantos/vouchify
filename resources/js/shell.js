@@ -3,6 +3,7 @@ import { stopPulse } from './pulse.js';
 import { bell } from './bell.js';
 import { finder, lookup } from './find.js';
 import { install } from './install.js';
+import { call, say } from './http.js';
 import './scrollbar.js';
 
 /*
@@ -28,6 +29,7 @@ const icons = {
     settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5',
     logs: 'M12 7v5l3 2M12 3a9 9 0 1 0 .01 0',
     api: 'M8 8l-4 4 4 4M16 8l4 4-4 4M13.500 5l-3 14',
+    eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9a3 3 0 1 0 .01 0',
     exit: 'M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9.500',
     search: 'M11 4a7 7 0 1 0 .01 0M16 16l5 5',
     me: 'M12 4a4 4 0 1 0 .01 0M4 21c0-5 4-7 8-7s8 2 8 7',
@@ -156,6 +158,17 @@ Alpine.data('shell', () => ({
         m.className = 'menu';
         m.style.cssText = '';
         m.showModal();
+    },
+
+    pvErr: '',
+
+    /** The tester's customer preview switch (docs/rules.md, Customer preview): a full reload, so every part of the page swaps owner. */
+    async previewSet(on) {
+        if (!!this.me.preview?.on === on) return;
+        const r = await call('POST', '/api/my/preview', { on });
+        if (!r) return;
+        if (r.ok || r.data.reload) return location.reload();
+        this.pvErr = say(r);
     },
 
     async init() {

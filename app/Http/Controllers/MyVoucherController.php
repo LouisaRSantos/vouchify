@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\IssueType;
+use App\Support\Preview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -36,9 +37,10 @@ class MyVoucherController extends Controller
         $readyLimit = $limit('ready', self::READY);
         $usedLimit = $limit('used', self::USED);
 
+        $whose = Preview::of($request->user())['id'] ?? $request->user()->id; // the tester's customer preview: another customer's, read only
         $mine = fn () => DB::table('vouchers as v')
             ->join('voucher_requests as r', 'r.id', '=', 'v.request_id')
-            ->where('v.customer_id', $request->user()->id)
+            ->where('v.customer_id', $whose)
             ->whereIn('v.status', ['active', 'used'])
             ->whereNull('r.deleted_at');
 

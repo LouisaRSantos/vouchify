@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\IssueType;
 use App\Models\VoucherRequest;
+use App\Support\Preview;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,18 +40,25 @@ class MyRequestDetailController extends Controller
         'reopened' => ['We', 'We', 'reopened this request', 'reopened this request', false],
     ];
 
+    /** Whose requests show: the customer's own, or another customer's in the tester's preview (read only; docs/rules.md, Customer preview). */
+    private function whose(Request $request): int
+    {
+        return Preview::of($request->user())['id'] ?? $request->user()->id;
+    }
+
     /** The customer's visible requests, alias `r`. */
     private function mine(Request $request): Builder
     {
         return DB::table('voucher_requests as r')
-            ->where('r.customer_id', $request->user()->id)
+            ->where('r.customer_id', $this->whose($request))
             ->whereNull('r.deleted_at')
             ->where('r.source', '<>', 'import');
     }
 
     public function show(Request $request, int $id): JsonResponse
     {
-        $me = $request->user()->id;
+        $me = $this->whose($request);
+        $preview = $me !== $request->user()->id;
         $near = 'from voucher_requests where customer_id = ? and deleted_at is null and source <> \'import\'';
 
         $r = $this->mine($request)
@@ -79,7 +87,7 @@ class MyRequestDetailController extends Controller
             'stage' => $r->stage,
             'status' => VoucherRequest::STAGE_LABELS[$r->stage],
             'source' => $r->source,
-            'email' => $request->user()->email,
+            'email' => $preview ? Preview::of($request->user())['email'] : $request->user()->email,
             'specialist' => $r->specialist ? explode(' ', trim($r->specialist))[0] : null,
             'dr' => $r->dr_no,
             'order' => $r->shopify_order_name,
@@ -99,7 +107,7 @@ class MyRequestDetailController extends Controller
             // what the Fix form fills from (slice 33): the ids of the picked issue type and account specialist
             'issue_id' => $r->issue_type_id,
             'specialist_id' => $r->account_specialist_id,
-            'actions' => $r->stage === 'returned' && $request->user()->hasPermission('requests.edit') ? ['fix'] : [],
+            'actions' => ! $preview && $r->stage === 'returned' && $request->user()->hasPermission('requests.edit') ? ['fix'] : [], // never as the previewed customer
             'filed_at' => $r->created_at ? Carbon::parse($r->created_at)->toIso8601String() : null,
         ], 'nav' => ['newer' => $r->newer, 'older' => $r->older, 'pos' => (int) $r->pos, 'total' => (int) $r->total]]);
     }

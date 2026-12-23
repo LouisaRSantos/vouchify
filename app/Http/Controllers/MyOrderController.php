@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\IssueType;
+use App\Support\Preview;
 use App\Support\SettingRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Route;
  * GET /api/my/orders: 2 queries (auth, the orders), 3 on a cold settings cache. The orders are the local copy SyncShopifyOrders keeps:
  * nothing here calls Shopify. One statement brings each order with the request filed on it (the newest that is not closed) and the
  * Vouchify codes used on it. A customer with no Shopify ID has no orders (1 query). Cancelled orders are left out.
+ * The tester's customer preview (`Preview::of`) swaps in another customer's orders, with no Report a problem.
  * Steps: Placed, Packed (paid), On the way (fulfilled), Delivered (the BOS date of its DR, slice 34c: never yet).
  */
 class MyOrderController extends Controller
@@ -25,30 +27,33 @@ class MyOrderController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $me = $request->user();
-        if ($me->shopify_customer_id === null) {
+        $preview = Preview::of($me); // the tester's customer preview: another customer's orders, read only (no query)
+        $customerId = $preview['id'] ?? $me->id;
+        $shopifyId = $preview ? $preview['shopify'] : $me->shopify_customer_id;
+        if ($shopifyId === null) {
             return response()->json(['orders' => []]);
         }
 
         // the request on each order: the newest of the customer's own that is not closed (the prototype's reqOf)
         $open = DB::table('voucher_requests')->selectRaw('shopify_order_name, max(id) as rid')
-            ->where('customer_id', $me->id)->whereNull('deleted_at')->where('source', '<>', 'import')
+            ->where('customer_id', $customerId)->whereNull('deleted_at')->where('source', '<>', 'import')
             ->whereNotIn('stage', ['rejected', 'covered'])->whereNotNull('shopify_order_name')->groupBy('shopify_order_name');
 
         $rows = DB::table('orders as o')
             ->leftJoinSub($open, 'x', 'x.shopify_order_name', '=', 'o.name')
             ->leftJoin('voucher_requests as r', 'r.id', '=', 'x.rid')
-            ->where('o.shopify_customer_id', $me->shopify_customer_id)
+            ->where('o.shopify_customer_id', $shopifyId)
             ->whereNull('o.cancelled_at')
             ->orderByDesc('o.placed_at')
             ->limit(self::MAX)
             ->select(['o.name', 'o.placed_at', 'o.financial_status', 'o.fulfilled_at', 'o.subtotal', 'o.discounts', 'o.total', 'o.items',
                 'r.id as rid', 'r.ticket_no', 'r.stage', 'r.pcs_claimed', 'r.issue_type_id'])
-            ->selectRaw('(select group_concat(v.code) from vouchers v where v.customer_id = ? and v.used_order_name = o.name) as codes', [$me->id])
+            ->selectRaw('(select group_concat(v.code) from vouchers v where v.customer_id = ? and v.used_order_name = o.name) as codes', [$customerId])
             ->get();
 
         $set = SettingRules::all();
         $since = $set['report_window_on'] ? now()->subDays($set['report_window_days']) : null;
-        $canFile = Route::has('my.file') && $me->hasPermission('requests.add');
+        $canFile = ! $preview && Route::has('my.file') && $me->hasPermission('requests.add'); // never as the previewed customer
         $types = $rows->contains(fn ($o) => $o->rid) ? array_column(IssueType::cached(), 'name', 'id') : []; // only when a request shows
 
         return response()->json(['orders' => $rows->map(fn ($o) => self::row($o, $types, $canFile, $since))->values()]);

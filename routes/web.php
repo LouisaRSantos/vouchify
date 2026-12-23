@@ -16,6 +16,7 @@ use App\Http\Controllers\MeController;
 use App\Http\Controllers\MyFileController;
 use App\Http\Controllers\MyHomeController;
 use App\Http\Controllers\MyOrderController;
+use App\Http\Controllers\MyPreviewController;
 use App\Http\Controllers\MyRequestController;
 use App\Http\Controllers\MyRequestDetailController;
 use App\Http\Controllers\MyVoucherController;
@@ -116,6 +117,8 @@ Route::middleware(['auth:customer', 'active', 'no-store'])->get('/api/my/home', 
 Route::middleware(['auth:customer', 'active', 'no-store'])->group(function () {
     Route::view('/my-orders', 'my-orders')->name('my.orders');
     Route::get('/api/my/orders', MyOrderController::class);
+    // the tester account's customer preview switch (docs/rules.md, Customer preview); the controller lets only that one account through
+    Route::post('/api/my/preview', MyPreviewController::class)->middleware('throttle:20,1');
 });
 
 // The customer's own vouchers (slice 32a): its own group, because it needs vouchers.view, not requests.view.

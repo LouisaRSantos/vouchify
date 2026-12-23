@@ -29,11 +29,14 @@ const fields = [
     { key: 'orders_sync_minutes', sec: 'jobs', type: 'number', unit: 'minutes', label: 'Sync Shopify orders every', help: 'How long the order sync waits between runs (15 to 1440, a day). Shopify keeps about 60 days of orders, so a sync left off longer than that leaves a gap.' },
     { key: 'report_window_on', sec: 'general', type: 'switch', label: 'Limit when customers can report a problem', help: 'On: "Report a problem" shows on an order only for the days below after it ships. Off: no time limit. Customers can still file from the File button at any time.' },
     { key: 'report_window_days', sec: 'general', type: 'number', unit: 'days', label: 'Report a problem shows for', help: 'Days after an order ships (1 to 365). Used only while the limit is on.' },
+    { key: 'preview_on', sec: 'general', type: 'switch', label: 'Customer preview', help: 'On: the tester account below can switch, from its account menu, to see the preview customer\'s orders, vouchers and requests, read only. Off: nobody can.' },
+    { key: 'preview_tester', sec: 'general', type: 'email', label: 'Tester account', help: 'The customer account that may preview (its sign-in email). Leave empty for none.' },
+    { key: 'preview_customer', sec: 'general', type: 'email', label: 'Preview customer', help: 'The real customer whose pages the tester sees (their email). A change ends a preview that is open.' },
     { key: 'notifications_poll_seconds', sec: 'general', type: 'number', unit: 'seconds', label: 'Look for new notifications every', help: 'How often every open screen checks the bell (15 to 600). A change reaches open screens on their next check.' },
 ];
 
 // which section a changed value belongs to (for the dot on the section list)
-const home = { report_window_on: 'general', report_window_days: 'general', sheet_sync_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
+const home = { preview_on: 'general', preview_tester: 'general', preview_customer: 'general', report_window_on: 'general', report_window_days: 'general', sheet_sync_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
 
 // a plain copy: the page's reactive objects cannot go through structuredClone
 const clone = (v) => JSON.parse(JSON.stringify(v));
