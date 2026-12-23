@@ -287,6 +287,8 @@ export function createEgg(cv) {
         const d = Math.min(0.05, (t - last) / 1e3 || 0);
         last = t;
         const v = show;
+        // the stage has no size yet (the dialog opened as Home was starting, slice 35's #crack): fit() runs again once it has one
+        if (!v.a) return void (still || (raf = requestAnimationFrame(reveal)));
         const st = still ? (v.t = 9) : (v.t += d);
         ph += d;
         rx += (py * 0.12 - rx) * 0.07;

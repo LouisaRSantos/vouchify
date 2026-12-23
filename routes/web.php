@@ -71,6 +71,10 @@ Route::middleware(['auth:web,customer', 'active', 'no-store'])->group(function (
     Route::get('/home', HomeController::class)->name('home');
     Route::get('/api/me', MeController::class);
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
+    // the bell (slices 27a, 35): the list, polled on the Settings interval, and the read marker. Who hears what is decided by
+    // permission in App\Support\Notifications (no requests.view: an empty list and no events query), so staff and customers share it.
+    Route::get('/api/notifications', [NotificationController::class, 'index']);
+    Route::post('/api/notifications/read', [NotificationController::class, 'read']);
 });
 
 // The customer's own pages (slice 31a): the customer guard only, so staff reach none of them. Each route checks the Customer role's permission.
@@ -214,9 +218,6 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::view('/requests', 'requests')->name('requests.index');
         Route::view('/requests/{id}', 'request')->whereNumber('id')->name('requests.show');
         Route::get('/api/pulse', PulseController::class); // the live-update stamp, polled every 30 s
-        // the bell (slice 27a): the list, polled on the Settings interval, and the read marker
-        Route::get('/api/notifications', [NotificationController::class, 'index']);
-        Route::post('/api/notifications/read', [NotificationController::class, 'read']);
         Route::get('/api/requests', [RequestController::class, 'index']);
         Route::get('/api/requests/find', RequestFindController::class); // Find, the phone egg and page search (slice 29)
         Route::get('/api/requests/{id}', [RequestDetailController::class, 'show'])->whereNumber('id');

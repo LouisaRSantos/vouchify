@@ -23,6 +23,10 @@ export const ICONS = {
     reasons: 'M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3',
     peso: 'M8 20V5h5a4 4 0 0 1 0 8H8M5 7.800h14M5 10.500h14',
     bolt: 'M13 3 5 13.500h6L10 21l8.500-10.500H12z',
+    // the customer's (slice 35), from the prototype
+    as: 'M12 3l7 3v6c0 5-4 8-7 9-3-1-7-4-7-9V6zM9 12l2 2 4-4',
+    bag: 'M6 8h12l1 12H5zM9 10V7a3 3 0 0 1 6 0v3',
+    vouchers: 'M4.500 6.500h15A1.500 1.500 0 0 1 21 8v1.800a2.250 2.250 0 0 0 0 4.400V16a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 16v-1.800a2.250 2.250 0 0 0 0-4.400V8a1.500 1.500 0 0 1 1.500-1.500zM14.500 7v1.500M14.500 11v2M14.500 15.500V17',
     x: 'M6 6l12 12M18 6 6 18',
 };
 
@@ -168,6 +172,9 @@ export const bell = {
         }
         call('POST', '/api/notifications/read', { id: n.id });
         document.getElementById('notes-dlg')?.close();
+        // a customer's notice (slice 35) carries `action`: crack opens Home's reveal (a `crack` event on Home, /home#crack elsewhere), open their own request screen
+        if (n.action === 'crack') return dispatchEvent(location.pathname === '/home' ? new CustomEvent('crack') : new CustomEvent('go', { detail: '/home#crack' }));
+        if (n.action) return dispatchEvent(new CustomEvent('go', { detail: `/my-requests/${n.request_id}` }));
         const pop = document.querySelector('dialog.rqm') && document.getElementById('app').classList.contains('side');
         dispatchEvent(pop ? new CustomEvent('rq-open', { detail: n.request_id }) : new CustomEvent('go', { detail: `/requests/${n.request_id}` }));
     },

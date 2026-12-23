@@ -248,7 +248,7 @@ class CustomerAuthTest extends TestCase
 
         $this->assertMaxQueries(1, fn () => $this->signedIn($c)->get('/home'))->assertOk()->assertSee('customerHome', false);
         $this->assertMaxQueries(1, fn () => $this->signedIn($c)->getJson('/api/me'))->assertOk()
-            ->assertJson(['name' => 'MARIA SANTOS', 'role' => 'Customer', 'find' => false, 'bell' => false])
+            ->assertJson(['name' => 'MARIA SANTOS', 'role' => 'Customer', 'find' => false, 'bell' => true])
             ->assertJsonPath('pages.0.key', 'home')->assertJsonPath('pages.1.key', 'requests')
             ->assertJsonMissingPath('password');
     }
@@ -257,7 +257,8 @@ class CustomerAuthTest extends TestCase
     {
         $c = $this->customer();
 
-        foreach (['/api/requests', '/api/vouchers', '/api/customers', '/api/pulse', '/api/notifications', '/api/users', '/api/settings', '/api/dashboard'] as $url) {
+        // not /api/notifications: the bell is shared since slice 35 (NotificationTest checks a customer hears only their own)
+        foreach (['/api/requests', '/api/vouchers', '/api/customers', '/api/pulse', '/api/users', '/api/settings', '/api/dashboard'] as $url) {
             $this->signedIn($c)->getJson($url)->assertUnauthorized();
         }
         foreach (['/requests', '/vouchers', '/users', '/settings'] as $url) {

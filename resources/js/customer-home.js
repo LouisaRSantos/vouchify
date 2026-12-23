@@ -5,7 +5,7 @@ import './reveal.js';
 /*
  * The customer Home, the egg wallet (slice 32b). The Blade page carries no data; this reads GET /api/my/home (the voucher totals, the open
  * requests, the latest used vouchers) once. Loaded before shell.js (see the @push in customer-home.blade.php): components must exist
- * before Alpine starts. No live polling: the customer bell is slice 35. The hero's four states follow the prototype's wallet().
+ * before Alpine starts. No live polling; the customer bell (slice 35) sends #crack here. The hero's four states follow the prototype's wallet().
  */
 const DAY = 864e5;
 
@@ -21,8 +21,20 @@ Alpine.data('customerHome', () => ({
             return;
         }
         this.data = r.data;
+        // the bell's "Your voucher is ready" (slice 35): from another page it lands here as /home#crack, on Home it sends a `crack` event
+        // (never a hash change: that fires popstate, and the shell would reload Home under the open dialog). Opens if there is still something to crack.
+        this.crack = () => this.ready && this.$store.reveal.open(this.ready);
+        if (location.hash === '#crack') {
+            history.replaceState(null, '', location.pathname);
+            this.crack();
+        }
+        addEventListener('crack', this.crack);
         // the 3D egg for the reveal, when the browser is idle (building it takes a moment): nothing to crack, nothing to load
         if (this.ready) (window.requestIdleCallback ?? ((f) => setTimeout(f, 800)))(() => this.$store.reveal.warm(), { timeout: 2500 });
+    },
+
+    destroy() {
+        removeEventListener('crack', this.crack); // an in-place page swap leaves Home
     },
 
     // the counts, 0 while loading or when the Customer role may not see vouchers

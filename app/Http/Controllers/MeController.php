@@ -21,7 +21,7 @@ class MeController extends Controller
     {
         $user = $request->user();
 
-        // a customer (slices 30a, 31a): their own pages, no Find, no bell yet; 1 query (auth)
+        // a customer (slices 30a, 31a): their own pages, no Find, the bell when the Customer role may see requests (slice 35, no query); 1 query (auth)
         $pages = [];
         foreach (config($user instanceof Customer ? 'pages.customer' : 'pages.pages') as $page) {
             if (! Route::has($page['route'])) {
@@ -37,7 +37,7 @@ class MeController extends Controller
         }
 
         if ($user instanceof Customer) {
-            return response()->json(['name' => $user->name, 'email' => $user->email, 'role' => 'Customer', 'pages' => $pages, 'find' => false, 'bell' => false, 'counts' => (object) []]);
+            return response()->json(['name' => $user->name, 'email' => $user->email, 'role' => 'Customer', 'pages' => $pages, 'find' => false, 'bell' => Notifications::enabled($user), 'counts' => (object) []]);
         }
 
         $counts = [];

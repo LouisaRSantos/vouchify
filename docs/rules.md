@@ -212,7 +212,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   Account Specialist hears only their own requests and the unassigned RA ones). Never one about the person's own action (`actor_type = staff` and `actor_id` = them),
   newest 20, from the last 6 days (`App\Support\Notifications`). Who hears what is decided there by permission, never by role name: the **Account Specialist list**
   is for someone who holds `requests.view` and `requests.endorse` but not `requests.every`; the **Logistics list** (27b) is for `requests.view`, `requests.approve` and `requests.every` but not
-  `requests.endorse`; the **Admin list** (27c) is for `endorse` and `every`; customers (35) have no bell until their list is added. `/api/me` `bell` says whether a person has one.
+  `requests.endorse`; the **Admin list** (27c) is for `endorse` and `every`; the **customer list** (35) is for a signed-in customer while the Customer role holds `requests.view`. `/api/me` `bell` says whether a person has one.
   Someone who holds `requests.every` hears every request; anyone else only their own.
 - The Account Specialist hears: `filed` ("New request from NAME", or "New from RA: NAME" for an RA request), `fixed` ("NAME fixed RTV-..."), `sent_back` ("Logistics
   returned RTV-...", with the remarks), `approved` by a person ("RTV-... was approved", with the amount) and `approved` by the system ("was auto validated"). Not endorsements,
@@ -221,7 +221,13 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `filed` (sent back) or `returned` = "RTV-... went back for a fix"; `rejected` or `covered` = not shown (nothing is left to do). Only the latest endorsement of a request counts, so a request sent back and
   endorsed again is one notice. It does not hear filings, RA starts, fixes or approvals.
 - The Admin (27c, user's decisions 2026-12-22) hears the union of the two lists over every request: `filed` (not RA), `fixed`, `sent_back`, and `endorsed` while the request is still endorsed ("Ready for a DR check") or was sent back ("went back for a fix"). Not RA starts, not `approved` (a person's or the system's), not an endorsement approved since (the Dashboard shows approvals), not a closed request, not its own actions; latest endorsement per request. The first build is as `progress.md` proposed; if real traffic makes it too noisy, ask the user before narrowing it.
-- Stored: only what a person has read, on their `users` row (`notes_read_at`: everything up to then; `notes_read_ids`: single ones opened, the newest 50). A person who
+- A customer (35, user's decisions 2026-12-23) hears only their own requests (not deleted, not `source = import`), never their own action (`actor_type = customer`):
+  `filed` by staff or RA "We started RTV-... for you"; `returned` "needs a fix" (the remarks) while still returned, else "was returned to you"; `endorsed`, latest per request,
+  "passed the first check" (the detail follows the stage); `code_created` "Your ₱X voucher is ready" with the **crack** action while the voucher is not used; `code_used`
+  "Voucher used on order ..." (amount and code); `rejected` "was closed" (the reason) and `covered` "was closed" ("Another request covers this delivery.": a cover sends no email,
+  and its note, which names the other request, never leaves). Not `approved` (the code follows), fixes, send-backs, BOS checks, emails, code failures, imports.
+  The two routes are shared by staff and customers (`auth:web,customer`); who hears what is still decided only in `Notifications`.
+- Stored: only what a person has read, on their `users` row (a customer: their `customers` row, the same two columns) (`notes_read_at`: everything up to then; `notes_read_ids`: single ones opened, the newest 50). A person who
   never read anything has the last 6 days unread. `POST /api/notifications/read` takes `{all: true}` or `{id}`; the id is only an event number in that person's own marker,
   so it is not checked against the events (it costs nothing and can only change their own bell).
 - **Live updates by polling** (no push: the hosting has no daemon). `bell.js` calls `GET /api/notifications` when the shell starts and then every `notifications_poll_seconds`

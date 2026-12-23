@@ -9,6 +9,7 @@ use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\VoucherRequest;
+use App\Support\CacheWarmer;
 use Database\Seeders\IssueTypeSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Auth\SessionGuard;
@@ -340,5 +341,131 @@ class NotificationTest extends TestCase
     {
         $this->getJson('/api/notifications')->assertUnauthorized();
         $this->postJson('/api/notifications/read', ['all' => true])->assertUnauthorized();
+    }
+
+    // ---------- the customer's bell (slice 35) ----------
+
+    private function cust(string $email = 'maria@example.com'): Customer
+    {
+        $c = Customer::where('email', $email)->first() ?? new Customer;
+        $c->forceFill(['email' => $email, 'name' => 'MARIA SANTOS', 'shopify_customer_id' => 'S'.$email, 'is_active' => true, 'password' => 'secret-pass-1'])->save();
+
+        return $c;
+    }
+
+    private function asCustomer(Customer $c): static
+    {
+        app('auth')->forgetGuards();
+        CacheWarmer::run();
+
+        return $this->withSession(['login_customer_'.sha1(SessionGuard::class) => $c->id]);
+    }
+
+    private function ofCustomer(Customer $c, array $over = []): VoucherRequest
+    {
+        return $this->make(null, ['customer_id' => $c->id, ...$over]);
+    }
+
+    private function voucherFor(VoucherRequest $r, array $v = []): void
+    {
+        DB::table('vouchers')->insert(['request_id' => $r->id, 'customer_id' => $r->customer_id, 'dr_no' => $r->dr_no, 'code' => "MAD00000{$r->id}",
+            'amount' => '1240.50', 'status' => 'active', 'created_at' => now(), 'updated_at' => now(), ...$v]);
+    }
+
+    public function test_a_customer_hears_its_own_requests_in_its_own_words_in_2_queries(): void
+    {
+        $c = $this->cust();
+        $as = $this->user('account_specialist')->id;
+        $lg = $this->user('logistics')->id;
+
+        $this->event($a = $this->ofCustomer($c), 'filed', 'staff', $as);                                             // started for them
+        $this->event($this->ofCustomer($c, ['stage' => 'returned']), 'returned', 'staff', $as, 'Add a photo of the tray.');
+        $this->event($this->ofCustomer($c), 'returned', 'staff', $as, 'Old remarks');                                // fixed since
+        $this->event($this->ofCustomer($c, ['stage' => 'endorsed']), 'endorsed', 'staff', $as);
+        $this->event($this->ofCustomer($c, ['stage' => 'issued']), 'endorsed', 'staff', $as);
+        $this->event($this->ofCustomer($c, ['stage' => 'filed']), 'endorsed', 'staff', $as);                         // sent back since
+        $this->voucherFor($v = $this->ofCustomer($c, ['stage' => 'issued']));
+        $this->event($v, 'code_created', 'system');
+        $this->voucherFor($u = $this->ofCustomer($c, ['stage' => 'used']), ['status' => 'used', 'used_order_name' => '#1062']);
+        $this->event($u, 'code_created', 'system');
+        $this->event($u, 'code_used', 'system', null, null, ['code' => $code = "MAD00000{$u->id}", 'amount' => '1240.50', 'order' => '#1062']);
+        $this->event($this->ofCustomer($c, ['stage' => 'rejected']), 'rejected', 'staff', $lg, 'We cannot find this delivery record.');
+        $this->event($this->ofCustomer($c, ['stage' => 'covered']), 'covered', 'system', null, 'Covered by RTV-OTHER: same DR.');
+
+        $me = $this->asCustomer($c);
+        $items = $this->assertMaxQueries(2, fn () => $me->getJson('/api/notifications')->assertOk()->assertJsonPath('unread', 11)->json('items'));
+        $t = fn (int $i) => VoucherRequest::find($items[$i]['request_id'])->ticket_no;
+
+        $this->assertSame([
+            "{$t(0)} was closed", "{$t(1)} was closed", 'Voucher used on order #1062', 'Your ₱1,240.50 voucher is ready', 'Your ₱1,240.50 voucher is ready',
+            "{$t(5)} passed the first check", "{$t(6)} passed the first check", "{$t(7)} passed the first check",
+            "{$t(8)} was returned to you", "{$t(9)} needs a fix", "We started {$t(10)} for you",
+        ], array_column(array_slice($items, 0, 11), 'title'));
+        $this->assertSame([
+            'Another request covers this delivery.', 'We cannot find this delivery record.', "₱1,240.50, {$code}", 'You’ve used this one.', 'Crack your egg to get the code.',
+            'It needs another look before Logistics.', 'Logistics approved it too.', 'Logistics is checking the delivery record.',
+            'You’ve already sent it again.', 'Add a photo of the tray.', "5 pcs, wrong sku delivered on {$a->dr_no}. Nothing for you to do.",
+        ], array_column(array_slice($items, 0, 11), 'sub'));
+        $this->assertSame(['open', 'open', 'open', 'open', 'crack', 'open', 'open', 'open', 'open', 'open', 'open'], array_column(array_slice($items, 0, 11), 'action'));
+        $this->assertSame(['', 'w', '', 'g', 'g', '', '', '', '', 'w', ''], array_column(array_slice($items, 0, 11), 'tone'));
+        // nothing from BOS or staff: only these keys, and no internal note (the cover's note names another request)
+        $this->assertSame(['id', 'request_id', 'at', 'unread', 'tone', 'icon', 'title', 'sub', 'action'], array_keys($items[0]));
+        $this->assertStringNotContainsString('RTV-OTHER', json_encode($items));
+    }
+
+    public function test_a_customer_hears_nothing_of_others_imports_deletions_its_own_actions_or_staff_only_events(): void
+    {
+        $c = $this->cust();
+        $other = $this->cust('juan@example.com');
+        $as = $this->user('account_specialist')->id;
+        $mine = $this->ofCustomer($c);
+
+        $this->event($this->ofCustomer($other), 'filed', 'staff', $as);                          // another customer's
+        $this->event($this->ofCustomer($c, ['source' => 'import']), 'filed', 'system');          // imported
+        $gone = $this->ofCustomer($c);
+        $this->event($gone, 'filed', 'staff', $as);
+        $gone->delete();                                                                         // deleted
+        $this->event($mine, 'filed', 'customer', $c->id);                                        // its own filing (slice 33)
+        $this->event($mine, 'fixed', 'customer', $c->id);                                        // its own fix
+        foreach (['approved', 'fixed', 'sent_back', 'erp_checked', 'emailed', 'code_failed', 'reopened', 'imported'] as $quiet) {
+            $this->event($mine, $quiet, 'staff', $as);
+        }
+        $this->event($mine, 'endorsed', 'staff', $as);
+        $this->event($mine, 'endorsed', 'staff', $as);                                           // endorsed again: one notice
+
+        $items = $this->asCustomer($c)->getJson('/api/notifications')->assertOk()->json('items');
+        $this->assertSame(["{$mine->ticket_no} passed the first check"], array_column($items, 'title'));
+    }
+
+    public function test_a_customer_marks_read_on_its_own_row_in_2_queries(): void
+    {
+        $c = $this->cust();
+        $staff = $this->user('account_specialist');
+        $one = $this->event($r = $this->ofCustomer($c), 'filed', 'staff', $staff->id);
+        $this->event($r, 'returned', 'staff', $staff->id, 'Fix it.');
+
+        $me = $this->asCustomer($c);
+        $this->assertMaxQueries(2, fn () => $me->postJson('/api/notifications/read', ['id' => $one])->assertOk());
+        $this->assertSame([$one], json_decode(DB::table('customers')->where('id', $c->id)->value('notes_read_ids'), true));
+        $this->assertSame(1, $this->asCustomer($c)->getJson('/api/notifications')->json('unread'));
+
+        $this->assertMaxQueries(2, fn () => $this->asCustomer($c)->postJson('/api/notifications/read', ['all' => true])->assertOk());
+        $this->assertNotNull(DB::table('customers')->where('id', $c->id)->value('notes_read_at'));
+        $this->assertSame(0, $this->asCustomer($c)->getJson('/api/notifications')->json('unread'));
+        $this->assertNull(DB::table('users')->where('id', $staff->id)->value('notes_read_at')); // a customer id never touches `users`
+    }
+
+    public function test_a_customer_has_a_bell_while_the_customer_role_may_see_requests(): void
+    {
+        $c = $this->cust();
+        $this->event($this->ofCustomer($c), 'filed', 'staff', $this->user('account_specialist')->id);
+        $this->assertTrue($this->asCustomer($c)->getJson('/api/me')->json('bell'));
+
+        DB::table('role_permissions')->where('role_id', Role::customerId())
+            ->whereIn('permission_id', DB::table('permissions')->where('code', 'requests.view')->pluck('id'))->delete();
+        Role::forgetCache();
+        $me = $this->asCustomer($c);
+        $this->assertFalse($me->getJson('/api/me')->json('bell'));
+        $this->assertMaxQueries(1, fn () => $this->asCustomer($c)->getJson('/api/notifications')->assertOk()->assertJsonPath('items', [])); // no events query
     }
 }

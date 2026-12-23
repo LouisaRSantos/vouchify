@@ -2,9 +2,11 @@
 
 namespace App\Support;
 
+use App\Models\Customer;
 use App\Models\User;
 use App\Models\VoucherRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +22,9 @@ class Notifications
 
     private const KEEP_IDS = 50;
 
+    /** What a customer hears (slice 35). `approved` is left out: `code_created` follows it, and only then is there a code to crack. */
+    private const CUSTOMER = ['filed', 'returned', 'endorsed', 'code_created', 'code_used', 'rejected', 'covered'];
+
     /**
      * The event actions this person hears, or [] when they have no bell. By permission, never by role name:
      *  - endorse, not every: an account specialist (27a), who sees only their own requests;
@@ -28,11 +33,14 @@ class Notifications
      *
      * @return list<string>
      */
-    public static function kinds(User $user): array
+    public static function kinds(User|Customer $user): array
     {
         $can = fn (string $code) => $user->hasPermission($code);
         if (! $can('requests.view')) {
             return [];
+        }
+        if ($user instanceof Customer) { // slice 35: the Customer role's permission decides, never the role name
+            return self::CUSTOMER;
         }
         if ($can('requests.endorse') && ! $can('requests.every')) {
             return ['filed', 'fixed', 'sent_back', 'approved'];
@@ -47,7 +55,7 @@ class Notifications
         return [];
     }
 
-    public static function enabled(User $user): bool
+    public static function enabled(User|Customer $user): bool
     {
         return self::kinds($user) !== [];
     }
@@ -57,7 +65,7 @@ class Notifications
      *
      * @return array{items: list<array<string, mixed>>, unread: int}
      */
-    public static function list(User $user): array
+    public static function list(User|Customer $user): array
     {
         $kinds = self::kinds($user);
         if (! $kinds) {
@@ -68,7 +76,7 @@ class Notifications
         $readAt = $user->notes_read_at ? Carbon::parse($user->notes_read_at) : null;
         $readIds = array_map('intval', json_decode($user->notes_read_ids ?? '[]', true) ?: []);
 
-        $rows = DB::table('request_events as e')
+        $rows = $user instanceof Customer ? self::customerRows($user, $cutoff) : DB::table('request_events as e')
             ->join('voucher_requests as r', 'r.id', '=', 'e.request_id')
             ->join('customers as c', 'c.id', '=', 'r.customer_id')
             ->join('issue_types as it', 'it.id', '=', 'r.issue_type_id')
@@ -99,7 +107,7 @@ class Notifications
                 'request_id' => (int) $e->request_id,
                 'at' => $at->toIso8601String(),
                 'unread' => $at->gt($readAt ?? $cutoff) && ! in_array((int) $e->id, $readIds, true),
-                ...self::words($e),
+                ...($user instanceof Customer ? self::customerWords($e) : self::words($e)),
             ];
         }
 
@@ -107,13 +115,68 @@ class Notifications
     }
 
     /** Mark everything read, or one event. Returns nothing: the screen already knows. 1 query. */
-    public static function markRead(User $user, ?int $id): void
+    public static function markRead(User|Customer $user, ?int $id): void
     {
         $ids = array_map('intval', json_decode($user->notes_read_ids ?? '[]', true) ?: []);
 
-        DB::table('users')->where('id', $user->id)->update($id === null
+        DB::table($user->getTable())->where('id', $user->id)->update($id === null
             ? ['notes_read_at' => now(), 'notes_read_ids' => null]
             : ['notes_read_ids' => json_encode(array_slice(array_values(array_unique([...$ids, $id])), -self::KEEP_IDS))]);
+    }
+
+    /**
+     * A customer's notifications (slice 35), one query: their own requests (not deleted, not imported), never their own action,
+     * the latest endorsement only. The voucher is joined for the amount, its status and the order. Nothing from BOS or staff leaves.
+     */
+    private static function customerRows(Customer $c, Carbon $cutoff): Collection
+    {
+        return DB::table('request_events as e')
+            ->join('voucher_requests as r', 'r.id', '=', 'e.request_id')
+            ->join('issue_types as it', 'it.id', '=', 'r.issue_type_id')
+            ->leftJoin('vouchers as v', 'v.request_id', '=', 'r.id')
+            ->where('r.customer_id', $c->id)
+            ->whereNull('r.deleted_at')
+            ->where('r.source', '<>', 'import')
+            ->where('e.created_at', '>=', $cutoff)
+            ->whereIn('e.action', self::CUSTOMER)
+            ->whereRaw("not (e.actor_type = 'customer' and e.actor_id = ?)", [$c->id])
+            ->whereRaw("(e.action != 'endorsed' or e.id = (select max(x.id) from request_events x where x.request_id = e.request_id and x.action = 'endorsed'))")
+            ->orderByDesc('e.id')
+            ->limit(self::LIMIT)
+            ->get(['e.id', 'e.action', 'e.note', 'e.meta', 'e.created_at', 'r.id as request_id', 'r.ticket_no', 'r.pcs_claimed', 'r.dr_no', 'r.stage',
+                'it.name as issue', 'v.amount', 'v.status as voucher', 'v.used_order_name', 'v.code']);
+    }
+
+    /**
+     * The customer's words (slice 35, the prototype's customer branch of notes()). `action` is open (the request) or crack (Home's reveal).
+     *
+     * @return array{tone: string, icon: string, title: string, sub: string, action: string}
+     */
+    private static function customerWords(object $e): array
+    {
+        $t = $e->ticket_no;
+        $peso = fn ($v) => '₱'.number_format((float) $v, 2); // display only; the amount stays a string everywhere else
+        $meta = json_decode($e->meta ?? 'null', true) ?? [];
+        $open = fn (string $tone, string $icon, string $title, string $sub) => compact('tone', 'icon', 'title', 'sub') + ['action' => 'open'];
+
+        return match ($e->action) {
+            'filed' => $open('', 'requests', "We started {$t} for you", "{$e->pcs_claimed} pcs, ".mb_strtolower($e->issue)." on {$e->dr_no}. Nothing for you to do."),
+            'returned' => $e->stage === 'returned'
+                ? $open('w', 'reasons', "{$t} needs a fix", $e->note ?: 'Open it to see what to change.')
+                : $open('', 'reasons', "{$t} was returned to you", 'You’ve already sent it again.'),
+            'endorsed' => $open('', 'as', "{$t} passed the first check", match ($e->stage) {
+                'endorsed' => 'Logistics is checking the delivery record.',
+                'approved', 'issued', 'used' => 'Logistics approved it too.',
+                default => 'It needs another look before Logistics.',
+            }),
+            'code_created' => $e->voucher === 'used'
+                ? $open('g', 'vouchers', 'Your '.$peso($e->amount).' voucher is ready', 'You’ve used this one.')
+                : ['tone' => 'g', 'icon' => 'vouchers', 'title' => 'Your '.$peso($e->amount).' voucher is ready', 'sub' => 'Crack your egg to get the code.', 'action' => 'crack'],
+            'code_used' => $open('', 'bag', ($meta['order'] ?? $e->used_order_name) ? 'Voucher used on order '.($meta['order'] ?? $e->used_order_name) : 'Voucher used',
+                $peso($meta['amount'] ?? $e->amount).', '.($meta['code'] ?? $e->code)),
+            'rejected' => $open('w', 'reasons', "{$t} was closed", $e->note ?: 'Open it to see why.'),
+            default => $open('', 'reasons', "{$t} was closed", 'Another request covers this delivery.'), // covered
+        };
     }
 
     /**
