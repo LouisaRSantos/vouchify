@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendRequestEmails;
 use App\Models\IssueType;
 use App\Models\VoucherRequest;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +29,9 @@ class DashboardController extends Controller
 
     private const CLOSED = ['rejected', 'covered'];
 
+    /** A voucher is made within a minute or two, or tried again after 15: by then something is wrong. */
+    private const STUCK_MINUTES = 30;
+
     /** @return array{0: int, 1: Carbon, 2: Carbon, 3: Carbon} days, the period start, tonight's midnight, the start of "before" */
     private function period(Request $request): array
     {
@@ -51,8 +55,11 @@ class DashboardController extends Controller
             ->selectRaw(
                 'case when created_at >= ? then 1 when created_at >= ? then 0 else 2 end as b, stage, issue_type_id, '
                 ."coalesce(endorsed_by = ?, 0) as mine, source = 'import' as old, ".'count(*) as n, sum(pcs_claimed) as pcs, '
-                .'(select min(created_at) from voucher_requests where deleted_at is null) as first_at',
-                [$from, $p0, $user->id],
+                .'(select min(created_at) from voucher_requests where deleted_at is null) as first_at, '
+                // approved a while ago and still no voucher; mails that keep failing (QA-18: an outage shows here)
+                ."sum(case when stage = 'approved' and source <> 'import' and approved_at < ? then 1 else 0 end) as stuck, "
+                .'(select count(*) from request_emails where sent_at is null and attempts >= ? and created_at >= ?) as mails',
+                [$from, $p0, $user->id, now()->subMinutes(self::STUCK_MINUTES), SendRequestEmails::MAX_ATTEMPTS, now()->subDays(SendRequestEmails::RETRY_DAYS)],
             )
             ->get();
 
@@ -101,6 +108,7 @@ class DashboardController extends Controller
                 'n' => $needN,
                 'oldest' => $waiting->first(fn ($r) => $mine((object) ['stage' => $r->stage, 'mine' => $r->endorsed_by === $user->id]))?->id,
             ],
+            'stuck' => ['vouchers' => (int) $rows->sum('stuck'), 'mails' => (int) $rows->first()?->mails],
             'waiting' => $waiting->take(3)->map(fn ($r) => [
                 'id' => $r->id,
                 'ticket' => $r->ticket_no,

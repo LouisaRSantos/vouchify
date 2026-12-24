@@ -463,13 +463,40 @@ class RequestReviewTest extends TestCase
         $this->assertSame(['rejected', 'reopened'], RequestEvent::where('request_id', $r->id)->orderBy('id')->pluck('action')->all());
     }
 
+    public function test_an_admin_rejects_an_approved_request_while_its_voucher_has_failed_and_the_delivery_is_free(): void
+    {
+        $admin = $this->staff('admin');
+        $r = $this->make('approved', over: ['approved_by' => $admin->id, 'approved_at' => now(), 'amount_approved' => '660.00']);
+        $v = Voucher::create(['request_id' => $r->id, 'customer_id' => $r->customer_id, 'dr_no' => $r->dr_no, 'code' => 'DR000001', 'amount' => '660.00',
+            'status' => 'pending', 'error' => 'Shopify answered HTTP 500.']);
+        $no = ['action' => 'reject', 'from' => 'approved', 'remarks' => 'Not a customer of ours.'];
+        $seen = fn (User $u) => $this->assertMaxQueries(3, fn () => $this->acting($u)->getJson("/api/requests/{$r->id}")->assertOk()->json('request'));
+
+        // the job is on it right now: only one of the two may win
+        $this->assertSame([], $seen($admin)['actions']);
+        $this->review($admin, $r, $no)->assertStatus(409);
+        $v->update(['status' => 'failed']);
+        $this->review($this->staff('logistics'), $r, $no, 1)->assertForbidden();
+        $this->assertSame([['reject'], ['why' => 'Shopify answered HTTP 500.', 'again' => true]], [$seen($admin)['actions'], $seen($admin)['no_voucher']]);
+
+        $this->review($admin, $r, $no, 4)->assertOk()->assertJsonPath('request.stage', 'rejected'); // 3, and the failed voucher after the response
+
+        $r->refresh();
+        $this->assertSame(['rejected', null, null, null, null], [$r->stage, $r->customer_dr, $r->approved_by, $r->approved_at, $r->amount_approved]);
+        $this->assertSame(0, Voucher::count());
+        $this->assertNull($seen($admin)['no_voucher']);
+        $this->assertSame(['rejected', 'approved', 'rejected'], RequestEvent::where('request_id', $r->id)->get(['action', 'from_stage', 'to_stage'])->map->only('action', 'from_stage', 'to_stage')->map(fn ($e) => array_values($e))->sole());
+        $this->assertSame('0.00', $this->acting($admin)->getJson('/api/dashboard/vouchers')->assertOk()->json('approved.amt')); // no longer in the approved total
+    }
+
     public function test_nothing_approved_or_later_is_rejected_and_a_stale_stage_is_refused(): void
     {
         $admin = $this->staff('admin');
         $approved = $this->make('approved');
         $filed = $this->make('filed');
 
-        $this->review($admin, $approved, ['action' => 'reject', 'from' => 'approved', 'remarks' => 'x'], 1)->assertUnprocessable()->assertJsonValidationErrors('from');
+        $this->review($admin, $approved, ['action' => 'reject', 'from' => 'approved', 'remarks' => 'x'])->assertStatus(409); // its voucher is on the way
+        $this->review($admin, $this->make('issued'), ['action' => 'reject', 'from' => 'issued', 'remarks' => 'x'], 1)->assertUnprocessable()->assertJsonValidationErrors('from');
         $this->review($admin, $approved, ['action' => 'reject', 'from' => 'filed', 'remarks' => 'x'])->assertStatus(409); // it is not filed
         $this->review($admin, $filed, ['action' => 'reopen'])->assertStatus(409); // only a rejected one is reopened
         $this->assertSame(['approved', 'filed', 0], [$approved->refresh()->stage, $filed->refresh()->stage, RequestEvent::count()]);

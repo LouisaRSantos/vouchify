@@ -41,7 +41,7 @@ class RequestDetailController extends Controller
                 'c.name as customer', 'c.email as customer_email', 'u.name as specialist', 'cb.id as cover_id', 'cb.ticket_no as cover_ticket',
                 // whose order BOS has this DR on: the customer's own (1), another's (0), or not known (null: no order has it yet, or the customer has no Shopify ID) (QA-07)
                 DB::raw('(select max(ox.shopify_customer_id = c.shopify_customer_id) from order_drs dx join orders ox on ox.name = dx.shopify_order_name where dx.dr_no = r.dr_no) as on_own_order'),
-                'r.customer_dr', 'v.status as voucher_status', 'o.id as other_id', 'o.ticket_no as other_ticket', 'o.stage as other_stage', 'o.pcs_claimed as other_pcs', 'o.source as other_source',
+                'r.customer_dr', 'v.status as voucher_status', 'v.error as voucher_error', 'v.code as voucher_code', 'o.id as other_id', 'o.ticket_no as other_ticket', 'o.stage as other_stage', 'o.pcs_claimed as other_pcs', 'o.source as other_source',
             ]);
 
         if (! $r) {
@@ -74,6 +74,8 @@ class RequestDetailController extends Controller
             // the paired request on the same DR, for the AS to compare (slice 10b)
             'other' => $r->other_id ? ['id' => $r->other_id, 'ticket' => $r->other_ticket, 'stage' => $r->other_stage, 'status' => VoucherRequest::STAGE_LABELS[$r->other_stage],
                 'pcs' => $r->other_pcs, 'source' => $r->other_source] : null,
+            // approved, but its voucher could not be made: why, and whether it is tried again (QA-18)
+            'no_voucher' => $r->stage === 'approved' && $r->voucher_error !== null ? ['why' => $r->voucher_error, 'again' => $r->voucher_code !== null] : null,
             // What this person may do now (the guarded update in RequestReviewController checks it again)
             'actions' => $this->actions($user, $r),
             'you_endorsed' => $r->stage === 'endorsed' && $r->endorsed_by === $user->id,
@@ -152,7 +154,8 @@ class RequestDetailController extends Controller
                 && $user->hasPermission(RequestReviewController::ACTIONS[$a][0])
                 && ($a !== 'approve' || $r->endorsed_by !== $user->id)
                 && (! in_array($a, ['endorse', 'return'], true) || $r->source !== 'ra')
-                && ($a !== 'approve' || $r->stage !== 'filed' || $r->source === 'ra'),
+                && ($a !== 'approve' || $r->stage !== 'filed' || $r->source === 'ra')
+                && ($a !== 'reject' || $r->stage !== 'approved' || $r->voucher_status === 'failed'),
         ));
 
         // keep this one and close the other on the same DR (slice 10b)

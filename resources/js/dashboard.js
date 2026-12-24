@@ -143,6 +143,11 @@ Alpine.data('dash', () => ({
         return { n, text: `${n} request${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you` };
     },
 
+    // approved requests with no voucher after 30 minutes, and mails that keep failing
+    get stuck() {
+        return this.idx?.stuck ?? {};
+    },
+
     openOldest() {
         const id = this.idx.need.oldest;
         if (id) this.$dispatch('rq-open', id);

@@ -29,6 +29,11 @@
                 <div x-show="need.n">
                     <button type="button" class="d-next" @click="openOldest()"><b x-text="need.text"></b><span>Open the oldest <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="IC.next"/></svg></span></button>
                 </div>
+                {{-- only while something is wrong (QA-18) --}}
+                <div class="stack" x-show="stuck.vouchers || stuck.mails" x-cloak>
+                    <a class="d-next warn" href="/requests?stage=stuck" x-show="stuck.vouchers"><b x-text="stuck.vouchers === 1 ? '1 approved request has no voucher yet' : stuck.vouchers + ' approved requests have no voucher yet'"></b><span x-text="stuck.vouchers === 1 ? 'See it' : 'See them'"></span></a>
+                    <p class="d-next warn" x-show="stuck.mails"><b x-text="stuck.mails === 1 ? '1 email could not be sent' : stuck.mails + ' emails could not be sent'"></b><span>Trying again every hour</span></p>
+                </div>
 
                 <dl class="d-kpi" id="d-kpi" :class="!(idx && vch) && 'sk'">
                     <template x-for="k in kpis" :key="k.label">

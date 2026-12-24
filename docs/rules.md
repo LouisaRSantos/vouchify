@@ -151,8 +151,10 @@ Business rules, one place each. Tables, columns, the stage table, background job
   endorsement and the return remarks are cleared. **The ticket number never changes**, even if the DR or order is corrected.
   The history keeps the new values, not the old ones.
 - Reject and reopen (slice 6d, permission `requests.close`, Admin only by default): a request that is filed, returned or
-  endorsed can be rejected with a reason (required). A request that is approved or later is never rejected: a voucher code
-  may exist. A rejected request is reopened to filed (BOS result kept). A reject frees the delivery for other customers (Who holds a delivery); for this
+  endorsed can be rejected with a reason (required). An approved one only while its voucher has failed (QA-18, user's OK 2026-12-24): the job marks
+  the voucher `pending` before it asks Shopify, so a code is never made for a rejected request (409 "being made right now"). Its approval (who, when, amount) is
+  cleared so the Dashboard's totals leave it out, the failed voucher is deleted after the response, and the history keeps both. With a voucher that is ready
+  or used, never: the code exists. A rejected request is reopened to filed (BOS result kept). A reject frees the delivery for other customers (Who holds a delivery); for this
   one, reopening is the only way back. The customer is emailed for a reject (Customer emails).
 - RA (user's decisions, 2026-12-21, slice 10): RA is a separate app that posts to Vouchify. `POST /api/ra/requests` with
   `Authorization: Bearer <RA_API_KEY>` (`config/ra.php`, empty key = endpoint off, 503) and `{ra_no, order_reference, dr_no, delivery_date
@@ -237,12 +239,17 @@ Business rules, one place each. Tables, columns, the stage table, background job
   duplicates under it: all 94,722 DRs give distinct codes. A DR with no number (empty, `VICBDR`) gets no code: the voucher
   is `failed` and is not retried. Trim spaces first (some BOS DRs end with one).
 - Job `CreateShopifyVoucher` (scheduler, every minute) turns each `approved` request into `issued`: it asks Shopify for the
-  code first and links it if it exists, otherwise creates it (amount = `amount_approved`). A code that already exists is
-  never created twice.
+  code first and creates it when there is none (amount = `amount_approved`). A code that already exists is never created twice. It is linked only
+  when it is for this customer alone, for the same amount, unused and active (QA-19, user's OK 2026-12-24: a code made by hand for somebody else must
+  never be mailed to this customer). Anything else, or what Shopify does not say, is a failure that says why ("The code MAD004902 is already in Shopify,
+  but for another customer. Check it in Shopify."); once staff put it right in Shopify, the next try links it.
 - A customer with no Shopify ID is matched by email in Shopify (a read) and the ID is saved on the customer. No match =
   the voucher fails with "not found in Shopify" and is retried, so adding them in Shopify fixes it.
 - Failure (Shopify refuses, times out, customer missing): voucher `failed` with the error, request stays `approved`,
-  event `code_failed`. Retried after 15 minutes, up to 5 attempts, then it waits for staff.
+  event `code_failed`, written again only when the reason changes. Tried again after 15 minutes, and after 5 tries every hour until it works
+  (QA-18, user's OK 2026-12-24); new requests go before retries. A DR with no number is not tried again: an admin rejects the request.
+- Staff see it (QA-18): the Dashboard says how many approved requests have had no voucher for 30 minutes or more, and how many mails keep failing (5 tries
+  or more, 7 days); Requests has a **No voucher** choice while there are some (approved, not imported); the request itself says why. No button to retry by hand.
 - A DR or code that is already another request's voucher (QA-01, QA-05, user's OK 2026-12-24): the voucher cannot be saved, so the
   request is **covered** by the request holding it (`approved` -> `covered`, event `covered` by the system: "Covered by RTV-...: this
   delivery already has its voucher.", the ticket, never the code). Two approvals of one delivery in the same minute end this way: the
@@ -250,7 +257,6 @@ Business rules, one place each. Tables, columns, the stage table, background job
   in it succeeded (user's choice); otherwise `done`. Its counts: created, adopted, covered, failed.
 - Looped Shopify writes are allowed here only up to 10 codes a run (user's OK, 2026-12-21). Nothing else is bulk.
 - Customers never see the code in Vouchify until the voucher is `active` (the email, slice 8).
-- Known gaps (user's decision): no dashboard alert for failed vouchers, and no button to retry by hand after 5 attempts.
 - Usage (slice 9, user's decisions 2026-12-21): job `SyncVoucherUsage` (scheduler, every hour, reads only) asks Shopify for the
   usage of **every** `active` voucher, oldest `checked_at` first, 100 codes a call, 2 seconds apart (QA-16, user's OK 2026-12-24). It starts
   no new call after 5 minutes (45 seconds when an admin pressed Run now: a queue worker stops a job after 60); the rest go first next hour.

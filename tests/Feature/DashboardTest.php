@@ -175,6 +175,25 @@ class DashboardTest extends TestCase
         $this->assertSame([5, 50], [$r->json('claims.n'), $r->json('claims.pcs')]);
     }
 
+    public function test_approved_requests_without_a_voucher_and_mails_that_keep_failing_are_told(): void
+    {
+        $this->call3('/api/dashboard')->assertJsonPath('stuck', ['vouchers' => 0, 'mails' => 0]);
+
+        $this->make('approved', 40, ['approved_at' => now()->subMinutes(31)]);
+        $this->make('approved', 3, ['approved_at' => now()->subHours(5)]);
+        $this->make('approved', 3, ['approved_at' => now()->subMinutes(5)]); // it may still come
+        $this->make('approved', 3, ['approved_at' => now()->subHours(5), 'source' => 'import', 'customer_dr' => null]);
+        $r = $this->make('issued', 3, ['approved_at' => now()->subHours(5)]);
+        // [attempts, sent, days ago]: the first two are stuck
+        foreach ([[5, false, 0], [40, false, 6], [4, false, 0], [6, true, 0], [40, false, 8]] as [$attempts, $sent, $ago]) {
+            $e = RequestEvent::record($r->id, 'code_created', 'system');
+            DB::table('request_emails')->insert(['event_id' => $e->id, 'attempts' => $attempts, 'sent_at' => $sent ? now() : null,
+                'created_at' => now()->subDays($ago), 'updated_at' => now()]);
+        }
+
+        $this->call3('/api/dashboard')->assertJsonPath('stuck', ['vouchers' => 2, 'mails' => 2]);
+    }
+
     public function test_which_eggs_uses_the_bos_lines_and_the_claim_when_bos_has_no_record(): void
     {
         $a = $this->make('filed', 2);

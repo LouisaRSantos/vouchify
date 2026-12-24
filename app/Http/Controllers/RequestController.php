@@ -274,7 +274,7 @@ class RequestController extends Controller
 
     /**
      * One page of 10, newest first unless sorted. ?q= searches ticket, order, DR and customer name; ?page= pages;
-     * ?stage= is a chip (review, logistics, returned, issued, used, closed), `auto`, or `me` (what needs this person, slice 25); ?sort= is name, issue, t, amt or
+     * ?stage= is a chip (review, logistics, returned, issued, used, closed), `auto`, `stuck` (approved, no voucher yet; QA-18), or `me` (what needs this person, slice 25); ?sort= is name, issue, t, amt or
      * stage with ?dir=asc|desc. `counts` is for the chips (not narrowed by the search), `total` is what matches.
      * The Logistics chip's number is what waits for Logistics; its tab lists every endorsed request, Pending first,
      * each item with `logistics` = pending, approved or sent_back.
@@ -303,9 +303,9 @@ class RequestController extends Controller
         $need = VoucherRequest::needsYou($request->user(), 'r.');
         [$meSql, $meArgs] = $need ?? ['0 = 1', []];
         $rows = $base($q !== '')
-            ->groupBy('r.stage', 'r.auto_validated', DB::raw('r.endorsed_at is not null'))
+            ->groupBy('r.stage', 'r.auto_validated', DB::raw('r.endorsed_at is not null'), DB::raw("r.source = 'import'"))
             ->selectRaw(
-                'r.stage, r.auto_validated as auto, (r.endorsed_at is not null) as e, count(*) as n, '
+                "r.stage, r.auto_validated as auto, (r.endorsed_at is not null) as e, (r.source = 'import') as old, count(*) as n, "
                 .($q === '' ? 'count(*) as hit, ' : "sum(case when {$match} then 1 else 0 end) as hit, ")
                 ."sum(case when {$meSql} then 1 else 0 end) as me, "
                 .($q === '' ? 'sum(case when '.$meSql.' then 1 else 0 end) as me_hit' : "sum(case when {$match} and {$meSql} then 1 else 0 end) as me_hit"),
@@ -325,6 +325,9 @@ class RequestController extends Controller
         $hits['logistics'] = (int) $tab->sum('hit');
         $counts['auto'] = (int) $rows->where('auto', 1)->sum('n');
         $hits['auto'] = (int) $rows->where('auto', 1)->sum('hit');
+        $stuck = $rows->where('stage', 'approved')->where('old', 0); // an imported one never gets a voucher here
+        $counts['stuck'] = (int) $stuck->sum('n');
+        $hits['stuck'] = (int) $stuck->sum('hit');
         if ($need) { // someone who can neither endorse nor approve has no "Needs you": ?stage=me then lists All
             $counts['me'] = (int) $rows->sum('me');
             $hits['me'] = (int) $rows->sum('me_hit');
@@ -357,6 +360,7 @@ class RequestController extends Controller
             ->when($stage === 'logistics', fn ($query) => $query->whereNotNull('r.endorsed_at')->whereIn('r.stage', self::TAB_LOGISTICS))
             ->when(isset(self::GROUPS[$stage]) && $stage !== 'logistics', fn ($query) => $query->whereIn('r.stage', self::GROUPS[$stage] ?: ['-']))
             ->when($stage === 'auto', fn ($query) => $query->where('r.auto_validated', true))
+            ->when($stage === 'stuck', fn ($query) => $query->where('r.stage', 'approved')->where('r.source', '!=', 'import'))
             ->when($stage === 'me' && $need, fn ($query) => $query->whereRaw($meSql, $meArgs)))
             ->forPage($page, self::PER_PAGE)
             ->select('r.id');

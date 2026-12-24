@@ -145,7 +145,7 @@ prototype, until the slice that needs them:
   yet" under it; a filed one is faded with "Already filed" and cannot be picked; the last block is "Another DR / Type it below", which shows the DR
   field, with "Not on your order yet? Your account specialist will check it." under it (QA-07). A pick is yolk like a picked issue type. No list: the DR field as before.
 - **Requests** (the prototype's admin list): title and subtitle, search, stage chips with counts (All, To verify,
-  Logistics, Returned, Ready, Used; a select instead with the top-bar layout), sortable headers (Request, Issue, Filed,
+  Logistics, Returned, Ready, Used; a select instead with the top-bar layout; **No voucher** beside All only while an approved request has none, QA-18), sortable headers (Request, Issue, Filed,
   Amount, Status), an avatar per row, "Auto validated" under what was claimed, "Today / 1 day ago" for the age, "Not set"
   for an amount, 10 rows a page with "Showing 1–10 of 18" and a pager. Phone: the chip row scrolls sideways and a row
   is avatar, name, status and age on one grid. A row (or the customer name) opens the request screen.
@@ -194,7 +194,8 @@ the remarks, the remarks (required) and **Return to customer**. Logistics: "Appr
 **Approve ₱X voucher** (an unusual amount opens the browser's own "Approve it anyway?" question, QA-13), then "Doesn't match?" with remarks and **Return to account specialist**. The endorser sees "You endorsed this one, so someone
 else in Logistics must approve it". No tick boxes and no "Check the DR" box (a page never calls BOS; the check already ran). After an action the
 screen reads again, the progress eggs move on from where they were, and the list and the Dashboard behind it reload. A refused action's message is
-under the panel and scrolls into view. An imported request that is
+under the panel and scrolls into view. An approved request whose voucher could not be made shows a red "No voucher yet" note (`.say2`) with the reason above the
+proof, and an admin gets "Close this request" (QA-18). An imported request that is
 still open has no buttons (QA-09): "From the old sheet / View only here. Its status follows the sheet." A returned or sent-back
 request shows its remarks in a note above the details.
 
@@ -300,7 +301,7 @@ logged." No Edit, Delete or Retry (no Retry, removed by the user 2026-12-23: the
 Home for staff without `dashboard.view` (Account Specialist, Logistics; the prototype's `staff()`, slice 25). `home.blade.php` with the same `reqs` component as
 the Requests list (`requests.js`, `data-home="1"`), a shell with no data: `GET /api/requests` and `GET /api/staff/home` fill it. Heading "N requests waiting for
 you" ("1 request"), or "You’re all caught up"; for someone who can neither endorse nor approve, "N requests in progress". Under it a row of stage chips with
-counts (`.stages`, a coloured dot per stage): **Needs you** (only for someone who can act; the Home opens on it), All, then To verify, Logistics, Returned, Ready, Used,
+counts (`.stages`, a coloured dot per stage): **Needs you** (only for someone who can act; the Home opens on it), All, No voucher (only while there are some), then To verify, Logistics, Returned, Ready, Used,
 without the one stage the person acts on alone (Logistics: Logistics; an AS can both endorse and approve, so nothing is left out). Below: left, the Requests list card
 (`partials/request-list`, with the stage select, which has a "Needs you" option); right, the **Up next** card: the oldest request that needs you, with its first image
 proof (a PDF gets no picture), customer, "N pcs, issue", "DR, filed N days ago", one amber line when BOS does not agree with the claim ("BOS shows 4 pcs returned, the
@@ -313,7 +314,8 @@ activity" card for someone who can neither endorse nor approve (there is no acti
 Home for whoever holds `dashboard.view` (the nav calls it Dashboard; `/api/me` gives that page the `dash` icon and `shell.js` `isDash` decides, so the shell
 stays at 1 query and holds no data). `home.blade.php` + `dashboard.js` + `dashboard.css`, the prototype's `dash()` and its final cascade, animations kept:
 period 7 / 30 / 90 days (default 30) with "Compared with the N days before" or "No earlier N days to compare with yet"; the orange "N requests need you /
-Open the oldest" bar (opens the request popup); four cards (Vouchers approved in orange, Vouchers used, Eggs claimed, Time to approve) whose numbers roll
+Open the oldest" bar (opens the request popup); under it, only while something is wrong, red lines (`.d-next.warn`, QA-18): "2 approved requests have no voucher yet /
+See them" (opens Requests on No voucher) and "3 emails could not be sent / Trying again every hour"; four cards (Vouchers approved in orange, Vouchers used, Eggs claimed, Time to approve) whose numbers roll
 over 650 ms, each with a change against the period before; who holds the open requests (bars; a click opens `/requests?stage=review|logistics|returned`) and
 the 3 that waited longest (open the popup), both without imported requests (QA-09); why customers claimed and which eggs (bars that regrow on a period change); the running-totals money chart
 (stepped Issued and Used lines, wipe-in, hover and left/right keys, "See as a table"). Three endpoints load it at the same time (`/api/dashboard`,

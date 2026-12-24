@@ -48,6 +48,11 @@
                             <p x-text="r?.remarks"></p>
                         </div>
 
+                        <div class="say2" x-show="noVoucher" x-cloak>
+                            <b>No voucher yet</b>
+                            <p x-text="noVoucher"></p>
+                        </div>
+
                         <div class="say2 ok" x-show="raNote" x-cloak>
                             <b x-text="raNote?.title"></b>
                             <p x-text="raNote?.text"></p>

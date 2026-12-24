@@ -62,12 +62,12 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/requests/find?q=` (Find, slice 29) | 1 | up to 8 matches with the "needs you" flag and order in one select, scoped as the list is | 2 (3 on a cold role cache) |
 | `GET /api/requests/{id}` | 1 | the request joined with customer and specialist, whose order the DR is on as a scalar subselect 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |
 | `GET /api/requests/{id}/history` | 1 | visibility and Previous / Next position in one query 1, the events 1 | 3 (2 for a hidden id: 404) |
-| `POST /api/requests/{id}/review` | 1 | one guarded update (stage, who may see it, endorser) 1, event 1. Refused, or asked about an unusual amount: update 0 rows + 1 read; approving above the highest voucher amount: 0 (settings from the cache; cold: a 409 that asks for a reload); endorsing a delivery another request holds: failed update + 1 read | 3 |
+| `POST /api/requests/{id}/review` | 1 | one guarded update (stage, who may see it, endorser) 1, event 1. Refused, or asked about an unusual amount: update 0 rows + 1 read; approving above the highest voucher amount: 0 (settings from the cache; cold: a 409 that asks for a reload); endorsing a delivery another request holds: failed update + 1 read. Rejecting an approved one: its failed voucher is deleted after the response | 3 |
 | `POST /api/requests/{id}/fix` | 1 | one guarded update (returned, visible to this person, a specialist who can endorse) 1, event 1. DR already filed: failed update + 1 read. Refused: 0 rows + 1 read | 3 |
 | Fix page shell (`/requests/{id}/fix`) | 1 | 0 (the form reads `/api/requests/options` and `/api/requests/{id}`) | 1 |
 | `GET /api/requests/reasons` | 1 | the ready-made remarks (cache) 0 warm, 1 cold | 1 (2 cold) |
 | Home shell (the Dashboard for admins) | 1 | 0 (who sees it is decided in the browser from `/api/me`) | 1 |
-| `GET /api/dashboard` (`dashboard.view`) | 1 | requests grouped by period, stage, issue, imported or not 1, the 20 open ones that waited longest (which ones first, then their names) 1 | 3 |
+| `GET /api/dashboard` (`dashboard.view`) | 1 | requests grouped by period, stage, issue, imported or not (with the approved ones that have no voucher, and the failing mails as a scalar subselect) 1, the 20 open ones that waited longest (which ones first, then their names) 1 | 3 |
 | `GET /api/dashboard/eggs` | 1 | pcs per item (BOS lines) 1 | 2 |
 | `GET /api/dashboard/vouchers` | 1 | approvals grouped by day 1 | 2 |
 | `/users` shell, `GET /api/users` (`users.view`) | 1 | shell 0; list: people joined to roles 1, roles with their code 1 (`me` and `can` come from the cached permissions, 0) | 1, 3 |
@@ -181,7 +181,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - ERP queries use the `erp` connection and count toward the same budget.
 - Jobs are outside the 3-query budget but still batch: one BOS read per 200 claims (`whereIn` on the indexed `dr_no`), never
   one per claim; connections are lazy, so a run with nothing to do never touches BOS; a claim whose result did not
-  change costs one update and no event. `CreateShopifyVoucher`: 1 query when nothing is approved, at most 10 codes a run. Every logged call adds 1 `api_logs` insert (slice 24a): each Shopify HTTP call, the BOS read of `CheckDrInErp` (per chunk), `SyncItems` and the test, each mail. `SyncItems` (a queued job: the scheduler and the Items button put it on the `jobs` table): 7 queries plus one upsert per 200 items (1 read of BOS, 1 `api_logs` row, 1 `items` count either side). `CoverRaRequests`: 1 query when there is no pair, 2 per cover. `SendRequestEmails`: 1 query when nothing is to send, at most 10 mails a run (about 3 queries each). `CheckDrInErp` over the network: about 0.9 s to connect and 0.4 s a query to BOS.
+  change costs one update and no event. `CreateShopifyVoucher`: 1 query when nothing is approved or due, at most 10 codes a run, about 4 queries each (6 for a retry). Every logged call adds 1 `api_logs` insert (slice 24a): each Shopify HTTP call, the BOS read of `CheckDrInErp` (per chunk), `SyncItems` and the test, each mail. `SyncItems` (a queued job: the scheduler and the Items button put it on the `jobs` table): 7 queries plus one upsert per 200 items (1 read of BOS, 1 `api_logs` row, 1 `items` count either side). `CoverRaRequests`: 1 query when there is no pair, 2 per cover. `SendRequestEmails`: 1 query when nothing is to send, at most 10 mails a run (about 3 queries each). `CheckDrInErp` over the network: about 0.9 s to connect and 0.4 s a query to BOS.
 
 ## Enforcement
 Built in slice 0.

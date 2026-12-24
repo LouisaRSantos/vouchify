@@ -132,10 +132,34 @@ class Shopify
         ];
     }
 
-    /** The discount code's node id (gid) when the code already exists, else null. */
-    public function findCode(string $code): ?string
+    /**
+     * The code as it stands in Shopify, null when it does not exist: whose it is, what it is worth and whether it was used, so that a code
+     * made by hand is never handed to the wrong customer (docs/shopify.md, Vouchers). What cannot be read comes back null.
+     *
+     * @return array{id: string, status: ?string, used: ?int, amount: ?string, customers: ?list<string>}|null customers: their Shopify IDs, as text
+     */
+    public function findCode(string $code): ?array
     {
-        return $this->graphql('query($code: String!) { codeDiscountNodeByCode(code: $code) { id } }', ['code' => $code], 'Find voucher code')['codeDiscountNodeByCode']['id'] ?? null;
+        $node = $this->graphql(
+            'query($code: String!) { codeDiscountNodeByCode(code: $code) { id codeDiscount { ... on DiscountCodeBasic { status asyncUsageCount
+                context { ... on DiscountCustomers { customers { id } } } customerGets { value { ... on DiscountAmount { amount { amount } } } } } } } }',
+            ['code' => $code],
+            'Find voucher code',
+        )['codeDiscountNodeByCode'] ?? null;
+        if (! isset($node['id'])) {
+            return null;
+        }
+        $d = $node['codeDiscount'] ?? [];
+        $amount = $d['customerGets']['value']['amount']['amount'] ?? null;
+        $customers = $d['context']['customers'] ?? null;
+
+        return [
+            'id' => $node['id'],
+            'status' => $d['status'] ?? null,
+            'used' => $d['asyncUsageCount'] ?? null,
+            'amount' => is_string($amount) && preg_match('/^\d+(\.\d+)?$/', $amount) ? $amount : null,
+            'customers' => $customers === null ? null : array_map(fn ($c) => preg_replace('/\D/', '', $c['id']), $customers),
+        ];
     }
 
     /**

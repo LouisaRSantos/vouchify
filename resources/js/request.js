@@ -439,6 +439,12 @@ Alpine.data('request', (opt = {}) => ({
         return null;
     },
 
+    // Approved, but the voucher could not be made: why, in the job's own words (staff only; a customer's screen never gets it)
+    get noVoucher() {
+        const n = this.r?.no_voucher;
+        return n ? `${n.why} ${n.again ? 'Vouchify tries again by itself, at least every hour.' : 'It is not tried again. An admin can reject this request.'}` : null;
+    },
+
     // A customer's request that the RA started (slice 31b, the prototype's note): nothing for them to do
     get raNote() {
         const r = this.r;
@@ -485,7 +491,7 @@ Alpine.data('request', (opt = {}) => ({
             filed: `${who} checks the details and proof next.`,
             returned: 'Waiting for the customer to fix the request and send it again.',
             endorsed: 'Logistics checks the DR and sets the voucher amount next.',
-            approved: `Approved for ${r.amount_approved ? peso(r.amount_approved) : 'the amount'}. The voucher is created next.`,
+            approved: `Approved for ${r.amount_approved ? peso(r.amount_approved) : 'the amount'}. ${r.no_voucher ? 'Its voucher could not be made yet.' : 'The voucher is created next.'}`,
             issued: 'The voucher is ready for the customer.',
             used: 'The customer used the voucher.',
             rejected: 'This request was closed.',

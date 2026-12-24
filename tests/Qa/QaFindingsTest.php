@@ -333,12 +333,12 @@ class QaFindingsTest extends TestCase
         $this->actingStaff($as2)->postJson("/api/requests/{$r->id}/review", ['action' => 'endorse'])->assertNotFound();
     }
 
-    public function test_guard_an_approved_request_is_never_rejected(): void
+    public function test_guard_an_approved_request_is_not_rejected_while_its_voucher_may_be_on_the_way(): void
     {
         $admin = $this->staff('admin');
         $r = $this->request(['stage' => 'approved', 'amount_approved' => '5.00']);
 
-        $this->actingStaff($admin)->postJson("/api/requests/{$r->id}/review", ['action' => 'reject', 'remarks' => 'x', 'from' => 'approved'])->assertStatus(422);
+        $this->actingStaff($admin)->postJson("/api/requests/{$r->id}/review", ['action' => 'reject', 'remarks' => 'x', 'from' => 'approved'])->assertStatus(409);
     }
 
     public function test_guard_bad_amounts_are_refused(): void

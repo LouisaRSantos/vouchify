@@ -16,11 +16,12 @@ const DECISIONS = { pending: ['Pending', 's-logistics'], approved: ['Approved', 
 const CHIPS = [['', 'All', 'all'], ['review', 'To verify', 'review'], ['logistics', 'Logistics', 'logistics'], ['returned', 'Returned', 'returned'], ['issued', 'Ready', 'issued'], ['used', 'Used', 'used']];
 // the select the top-bar layout gets: the stages in full, then auto-validated (the prototype's STAGE and SRC)
 const OPTIONS = [['review', 'With account specialist'], ['returned', 'Returned to customer'], ['logistics', 'With Logistics'], ['issued', 'Voucher ready'], ['used', 'Voucher used'], ['closed', 'Closed'], ['auto', 'Auto validated']];
+// approved, but its voucher could not be made (or not yet): a choice only while there are some (QA-18)
+const STUCK = ['stuck', 'No voucher', 'stuck'];
 // [sort key, label, right-aligned]
 const COLS = [['name', 'Request'], ['issue', 'Issue'], ['t', 'Filed'], ['amt', 'Amount', 1], ['stage', 'Status']];
 
 Alpine.data('reqs', () => ({
-    chips: CHIPS,
     cols: COLS,
     home: false, // the Staff Home (data-home="1"): the list opens on Needs you and a chip row sits above it
     own: '', // the stage this person acts on alone (the Home leaves its chip out)
@@ -46,7 +47,7 @@ Alpine.data('reqs', () => ({
         } else {
             // the Dashboard links here with ?stage= (a chip it knows); anything else is ignored
             const s = new URLSearchParams(location.search).get('stage');
-            if (s === 'me' || OPTIONS.some((o) => o[0] === s) || CHIPS.some((c) => c[0] === s)) this.stage = s;
+            if (s === 'me' || s === 'stuck' || OPTIONS.some((o) => o[0] === s) || CHIPS.some((c) => c[0] === s)) this.stage = s;
         }
         this.load();
         if (this.home) this.loadNext();
@@ -67,15 +68,23 @@ Alpine.data('reqs', () => ({
         dispatchEvent(this.side ? new CustomEvent('rq-open', { detail: id }) : new CustomEvent('go', { detail: `/requests/${id}` }));
     },
 
+    get stuck() {
+        return this.counts?.stuck || this.stage === 'stuck' ? [STUCK] : [];
+    },
+
+    get chips() {
+        return [CHIPS[0], ...this.stuck, ...CHIPS.slice(1)]; // beside All: on a phone the chips after it are off the screen
+    },
+
     // the select's choices; "Needs you" first, but only for someone who can act
     get options() {
-        return this.counts?.me == null ? OPTIONS : [['me', 'Needs you'], ...OPTIONS];
+        return [...(this.counts?.me == null ? [] : [['me', 'Needs you']]), ...OPTIONS, ...this.stuck];
     },
 
     // the Home's chip row (prototype staff()): Needs you, All, then the stages except the one this role acts on alone
     get tabs() {
         const c = this.counts;
-        return [...(c?.me == null ? [] : [['me', 'Needs you', 'me']]), ...CHIPS.filter((x) => x[0] !== this.own)];
+        return [...(c?.me == null ? [] : [['me', 'Needs you', 'me']]), ...this.chips.filter((x) => x[0] !== this.own)];
     },
 
     // the Home's heading: what waits for you, or (a person who cannot act) how many are in progress

@@ -1369,7 +1369,7 @@ dialog.pal::backdrop { background: #2b1a0d4d; }
 }
 
 .s-review { --b: light-dark(#ffe8c4, #553508); --c: light-dark(#7a4300, #ffcf8a); }
-.s-returned { --b: light-dark(#fddfdb, #5e1c18); --c: light-dark(#9c1c14, #ffb9b0); }
+.s-returned, .s-stuck { --b: light-dark(#fddfdb, #5e1c18); --c: light-dark(#9c1c14, #ffb9b0); }
 .s-logistics { --b: light-dark(#dfe9f3, #1f3a52); --c: light-dark(#1f4b73, #b5d6f3); }
 .s-issued { --b: light-dark(#dff0df, #1f4428); --c: light-dark(#1d5a2c, #b2e3bb); }
 .s-used,

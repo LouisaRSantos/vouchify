@@ -68,7 +68,7 @@ class RequestListTest extends TestCase
         $counts = $this->list()->json('counts');
 
         $this->assertSame(
-            ['review' => 2, 'logistics' => 1, 'returned' => 1, 'issued' => 1, 'used' => 1, 'closed' => 2, 'all' => 9, 'auto' => 0, 'me' => 3],
+            ['review' => 2, 'logistics' => 1, 'returned' => 1, 'issued' => 1, 'used' => 1, 'closed' => 2, 'all' => 9, 'auto' => 0, 'stuck' => 1, 'me' => 3],
             $counts,
         );
     }
@@ -135,6 +135,20 @@ class RequestListTest extends TestCase
         $auto = $this->list('?stage=auto');
 
         $auto->assertJsonPath('total', 1)->assertJsonPath('items.0.auto', true)->assertJsonPath('counts.auto', 1);
+    }
+
+    public function test_no_voucher_lists_the_approved_requests_that_still_have_none(): void
+    {
+        $stuck = $this->make('approved');
+        $this->make('approved', customer: 'Jose Cruz');
+        $this->make('approved', ['source' => 'import', 'customer_dr' => null]); // the old sheet's: it never gets one here
+        $this->make('issued');
+
+        $all = $this->list('?stage=stuck')->assertJsonPath('total', 2)->assertJsonPath('counts.stuck', 2);
+        $this->assertCount(2, $all->json('items'));
+        $found = $this->list('?stage=stuck&q=maria')->assertJsonPath('total', 1)->assertJsonPath('counts.stuck', 2);
+        $this->assertSame([$stuck->id], array_column($found->json('items'), 'id'));
+        $this->list('?stage=stuck', 'account_specialist')->assertJsonPath('total', 0)->assertJsonPath('counts.stuck', 0); // not theirs
     }
 
     public function test_search_narrows_the_total_but_not_the_chip_counts(): void

@@ -37,7 +37,7 @@ class ApiLogTest extends TestCase
     {
         $this->fake(['data' => ['codeDiscountNodeByCode' => ['id' => 'gid://shopify/DiscountCodeNode/9']]]);
 
-        $this->assertSame('gid://shopify/DiscountCodeNode/9', app(Shopify::class)->about(42)->findCode('MAD004902'));
+        $this->assertSame('gid://shopify/DiscountCodeNode/9', app(Shopify::class)->about(42)->findCode('MAD004902')['id']);
 
         $rows = DB::table('api_logs')->orderBy('id')->get();
         $this->assertSame(['Get access key', 'Find voucher code'], $rows->pluck('call')->all());
@@ -129,7 +129,7 @@ class ApiLogTest extends TestCase
         $this->fake(['data' => ['codeDiscountNodeByCode' => ['id' => 'n1']]]);
         Schema::drop('api_logs');
 
-        $this->assertSame('n1', app(Shopify::class)->findCode('X'));
+        $this->assertSame('n1', app(Shopify::class)->findCode('X')['id']);
     }
 
     public function test_run_logs_a_success_and_a_failure_with_only_the_class(): void

@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
 /**
  * The review actions on a request (docs/rules.md, Requests): the account specialist endorses it to Logistics or
  * returns it to the customer; Logistics approves it with an amount or sends it back to the account specialist; an
- * admin rejects a request (before it is approved) or reopens a rejected one.
+ * admin rejects a request (before its voucher exists) or reopens a rejected one.
  *
  * POST /api/requests/{id}/review {action, from?, remarks?, amount?}: 3 queries (auth, one guarded update, the event). The update
  * names the stage the action starts from, who may see the request, and that the approver is not the endorser, so two
@@ -26,23 +26,22 @@ use Illuminate\Validation\Rule;
  * `customer_dr` is its delivery's code, VoucherCode::key); the refusal names the ticket holding it. Two approvals in the same minute,
  * before either voucher exists, are settled by CreateShopifyVoucher: the one that does not get the voucher is covered.
  * Endorsing makes the claim hold its delivery (QA-07): when another request holds it, 409 with that ticket, 3 queries.
+ * An approved request is rejected only while its voucher is `failed` (QA-18): the job sets it pending before it asks Shopify, so a code
+ * is never made for a rejected request. The failed voucher goes after the response, and the delivery is free again.
  */
 class RequestReviewController extends Controller
 {
-    /**
-     * action => [permission, the stages it can start from, to stage, the event's action].
-     * A request that is approved or later is never rejected: a voucher code may already exist.
-     */
     /** The stages where a request still waits for a decision. */
     public const OPEN = ['filed', 'returned', 'endorsed'];
 
+    /** action => [permission, the stages it can start from, to stage, the event's action]. */
     public const ACTIONS = [
         'endorse' => ['requests.endorse', ['filed'], 'endorsed', 'endorsed'],
         'return' => ['requests.endorse', ['filed'], 'returned', 'returned'],
         // an RA request skips Logistics: its account specialist approves it from `filed` (and never endorses it)
         'approve' => ['requests.approve', ['endorsed', 'filed'], 'approved', 'approved'],
         'send_back' => ['requests.approve', ['endorsed'], 'filed', 'sent_back'],
-        'reject' => ['requests.close', ['filed', 'returned', 'endorsed'], 'rejected', 'rejected'],
+        'reject' => ['requests.close', ['filed', 'returned', 'endorsed', 'approved'], 'rejected', 'rejected'],
         'reopen' => ['requests.close', ['rejected'], 'filed', 'reopened'],
     ];
 
@@ -105,8 +104,9 @@ class RequestReviewController extends Controller
         $changes = match ($action) {
             // the specialist confirms the delivery is this customer's, so the claim holds it from here (QA-07); the unique index lets one through
             'endorse' => ['endorsed_by' => $user->id, 'endorsed_at' => now(), 'remarks' => null, 'customer_dr' => DB::raw('coalesce(customer_dr, dr_key)')],
-            // a rejected claim lets go of its delivery: another customer may file it, this one still cannot (`dr_key`)
-            'reject' => ['remarks' => $remarks, 'customer_dr' => null],
+            // a rejected claim lets go of its delivery: another customer may file it, this one still cannot (`dr_key`). It no longer counts as
+            // approved either: the Dashboard adds up what has an approval date
+            'reject' => ['remarks' => $remarks, 'customer_dr' => null, 'approved_by' => null, 'approved_at' => null, 'amount_approved' => null],
             'reopen' => ['remarks' => null],
             'approve' => ['approved_by' => $user->id, 'approved_at' => now(), 'amount_approved' => $amount, 'remarks' => null],
             default => ['remarks' => $remarks],
@@ -120,6 +120,7 @@ class RequestReviewController extends Controller
                     ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                     ->when(in_array($action, ['endorse', 'return'], true), fn ($q) => $q->where('source', '!=', 'ra'))
                     ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->where('source', 'ra'))
+                    ->when($from === 'approved', fn ($q) => $q->whereExists(fn ($q) => $q->from('vouchers as v')->whereColumn('v.request_id', 'voucher_requests.id')->where('v.status', 'failed')))
                     ->when($action === 'approve', fn ($q) => $q->where(fn ($q) => $q->whereNull('endorsed_by')->orWhere('endorsed_by', '!=', $user->id))
                         ->whereRaw('not exists (select 1 from vouchers vx where '.self::OTHER_VOUCHER.')'))
                     ->when($asked, fn ($q) => $q->whereRaw('cast(? as decimal(14, 2)) <= '.self::USUAL, [$amount, SettingRules::all()['bos_max_price_per_pc']]))
@@ -140,6 +141,9 @@ class RequestReviewController extends Controller
 
         if (! $moved) {
             return $this->why($id, $user, $from, $action, $amount);
+        }
+        if ($from === 'approved') { // rejected with a failed voucher: without it the delivery can get one again
+            defer(fn () => DB::table('vouchers')->where('request_id', $id)->where('status', 'failed')->delete());
         }
 
         return response()->json(['request' => [
@@ -215,6 +219,9 @@ class RequestReviewController extends Controller
         }
         if ($r->stage !== $from) {
             return response()->json(['message' => 'This request has already moved on. Reload to see where it is now.'], 409);
+        }
+        if ($action === 'reject') { // it is still approved, so its voucher is not a failed one
+            return response()->json(['message' => 'Its voucher is being made right now, so it cannot be rejected. Reload in a minute.'], 409);
         }
         if ($action === 'return' && $r->source === 'ra') {
             return response()->json(['message' => self::RA_NOT_RETURNED], 422);

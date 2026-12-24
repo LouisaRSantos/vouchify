@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -89,6 +90,15 @@ class CreateShopifyVoucherTest extends TestCase
         $req->forceFill(['amount_approved' => $amount, 'approved_at' => now()])->save();
 
         return $req;
+    }
+
+    /** A code Shopify already holds, as findCode() asks for it: Maria's (777), 660 pesos, unused, unless a test says otherwise. */
+    private function existing(array $over = []): array
+    {
+        return ['id' => 'gid://shopify/DiscountCodeNode/1389042892991', 'codeDiscount' => [
+            'status' => 'ACTIVE', 'asyncUsageCount' => 0, 'context' => ['customers' => [['id' => 'gid://shopify/Customer/777']]],
+            'customerGets' => ['value' => ['amount' => ['amount' => '660.0']]], ...$over,
+        ]];
     }
 
     private function run_(): void
@@ -211,23 +221,100 @@ class CreateShopifyVoucherTest extends TestCase
         $this->assertSame(1, Voucher::count());
     }
 
-    public function test_it_gives_up_after_five_attempts(): void
+    public function test_a_three_hour_outage_ends_with_the_voucher_and_one_event_per_reason(): void
     {
-        $this->fakeShopify(['create' => ['codeDiscountNode' => null, 'userErrors' => [['message' => 'No.']]]]);
+        $this->fakeShopify(['create' => ['codeDiscountNode' => null, 'userErrors' => [['message' => 'Down.']]]]);
         $req = $this->approved();
 
-        for ($i = 0; $i < 7; $i++) {
-            $this->run_();
-            Carbon::setTestNow(now()->addMinutes(16));
+        $end = now()->addHours(3);
+        for (; now()->lt($end); Carbon::setTestNow(now()->addMinute())) {
+            $this->run_(); // the scheduler, every minute
         }
 
-        $this->assertSame(5, Voucher::where('request_id', $req->id)->value('attempts'));
-        $this->assertCount(5, $this->calls('discountCodeBasicCreate'));
+        $this->assertCount(6, $this->calls('discountCodeBasicCreate')); // at 0, 15, 30, 45 and 60 minutes, then an hour later
+        $this->assertSame(1, RequestEvent::where('request_id', $req->id)->where('action', 'code_failed')->count()); // the same reason is told once
+
+        $this->over['create']['userErrors'][0]['message'] = 'Busy.'; // another reason is news
+        $this->run_();
+        $this->assertSame(['Shopify refused the code: Down.', 'Shopify refused the code: Busy.'],
+            RequestEvent::where('request_id', $req->id)->where('action', 'code_failed')->orderBy('id')->pluck('note')->all());
+
+        $this->over = []; // Shopify is back
+        Carbon::setTestNow(now()->addHour());
+        $this->run_();
+        $this->assertSame(['issued', 'active', null], [$req->fresh()->stage, Voucher::sole()->status, Voucher::sole()->error]);
+    }
+
+    public function test_the_attempts_of_a_voucher_that_never_works_stay_inside_their_column(): void
+    {
+        $this->fakeShopify(['customers' => []]);
+        $this->approved();
+        $this->run_();
+        Voucher::query()->update(['attempts' => 250, 'updated_at' => now()->subHours(2)]);
+
+        $this->run_();
+
+        $this->assertSame([250, 'failed'], [Voucher::sole()->attempts, Voucher::sole()->status]);
+        $this->assertTrue(Voucher::sole()->updated_at->eq(now()));
+    }
+
+    public function test_new_requests_go_before_retries(): void
+    {
+        $this->fakeShopify(['customers' => []]);
+        foreach (range(1, CreateShopifyVoucher::PER_RUN) as $n) {
+            $this->approved('MADBDR'.str_pad((string) (3000 + $n), 10, '0', STR_PAD_LEFT));
+        }
+        $this->run_();
+        Carbon::setTestNow(now()->addMinutes(20));
+        $this->over = [];
+        $fresh = $this->approved('MADBDR0000004000');
+
+        $this->run_();
+
+        $this->assertSame('issued', $fresh->fresh()->stage);
+    }
+
+    public function test_a_retry_uses_the_amount_approved_now(): void
+    {
+        $this->fakeShopify(['customers' => []]);
+        $req = $this->approved();
+        $this->run_();
+        $req->forceFill(['amount_approved' => '700.00'])->save(); // rejected, reopened and approved again while the old row was still there
+        $this->over = [];
+        Carbon::setTestNow(now()->addMinutes(20));
+
+        $this->run_();
+
+        $this->assertSame(['active', '700.00'], [Voucher::sole()->status, Voucher::sole()->amount]);
+        $this->assertSame('700.00', $this->calls('discountCodeBasicCreate')[0]['variables']['d']['customerGets']['value']['discountAmount']['amount']);
+    }
+
+    public function test_a_request_rejected_between_the_read_and_the_retry_gets_no_code(): void
+    {
+        $this->fakeShopify(['customers' => []]);
+        $req = $this->approved();
+        $this->run_();
+        $this->calls = $this->over = [];
+        Carbon::setTestNow(now()->addMinutes(20));
+        // the admin's reject lands right after the job read its work
+        $done = false;
+        DB::listen(function ($q) use ($req, &$done) {
+            if (! $done && str_starts_with($q->sql, 'insert into "sync_runs"')) {
+                $done = true;
+                DB::table('voucher_requests')->where('id', $req->id)->update(['stage' => 'rejected']);
+            }
+        });
+
+        $this->run_();
+
+        $this->assertTrue($done);
+        $this->assertSame([], $this->calls);
+        $this->assertSame(['rejected', 'failed'], [$req->fresh()->stage, Voucher::sole()->status]);
     }
 
     public function test_a_code_that_already_exists_in_shopify_is_linked_not_created(): void
     {
-        $this->fakeShopify(['existing' => ['id' => 'gid://shopify/DiscountCodeNode/1389042892991']]);
+        $this->fakeShopify(['existing' => $this->existing()]);
         $req = $this->approved();
 
         $this->run_();
@@ -237,6 +324,41 @@ class CreateShopifyVoucherTest extends TestCase
         $this->assertSame('issued', $req->fresh()->stage);
         $this->assertTrue(RequestEvent::where('request_id', $req->id)->where('action', 'code_created')->first()->meta['adopted']);
         $this->assertSame(1, SyncRun::first()->counts['adopted']);
+    }
+
+    public function test_a_code_that_is_not_this_customers_for_this_amount_and_unused_is_never_linked(): void
+    {
+        $someone = [['id' => 'gid://shopify/Customer/888']];
+        $maria = [['id' => 'gid://shopify/Customer/777']];
+        $cases = [
+            'for another customer' => ['context' => ['customers' => $someone]],
+            'for another customer.' => ['context' => ['customers' => [...$maria, ...$someone]]],
+            'already used' => ['asyncUsageCount' => 1],
+            'for ₱1,660.00, not ₱660.00' => ['customerGets' => ['value' => ['amount' => ['amount' => '1660.0']]]],
+            'switched off' => ['status' => 'EXPIRED'],
+            'not as a peso amount for one customer' => ['context' => []], // everyone's code
+            'not as a peso amount' => ['customerGets' => ['value' => []]], // a percentage
+            'not as a peso amount for one' => ['asyncUsageCount' => null],
+        ];
+        $n = 4000;
+        foreach ($cases as $why => $over) {
+            $this->fakeShopify(['existing' => $this->existing($over)]);
+            $req = $this->approved('MADBDR000000'.++$n);
+
+            $this->run_();
+
+            $v = Voucher::where('request_id', $req->id)->sole();
+            $this->assertSame(['failed', null, 'approved'], [$v->status, $v->shopify_discount_id, $req->fresh()->stage], $why);
+            $this->assertStringContainsString($why, $v->error);
+            $this->assertStringContainsString("MAD00{$n}", $v->error);
+        }
+        $this->assertCount(0, $this->calls('discountCodeBasicCreate'));
+
+        // staff put the code right in Shopify: the next try links it
+        $this->fakeShopify(['existing' => $this->existing()]);
+        Carbon::setTestNow(now()->addHour());
+        $this->run_();
+        $this->assertSame('issued', VoucherRequest::orderBy('id')->first()->stage);
     }
 
     public function test_running_twice_makes_one_voucher_and_one_shopify_code(): void
@@ -291,7 +413,9 @@ class CreateShopifyVoucherTest extends TestCase
         $v = Voucher::where('request_id', $req->id)->first();
         $this->assertSame('failed', $v->status);
         $this->assertNull($v->code);
-        $this->assertSame(5, $v->attempts);
+        Carbon::setTestNow(now()->addDay());
+        $this->run_();
+        $this->assertSame(1, $v->fresh()->attempts);
         $this->assertSame([], $this->calls);
     }
 
