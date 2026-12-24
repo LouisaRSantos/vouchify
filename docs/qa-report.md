@@ -49,7 +49,7 @@ and re-run `tests/Qa`. After that I would be comfortable with a soft launch with
 | Stress | latency at 1× and 5× data; 1 to 64 simultaneous users | 2 benchmark runs, 6 load steps |
 | Repeatable tests | `tests/Qa/QaFindingsTest.php` (PHPUnit, SQLite, Shopify faked) | 11 fail (one per confirmed bug), 6 pass |
 
-`tests/Qa` is outside the suites in `phpunit.xml`, so `php artisan test` stays green. Run it with `php artisan test tests/Qa`.
+`tests/Qa` was outside the suites in `phpunit.xml` until every finding it tests was fixed (2026-12-24); it is now part of `php artisan test`.
 Each failing test describes the correct behaviour and passes once its bug is fixed. The HTTP harness, scripts and
 screenshots are in the session scratchpad (`qa/`). Say if you want them moved into the repo.
 

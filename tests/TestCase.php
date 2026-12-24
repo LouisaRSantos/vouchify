@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -19,6 +20,9 @@ abstract class TestCase extends BaseTestCase
 
         // A slow test request must not write to the real storage/logs/budget.log.
         config(['logging.channels.budget.path' => storage_path('framework/testing/budget.log')]);
+
+        // Tests never reach the internet: a call that no Http::fake answers fails the test (QA-27).
+        Http::preventStrayRequests();
 
         // Tests never reach BOS or the BVAP item database: both connections become empty in-memory SQLite.
         foreach (['erp', 'bvap'] as $name) {

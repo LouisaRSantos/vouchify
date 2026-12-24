@@ -228,6 +228,7 @@ class SyncShopifyOrdersTest extends TestCase
 
     public function test_the_fill_copies_older_orders_newest_first_back_to_the_set_months_then_stops(): void
     {
+        $this->freezeSecond(); // the expected date is worked out after the run
         $this->fakeFill(fn ($n) => [[$this->old("10{$n}", "2026-1{$n}-01T00:00:00Z")], $n < 2]);
 
         $this->sync();

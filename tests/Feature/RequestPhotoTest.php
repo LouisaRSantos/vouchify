@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Mockery;
 use Tests\TestCase;
 
 /** Proof photos and PDFs: adding them (POST /api/requests/{id}/photos), listing them and sending the file (GET). */
@@ -135,6 +136,38 @@ class RequestPhotoTest extends TestCase
 
         $this->assertSame(0, DB::table('request_photos')->count());
         $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_nothing_is_written_for_someone_who_may_not_add_it(): void
+    {
+        $disk = Mockery::mock(Storage::disk('local'));
+        $disk->shouldNotReceive('putFileAs');
+        Storage::set('local', $disk);
+
+        $this->send($this->staff('account_specialist'), $this->request($this->staff('account_specialist')), $this->jpg())->assertStatus(409);
+    }
+
+    public function test_a_disk_that_cannot_save_the_file_leaves_no_row(): void
+    {
+        $disk = Mockery::mock(Storage::disk('local'));
+        $disk->shouldReceive('putFileAs')->once()->andReturnFalse();
+        Storage::set('local', $disk);
+
+        $this->send($this->staff('admin'), $this->request(), $this->jpg())->assertStatus(500);
+
+        $this->assertSame(0, DB::table('request_photos')->count());
+    }
+
+    public function test_a_person_sends_at_most_60_files_a_minute(): void
+    {
+        $admin = $this->staff('admin');
+        $r = $this->request(null, 'approved'); // refused each time, and still counted
+        for ($i = 0; $i < 60; $i++) {
+            $this->send($admin, $r, $this->jpg())->assertStatus(409);
+        }
+
+        $this->send($admin, $r, $this->jpg())->assertStatus(429);
+        $this->send($this->staff('admin'), $r, $this->jpg())->assertStatus(409); // somebody else is not held up
     }
 
     public function test_a_request_takes_six_files_and_no_more(): void

@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -58,21 +59,25 @@ class RequestPhotoController extends Controller
         $path = "proofs/{$id}/".Str::random(40).'.'.self::TYPES[$file->getMimeType()];
         $name = Str::limit(preg_replace('/[^\w .()-]+/u', '', basename($file->getClientOriginalName())) ?: 'file', 120, '');
 
-        Storage::disk('local')->putFileAs("proofs/{$id}", $file, basename($path));
-
         [$who, $whoArgs, $by] = $this->who($request);
 
-        $added = DB::affectingStatement(
-            "insert into request_photos (request_id, source, path, name, mime, uploaded_by, created_at)
-             select r.id, 'upload', ?, ?, ?, ?, ? from voucher_requests r
-             where r.id = ? and r.deleted_at is null and r.stage in ('filed', 'returned') and r.source <> 'import'
-               and (select count(*) from request_photos p where p.request_id = r.id) < ? {$who}",
-            [$path, $name, $file->getMimeType(), $by, now()->toDateTimeString(), $id, self::MAX, ...$whoArgs],
-        );
+        // the row says whether this person may add it, so nothing is written for anyone else (QA-26); no file, no row
+        $added = DB::transaction(function () use ($id, $file, $path, $name, $who, $whoArgs, $by) {
+            $added = DB::affectingStatement(
+                "insert into request_photos (request_id, source, path, name, mime, uploaded_by, created_at)
+                 select r.id, 'upload', ?, ?, ?, ?, ? from voucher_requests r
+                 where r.id = ? and r.deleted_at is null and r.stage in ('filed', 'returned') and r.source <> 'import'
+                   and (select count(*) from request_photos p where p.request_id = r.id) < ? {$who}",
+                [$path, $name, $file->getMimeType(), $by, now()->toDateTimeString(), $id, self::MAX, ...$whoArgs],
+            );
+            if ($added && ! Storage::disk('local')->putFileAs("proofs/{$id}", $file, basename($path))) {
+                throw new RuntimeException('The proof file could not be saved.'); // the disk is full or not writable: a 500, and the form offers Try again
+            }
+
+            return $added;
+        }, 3); // several photos of one request at once can deadlock
 
         if (! $added) {
-            Storage::disk('local')->delete($path);
-
             return response()->json(['message' => 'No more files can be added to this request. It was not found, it is no longer waiting for review, or it already has '.self::MAX.'.'], 409);
         }
 

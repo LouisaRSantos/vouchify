@@ -19,7 +19,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - OPcache on for the local PHP, including the CLI one that `php artisan serve` uses:
   `zend_extension=opcache`, `opcache.enable=1`, `opcache.enable_cli=1`. Without it, even `/up`
   takes about 500 ms (framework compile); with it a bare page is about 30 ms warm.
-- `phpunit.xml` already uses `array` for both.
+- `phpunit.xml` already uses `array` for both. It also blanks every live key, and `TestCase` refuses a call to the internet that no `Http::fake` answers (QA-27).
 - `QUEUE_CONNECTION=database` stays. Dispatching a job from a request is 1 query: count it in the plan.
 
 ## Where the 3 queries go
@@ -91,7 +91,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `POST /api/settings/connections/{name}/test` (`settings.run`) | 1 | log 1, queue row 1 (the `TestConnection` job runs later, from `queue:work`, outside the request); a click inside the 60 s lock 0 | 3 (1 when locked) |
 | `POST /api/settings/jobs/{key}/run` (`settings.run`) | 1 | log 1, queue row 1 (`RunJobNow` runs later, from `queue:work`); a click inside the 60 s lock 0; `sheet` also reads the settings cache (0 warm, a cold one answers 409 `reload`) | 3 (1 when locked) |
 | `PUT /api/settings/{key}` | 1 | upsert 1, log 1 ("before" comes from the cache; a cold cache answers 409 `reload`, no 4th query) | 3 (1 for a refused value) |
-| `POST /api/requests/{id}/photos` (`requests.add`, one file, 2 MB) | 1 | one guarded `INSERT ... SELECT` (right stage, allowed person, under 6 files; 0 rows = 409, the file is removed). A refusal by the file checks (type, size) is 1 | 2 (1 for a refused file) |
+| `POST /api/requests/{id}/photos` (`requests.add`, one file, 2 MB) | 1 | one guarded `INSERT ... SELECT` (right stage, allowed person, under 6 files; 0 rows = 409, nothing is written). A refusal by the file checks (type, size) is 1 | 2 (1 for a refused file) |
 | `GET /api/requests/{id}/photos` (`requests.view`) | 1 | the uploaded files and old Drive photos (slice 12c) joined to the request's visibility 1 (a hidden request gives an empty list) | 2 |
 | `GET /api/photos/{id}` (`requests.view`; the file is read from disk, no cache header: `no-store` stays) | 1 | the file joined to visibility 1; 404 for a hidden, deleted or missing file. An old Drive photo not kept yet: 202, and Drive is asked after the response (outside the budget; lock and failure mark in the file cache, 0 queries) | 2 |
 | `/items` shell | 1 | 0 | 1 |

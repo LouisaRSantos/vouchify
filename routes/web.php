@@ -239,13 +239,13 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::post('/api/customers', [CustomerController::class, 'store']);
         Route::post('/api/requests', [RequestController::class, 'store']);
         // Proof photos and PDFs, one file a call (slice 4d-1)
-        Route::post('/api/requests/{id}/photos', [RequestPhotoController::class, 'store'])->whereNumber('id');
+        Route::post('/api/requests/{id}/photos', [RequestPhotoController::class, 'store'])->whereNumber('id')->middleware('throttle:60,1,photo');
     });
     Route::middleware('can:requests.edit')->group(function () {
         // Fix and resend: the filing form again, for a returned request
         Route::view('/requests/{id}/fix', 'file', ['fix' => true])->whereNumber('id')->name('requests.fix');
         Route::post('/api/requests/{id}/fix', [RequestFixController::class, 'store'])->whereNumber('id');
-        Route::delete('/api/requests/{id}/photos/{photo}', [RequestPhotoController::class, 'destroy'])->whereNumber(['id', 'photo']); // remove a proof file while fixing (slice 4d-3)
+        Route::delete('/api/requests/{id}/photos/{photo}', [RequestPhotoController::class, 'destroy'])->whereNumber(['id', 'photo'])->middleware('throttle:60,1,photo'); // remove a proof file while fixing (slice 4d-3)
     });
     Route::middleware('can:requests.view')->group(function () {
         Route::view('/requests', 'requests')->name('requests.index');

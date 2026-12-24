@@ -73,6 +73,11 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - **A customer's own vouchers** (slice 32a, `GET /api/my/vouchers`, `vouchers.view` of the Customer role, user's decisions 2026-12-22): the vouchers whose `customer_id` is theirs, only `active` (shown as ready) and `used` (a pending or failed one has no code to hand out), of requests that are not deleted. **Vouchers of imported (old sheet) requests are included**: the code works in Shopify, and the hourly usage sync marks the used ones over time, so until it does an old code that was already used can show as ready. The customer sees the code, amount, issued and used dates, the used order, and "N pcs, issue" of the request; never a BOS or ERP field, the approver, a staff name, a ticket number or a Shopify id (a test checks the JSON). The totals (ready, used, issued) count every voucher and ignore the search. The tickets are the newest 50 ready and 20 used; `?ready=` and `?used=` ask for more (**Show 50 more** / **Show 20 more**, up to 500), and `?q=` searches code and used order over all of them, so nothing is out of reach. The search box shows only once the customer holds more than 8 vouchers. Staff reach none of it (the `customer` guard only).
 - **A customer's Home** (slice 32b, `GET /api/my/home`, any signed-in customer, user's decisions 2026-12-22): the egg wallet, with the same scope as the two pages above. `wallet` is the ready and used totals (exact strings); `progress` is the customer's open requests (`filed`, `returned`, `endorsed`, `approved`; never imported, deleted, issued, used or closed ones), returned first, then newest, at most 10, in the Requests list's row shape (the same status line and remarks rule); `used` is the latest 5 used vouchers (code, amount, date, order). **Each part is sent only if the Customer role holds its permission** (`requests.view` for `progress`, `vouchers.view` for `wallet` and `used`; `can` says which), so turning a box off on the Roles screen also hides it here. The hero's state is worked out in the browser from these (ready vouchers, else the newest open request that is not `returned`, else any used voucher, else nothing). No BOS, ERP, staff or Shopify field (a test checks the JSON).
 
+## Browser safety (QA-20, user's OK 2026-12-24)
+- Every answer (`SecurityHeaders`) tells the browser: never show Vouchify inside another site's page (`X-Frame-Options: DENY`), never guess a file's
+  type, never tell another site which page a person came from. On the live site over HTTPS it also says "HTTPS only" for a year, for this address alone.
+- Not done: a full content policy (CSP). Alpine needs `unsafe-eval`, so it would protect little.
+
 ## Requests
 - One voucher per DR number: unique index on `vouchers.dr_no`, not only a code check.
 - **Who holds a delivery** (QA-07, user's decisions 2026-12-24): one request at a time holds a delivery, and nobody else can file it then.
@@ -215,6 +220,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Who may add: only to a request that is filed or returned, and only `requests.every`, the assigned AS (or any AS for an unassigned RA
   request), or whoever filed it (an AS can file for another AS's customer). The route needs `requests.add`. A customer adds only to their
   own request (`POST /api/my/requests/{id}/photos`, slice 33); `uploaded_by` stays empty, because it points at staff.
+- The file is written only after that check, in the same transaction as its row (QA-26): a refusal writes nothing, and a file that cannot be saved leaves no row.
+  A staff member adds or removes at most 60 files a minute.
 - If some uploads fail after the request is saved, the filing modal offers "Try again" (only the failed ones) or "Carry on without". Skipped
   photos can be added on Fix and resend once the request is returned.
 - Removing (slice 4d-3, user's OK 2026-12-23): only while the request is `returned`, by whoever may add to it (the same rule, one method

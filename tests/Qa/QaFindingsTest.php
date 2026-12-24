@@ -30,10 +30,8 @@ use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * QA audit 2026-12-24 (docs/qa-report.md). Each test states the behaviour the system SHOULD have. The ones tied to a
- * confirmed finding fail today and pass once it is fixed; the rest guard what already works. Run on their own:
- *   php artisan test tests/Qa
- * They are not in phpunit.xml's suites, so `php artisan test` stays green until the fixes are approved.
+ * QA audit 2026-12-24 (docs/qa-report.md). Each test states the behaviour the system should have: the ones named after a finding
+ * failed before its fix, the rest guard what already worked. Part of `php artisan test` since every finding here is fixed (QA-27).
  * Tests never reach Shopify: Http::preventStrayRequests and a fake.
  */
 class QaFindingsTest extends TestCase
