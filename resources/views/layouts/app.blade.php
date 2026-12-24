@@ -179,6 +179,9 @@
                         </div>
                     </template>
                     <div class="i-sep" x-show="$store.install.kind"></div>
+                    <a class="mi" href="{{ route('privacy') }}">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6zM9 12l2.200 2.200L15.200 10"/></svg>Privacy policy
+                    </a>
                     <form method="post" action="{{ route('logout') }}">
                         @csrf
                         <button class="mi" type="submit">

@@ -526,3 +526,8 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
   pcs cannot be sent again without fewer pieces. Fixed after it (user's OK): an extra `}` in `request.css` (since 2026-12-23) made the browser skip
   the next rule, so the request details showed in one column instead of two; 8 screens checked, desktop and phone. The "odd read" of the QA-07 race test was the test tool: `mysql.exe`
   returns nothing about once in 100 runs, also for a query that reads no table; Vouchify and the database are fine.
+- [x] Privacy policy (done 2026-12-24, user's request between slices and OK on the plan; **Next** unchanged): `/privacy`, a public static page (0 queries, 29 to 100 ms
+  in a sandbox) in the sign-in page's look (`docs/design.md`, Privacy policy), linked from the sign-in card and the account menu. Company: Bounty Plus, Inc.; contact: the BIU
+  team, biu@bounty.com.ph. `PrivacyPageTest` (3). 812 tests pass, pint passes. Checked in headless Edge, desktop and phone. **Before production:** the Data Protection Officer or a
+  lawyer reads the text; add the company's address. **Not queued:** how long data is kept and how a deletion request is carried out (today nothing is ever deleted, and log rows
+  never are by rule, `docs/rules.md`, Logging).

@@ -125,7 +125,10 @@
             </div>
             <div class="foot">
                 <div class="tear"></div>
-                <p class="hint">Trouble signing in? Ask your admin.</p>
+                <div class="links">
+                    <p class="hint">Trouble signing in? Ask your admin.</p>
+                    <a class="lnk" href="{{ route('privacy') }}">Privacy policy</a>
+                </div>
             </div>
         </div>
     </section>

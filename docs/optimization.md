@@ -47,6 +47,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `POST /api/my/requests/{id}/fix` (slice 33) | 1 | one guarded `UPDATE` (theirs, returned, the specialist an endorser, nobody else holding the delivery) 1, the event 1; nothing moved: one read to say why 1 | 3 |
 | `GET /api/my/requests` (a customer's own requests, slice 31a) | 1 | how many match 1, one page of 10 joined to the specialist and the voucher 1 (issue names from the cache) | 3 |
 | `GET /api/me` (the shell's nav and account) | 1 | 0 warm, +1 when the role cache is cold; +1 for the Home badge `counts.home` of someone who can act and has no Dashboard (slice 25) | 1 (2 cold; 2 warm and 3 cold with the badge) |
+| `/privacy` (public, a static page) | 0 | none | 0 |
 | Google redirect | 0 | none | 0 |
 | Google callback | 0 | find user, `last_login_at`, log | 3 |
 | Reference page shell (`/issues`, `/reasons`) | 1 | 0 | 1 |

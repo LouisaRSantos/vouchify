@@ -420,6 +420,13 @@ compact bottom sheet, only as tall as its content (tighter than the prototype, u
 height eases to the new panel. The address follows (`/login`, `/forgot`, `/welcome`), so Back and a direct link work, and each opens the card on its panel. The tear and "Trouble
 signing in? Ask your admin." stay at the foot of every panel. Reduced motion: no slide.
 
+## Privacy policy
+`/privacy` (`privacy.blade.php`, styles in `login.css`), public and the same for everyone (user's request, 2026-12-24: "the same theme and vibes"). It is the sign-in page's
+look, orange in light and dark: "Back to Vouchify", the picture of the whole egg (it sways on hover; no 3D egg), "Privacy policy" in Anybody, one line and three cream pills stay in place on the
+left; the text scrolls on the white stub, each section with a round badge (cream and coral in turn) and a dotted perforation with notches between sections. On a phone the
+title and a small egg sit on top and the stub is the sheet. Reached from the foot of the sign-in card ("Privacy policy", beside "Trouble signing in?") and from the account menu,
+above Log out. Its words are the policy: when what Vouchify collects, shares or keeps changes, change the text and its date in the same slice.
+
 ## Components
 Pill button (yolk) and outlined button, 2px inputs, checkbox, switch, segmented control, card, sortable table,
 status chip, coral voucher ticket, egg tray, 4-stage progress eggs, activity timeline, avatar circles, dialog,

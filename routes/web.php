@@ -40,6 +40,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/home');
 
+// The privacy policy: public and the same for everyone, signed in or not. A static page, 0 queries.
+Route::view('/privacy', 'privacy')->name('privacy');
+
 Route::middleware('guest:web,customer')->group(function () {
     Route::view('/login', 'auth.login')->name('login');
     Route::post('/login', [SessionController::class, 'store']);
