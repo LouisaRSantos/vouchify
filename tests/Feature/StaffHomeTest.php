@@ -166,6 +166,27 @@ class StaffHomeTest extends TestCase
         $this->assertSame($home, $dash);
     }
 
+    /** QA-09: an imported request is view only, so it needs nobody, on the list, the badge, Home and the Dashboard alike. */
+    public function test_an_imported_request_needs_nobody(): void
+    {
+        $as = $this->user('account_specialist');
+        $admin = $this->user('admin');
+        $logistics = $this->user('logistics');
+        $this->make('filed', $as, ['source' => 'import', 'customer_dr' => null]);
+        $this->make('endorsed', $as, ['source' => 'import', 'customer_dr' => null, 'endorsed_by' => $as->id]);
+        $real = $this->make('filed', $as);
+        $sent = $this->make('endorsed', $as, ['endorsed_by' => $as->id]);
+
+        foreach ([[$as, 1, $real], [$logistics, 1, $sent], [$admin, 2, $real]] as [$who, $n, $next]) {
+            $list = $this->list($who, '?stage=me');
+            $this->assertSame([$n, $n], [$list->json('total'), $list->json('counts.me')]);
+            $this->assertSame($next->id, $this->next($who)->json('next.id'));
+        }
+        $this->assertSame(1, $this->as($as)->getJson('/api/me')->json('counts.home'));
+        $this->assertSame(2, $this->as($admin)->getJson('/api/dashboard')->json('need.n'));
+        $this->assertSame(4, $this->list($admin)->json('total')); // still listed
+    }
+
     public function test_the_home_page_is_a_one_query_shell_and_the_requests_page_still_is(): void
     {
         $as = $this->user('account_specialist');

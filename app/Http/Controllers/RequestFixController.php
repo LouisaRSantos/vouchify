@@ -52,7 +52,7 @@ class RequestFixController extends Controller
             $moved = DB::transaction(function () use ($id, $user, $fields, $dr, $key) {
                 $done = VoucherRequest::whereKey($id)
                     ->where('stage', 'returned')
-                    ->where('source', '!=', 'ra') // QA-06
+                    ->whereNotIn('source', ['ra', 'import']) // QA-06, QA-09
                     ->whereRaw('not '.RequestController::VOUCHERED, [$dr, $key]) // QA-03
                     ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                     ->update([
@@ -91,6 +91,7 @@ class RequestFixController extends Controller
 
             return match (true) {
                 $seen === null => response()->json(['message' => 'That request was not found.'], 404),
+                $seen->source === 'import' => response()->json(['message' => RequestReviewController::IMPORT_VIEW_ONLY], 409),
                 $seen->source === 'ra' => response()->json(['message' => RequestReviewController::RA_NOT_RETURNED], 409),
                 $seen->stage === 'returned' && $seen->holder !== null => $this->refuse("This DR already has a voucher, see {$seen->holder}."),
                 default => response()->json(['message' => 'This request is not waiting for a fix any more. Reload to see where it is now.'], 409),

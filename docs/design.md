@@ -193,7 +193,8 @@ Account specialist: "Verify this request" with one **Endorse to Logistics** butt
 the remarks, the remarks (required) and **Return to customer**. Logistics: "Approve the voucher" with the amount (BOS amount prefilled, editable) and
 **Approve ₱X voucher**, then "Doesn't match?" with remarks and **Return to account specialist**. The endorser sees "You endorsed this one, so someone
 else in Logistics must approve it". No tick boxes and no "Check the DR" box (a page never calls BOS; the check already ran). After an action the
-screen reads again, the progress eggs move on from where they were, and the list and the Dashboard behind it reload. A returned or sent-back
+screen reads again, the progress eggs move on from where they were, and the list and the Dashboard behind it reload. An imported request that is
+still open has no buttons (QA-09): "From the old sheet / View only here. Its status follows the sheet." A returned or sent-back
 request shows its remarks in a note above the details.
 
 **Fix, reject, reopen (slice 6d).** A returned request's panel says "Fix and send again" with a **Fix and resend** button that opens
@@ -313,7 +314,7 @@ stays at 1 query and holds no data). `home.blade.php` + `dashboard.js` + `dashbo
 period 7 / 30 / 90 days (default 30) with "Compared with the N days before" or "No earlier N days to compare with yet"; the orange "N requests need you /
 Open the oldest" bar (opens the request popup); four cards (Vouchers approved in orange, Vouchers used, Eggs claimed, Time to approve) whose numbers roll
 over 650 ms, each with a change against the period before; who holds the open requests (bars; a click opens `/requests?stage=review|logistics|returned`) and
-the 3 that waited longest (open the popup); why customers claimed and which eggs (bars that regrow on a period change); the running-totals money chart
+the 3 that waited longest (open the popup), both without imported requests (QA-09); why customers claimed and which eggs (bars that regrow on a period change); the running-totals money chart
 (stepped Issued and Used lines, wipe-in, hover and left/right keys, "See as a table"). Three endpoints load it at the same time (`/api/dashboard`,
 `/eggs`, `/vouchers`), each card fills as its answer arrives. Phone: period first, cards two by two, then holders, money, why, eggs.
 Differences from the prototype: no bell (no notifications yet); "Which eggs" counts BOS's returned lines per item and a claim BOS does not know yet under

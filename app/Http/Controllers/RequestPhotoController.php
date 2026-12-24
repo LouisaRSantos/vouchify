@@ -65,7 +65,7 @@ class RequestPhotoController extends Controller
         $added = DB::affectingStatement(
             "insert into request_photos (request_id, source, path, name, mime, uploaded_by, created_at)
              select r.id, 'upload', ?, ?, ?, ?, ? from voucher_requests r
-             where r.id = ? and r.deleted_at is null and r.stage in ('filed', 'returned')
+             where r.id = ? and r.deleted_at is null and r.stage in ('filed', 'returned') and r.source <> 'import'
                and (select count(*) from request_photos p where p.request_id = r.id) < ? {$who}",
             [$path, $name, $file->getMimeType(), $by, now()->toDateTimeString(), $id, self::MAX, ...$whoArgs],
         );
@@ -88,7 +88,7 @@ class RequestPhotoController extends Controller
     {
         [$who, $whoArgs] = $this->who($request);
         $guard = "exists (select 1 from voucher_requests r where r.id = request_photos.request_id and r.id = ? and r.deleted_at is null
-            and r.stage = 'returned' {$who})";
+            and r.stage = 'returned' and r.source <> 'import' {$who})";
         $args = [$photo, $id, ...$whoArgs];
 
         $path = DB::table('request_photos')->where('id', $photo)->where('source', 'upload')->whereRaw($guard, [$id, ...$whoArgs])->value('path');
@@ -101,7 +101,8 @@ class RequestPhotoController extends Controller
     }
 
     /**
-     * Who may add or remove files, as SQL on `r` (voucher_requests), its bindings, and the uploaded_by to store.
+     * Who may add or remove files, as SQL on `r` (voucher_requests), its bindings, and the uploaded_by to store. Nobody on an
+     * imported request (QA-09): both statements say so themselves.
      * A customer only on their own request (slice 33; uploaded_by stays empty, it points at staff). Staff: everyone who sees
      * every request, the assigned AS (or any AS for an unassigned RA request), and whoever filed it.
      *
@@ -111,7 +112,7 @@ class RequestPhotoController extends Controller
     {
         $user = $request->user();
         if ($user instanceof Customer) {
-            return ["and r.customer_id = ? and r.source <> 'import'", [$user->id], null];
+            return ['and r.customer_id = ?', [$user->id], null];
         }
         if ($user->hasPermission('requests.every')) {
             return ['', [], $user->id];

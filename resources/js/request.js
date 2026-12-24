@@ -462,6 +462,9 @@ Alpine.data('request', (opt = {}) => ({
 
             return { title: r.stage === 'returned' ? 'Needs a fix from you' : r.status, text };
         } // nothing is open yet: the popup and this page's shell draw it once before a request loads
+        if (r.source === 'import' && ['filed', 'returned', 'endorsed', 'approved'].includes(r.stage)) {
+            return { title: 'From the old sheet', text: 'View only here. Its status follows the sheet.' };
+        }
         if (this.can('fix')) return { title: 'Fix and send again', text: 'Update what was asked for. Everything else you entered is kept.' };
         if (this.can('reopen')) return { title: 'Closed', text: 'This request was rejected. Reopen it to send it back to the account specialist.' };
         if (this.can('approve') && r.source === 'ra') {

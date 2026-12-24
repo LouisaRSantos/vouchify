@@ -147,7 +147,8 @@ class RequestDetailController extends Controller
     {
         $actions = array_values(array_filter(
             array_keys(RequestReviewController::ACTIONS),
-            fn (string $a) => in_array($r->stage, RequestReviewController::ACTIONS[$a][1], true)
+            fn (string $a) => $r->source !== 'import' // view only (QA-09)
+                && in_array($r->stage, RequestReviewController::ACTIONS[$a][1], true)
                 && $user->hasPermission(RequestReviewController::ACTIONS[$a][0])
                 && ($a !== 'approve' || $r->endorsed_by !== $user->id)
                 && (! in_array($a, ['endorse', 'return'], true) || $r->source !== 'ra')
@@ -161,7 +162,7 @@ class RequestDetailController extends Controller
         }
 
         // fixing a returned request is a page of its own (the filing form), not a review action
-        if ($r->stage === 'returned' && $r->source !== 'ra' && $user->hasPermission('requests.edit')) {
+        if ($r->stage === 'returned' && ! in_array($r->source, ['ra', 'import'], true) && $user->hasPermission('requests.edit')) {
             $actions[] = 'fix';
         }
 

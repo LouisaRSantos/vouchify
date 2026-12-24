@@ -150,6 +150,22 @@ class RequestPhotoTest extends TestCase
         $this->assertSame(6, DB::table('request_photos')->count());
     }
 
+    /** QA-09: an imported request is view only, its files too. */
+    public function test_nobody_adds_to_or_removes_from_an_imported_request(): void
+    {
+        $as = $this->staff('account_specialist');
+        $r = $this->request($as, 'returned');
+        $r->forceFill(['source' => 'import'])->save();
+        $photo = $this->stored($r);
+
+        foreach ([$as, $this->staff('admin')] as $who) {
+            $this->send($who, $r, $this->jpg())->assertStatus(409);
+            $this->remove($who, $r, $photo, 2)->assertNotFound();
+        }
+        $this->assertSame(1, DB::table('request_photos')->where('request_id', $r->id)->count());
+        $this->read($as, "/api/requests/{$r->id}/photos")->assertOk()->assertJsonCount(1, 'photos');
+    }
+
     public function test_only_photos_and_pdfs_under_2_mb_are_taken(): void
     {
         $admin = $this->staff('admin');

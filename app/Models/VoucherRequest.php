@@ -53,7 +53,8 @@ class VoucherRequest extends Model
      * "Needs you" (slice 25), the one rule behind the Staff Home, the Requests list's `?stage=me` and the phone badge: a filed
      * request waits for someone who can endorse; an endorsed one waits for someone who can approve and did not endorse it.
      * (The Dashboard's `need` is the same rule, worked out over its grouped rows.) A SQL condition and its bindings, with $p
-     * the table alias like 'r.'; null when this person can do neither, so nothing ever needs them.
+     * the table alias like 'r.'; null when this person can do neither, so nothing ever needs them. An imported request needs nobody:
+     * it is view only (QA-09).
      *
      * @return array{0: string, 1: list<int>}|null
      */
@@ -69,7 +70,7 @@ class VoucherRequest extends Model
             $bind[] = $user->id;
         }
 
-        return $parts ? ['('.implode(' or ', $parts).')', $bind] : null;
+        return $parts ? ["({$p}source <> 'import' and (".implode(' or ', $parts).'))', $bind] : null;
     }
 
     /**

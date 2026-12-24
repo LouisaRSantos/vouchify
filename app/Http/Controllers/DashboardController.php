@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\DB;
  *   vouchers 3: auth, approvals grouped by day, used codes grouped by day
  * ?days= is 7, 30 or 90 (30 when anything else). The period is whole days up to tonight's midnight (Asia/Manila), and
  * "before" is the same number of days just ahead of it. Money is DECIMAL text, never a float.
+ * What is still open, waits longest or needs you leaves imported requests out: they are view only, the old sheet moves them
+ * (QA-09). The totals count them.
  * Who may call them: dashboard.view (the route group), the same permission that turns Home into the Dashboard.
  */
 class DashboardController extends Controller
@@ -41,14 +43,14 @@ class DashboardController extends Controller
         $user = $request->user();
         $open = "'".implode("','", self::OPEN)."'";
 
-        // 1: 1 = this period, 0 = the one before, 2 = older but still open; per stage and issue, and whether I endorsed it
+        // 1: 1 = this period, 0 = the one before, 2 = older but still open; per stage and issue, whether I endorsed it, and whether it is imported
         $rows = DB::table('voucher_requests')
             ->whereNull('deleted_at')
             ->whereRaw("(created_at >= ? or stage in ({$open}))", [$p0])
-            ->groupByRaw('1, 2, 3, 4')
+            ->groupByRaw('1, 2, 3, 4, 5')
             ->selectRaw(
                 'case when created_at >= ? then 1 when created_at >= ? then 0 else 2 end as b, stage, issue_type_id, '
-                .'coalesce(endorsed_by = ?, 0) as mine, count(*) as n, sum(pcs_claimed) as pcs, '
+                ."coalesce(endorsed_by = ?, 0) as mine, source = 'import' as old, ".'count(*) as n, sum(pcs_claimed) as pcs, '
                 .'(select min(created_at) from voucher_requests where deleted_at is null) as first_at',
                 [$from, $p0, $user->id],
             )
@@ -56,6 +58,7 @@ class DashboardController extends Controller
 
         $claims = fn (int $b) => $rows->where('b', $b)->reject(fn ($r) => in_array($r->stage, self::CLOSED, true));
         $holding = ['review' => ['filed'], 'logistics' => ['endorsed', 'approved'], 'returned' => ['returned']];
+        $active = $rows->filter(fn ($r) => ! $r->old && in_array($r->stage, self::OPEN, true));
         $names = array_column(IssueType::cached(), null, 'id');
 
         $why = $claims(1)->groupBy('issue_type_id')->map(fn ($g, $id) => [
@@ -68,13 +71,14 @@ class DashboardController extends Controller
         $canVerify = $user->hasPermission('requests.endorse');
         $canApprove = $user->hasPermission('requests.approve');
         $mine = fn ($r) => ($canVerify && $r->stage === 'filed') || ($canApprove && $r->stage === 'endorsed' && ! $r->mine);
-        $needN = (int) $rows->filter(fn ($r) => in_array($r->stage, self::OPEN, true) && $mine($r))->sum('n');
+        $needN = (int) $active->filter($mine)->sum('n');
 
         // 2: the open requests that have waited longest since they last moved (the last stage change, else when filed)
         $waiting = DB::table('voucher_requests as r')
             ->join('customers as c', 'c.id', '=', 'r.customer_id')
             ->whereNull('r.deleted_at')
             ->whereIn('r.stage', self::OPEN)
+            ->where('r.source', '!=', 'import')
             ->orderBy('moved')
             ->orderBy('r.id')
             ->limit(20)
@@ -89,7 +93,7 @@ class DashboardController extends Controller
             // does the data reach back to the start of "before"? (the prototype: records go back that far)
             'compare' => $rows->isNotEmpty() && Carbon::parse($rows->first()->first_at)->lte($p0->copy()->addDay()),
             'claims' => ['n' => (int) $claims(1)->sum('n'), 'pcs' => (int) $claims(1)->sum('pcs'), 'prev_pcs' => (int) $claims(0)->sum('pcs')],
-            'open' => collect($holding)->map(fn ($stages) => (int) $rows->filter(fn ($r) => in_array($r->stage, self::OPEN, true) && in_array($r->stage, $stages, true))->sum('n'))->all(),
+            'open' => collect($holding)->map(fn ($stages) => (int) $active->whereIn('stage', $stages)->sum('n'))->all(),
             'need' => [
                 'n' => $needN,
                 'oldest' => $waiting->first(fn ($r) => $mine((object) ['stage' => $r->stage, 'mine' => $r->endorsed_by === $user->id]))?->id,

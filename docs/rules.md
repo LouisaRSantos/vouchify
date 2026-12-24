@@ -124,8 +124,12 @@ Business rules, one place each. Tables, columns, the stage table, background job
   The order reference is required when filing. A second customer's claim on the same order and DR gets their customer id behind it
   (`RTV-45500-37690-21`, QA-07); its `filed` event is written after the response.
 - Whoever endorses a request cannot approve it.
+- **Imported requests are view only** (QA-09, user's decision 2026-12-24): the old sheet says where they stand, and one approved here would wait for
+  a voucher that is never made. No review action, Fix and resend, photo added or removed, for anyone (409 "This request came from the old sheet, so
+  it is view only here."). Only its voucher email can be sent again (Resend, Vouchers). It needs nobody, and the Dashboard leaves it out of what
+  is open and what waits longest; the lists, their chips and the Dashboard's totals keep it.
 - **Needs you** (slice 25, one rule, `VoucherRequest::needsYou`): a *filed* request needs anyone who can endorse (`requests.endorse`); an *endorsed*
-  one needs anyone who can approve (`requests.approve`) and did not endorse it. Only requests the person may see count (the scope above). Someone who can
+  one needs anyone who can approve (`requests.approve`) and did not endorse it. Only requests the person may see count (the scope above), never an imported one. Someone who can
   do neither has no "Needs you". It drives the staff Home (heading, chip, list `?stage=me`, the **Up next** card = the oldest such request by filing
   date) and the phone's Home badge (`counts.home` in `/api/me`; the admin's Home is the Dashboard, so no badge). The Dashboard's "need you" is the same rule.
   Not applied: the prototype hides an RA request while a customer claim on the same DR is open (`CoverRaRequests` already closes one of such a pair).

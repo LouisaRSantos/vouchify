@@ -139,6 +139,23 @@ class DashboardTest extends TestCase
         $res->assertJsonPath('need.n', 0)->assertJsonPath('need.oldest', null)->assertJsonPath('open.logistics', 1);
     }
 
+    /** QA-09, user's decision 2026-12-24: old imported requests hide the real ones, so they are not open work; the totals keep them. */
+    public function test_imported_requests_are_in_the_totals_but_not_in_what_is_open(): void
+    {
+        $this->make('filed', 400, ['source' => 'import', 'customer_dr' => null]);
+        foreach (['filed', 'returned', 'endorsed', 'approved'] as $stage) {
+            $this->make($stage, 3, ['source' => 'import', 'customer_dr' => null]);
+        }
+        $real = $this->make('filed', 2);
+
+        $r = $this->call3('/api/dashboard');
+
+        $this->assertSame(['review' => 1, 'logistics' => 0, 'returned' => 0], $r->json('open'));
+        $this->assertSame([1, $real->id], [$r->json('need.n'), $r->json('need.oldest')]);
+        $this->assertSame([$real->id], array_column($r->json('waiting'), 'id'));
+        $this->assertSame([5, 50], [$r->json('claims.n'), $r->json('claims.pcs')]);
+    }
+
     public function test_which_eggs_uses_the_bos_lines_and_the_claim_when_bos_has_no_record(): void
     {
         $a = $this->make('filed', 2);

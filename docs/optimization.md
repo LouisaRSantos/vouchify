@@ -66,7 +66,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | Fix page shell (`/requests/{id}/fix`) | 1 | 0 (the form reads `/api/requests/options` and `/api/requests/{id}`) | 1 |
 | `GET /api/requests/reasons` | 1 | the ready-made remarks (cache) 0 warm, 1 cold | 1 (2 cold) |
 | Home shell (the Dashboard for admins) | 1 | 0 (who sees it is decided in the browser from `/api/me`) | 1 |
-| `GET /api/dashboard` (`dashboard.view`) | 1 | requests grouped by period, stage, issue 1, the 20 open ones that waited longest 1 | 3 |
+| `GET /api/dashboard` (`dashboard.view`) | 1 | requests grouped by period, stage, issue, imported or not 1, the 20 open ones that waited longest 1 | 3 |
 | `GET /api/dashboard/eggs` | 1 | pcs per item (BOS lines) 1 | 2 |
 | `GET /api/dashboard/vouchers` | 1 | approvals grouped by day 1 | 2 |
 | `/users` shell, `GET /api/users` (`users.view`) | 1 | shell 0; list: people joined to roles 1, roles with their code 1 (`me` and `can` come from the cached permissions, 0) | 1, 3 |

@@ -153,6 +153,16 @@ class RequestFixTest extends TestCase
         $this->assertSame(['returned', 10, 0], [$ra->refresh()->stage, $ra->pcs_claimed, RequestEvent::count()]);
     }
 
+    /** QA-09: once approved it would wait for a voucher that is never made. */
+    public function test_an_imported_request_is_never_fixed(): void
+    {
+        $as = $this->staff('account_specialist');
+        $r = $this->returned($as, ['source' => 'import', 'customer_dr' => null]);
+
+        $this->fix($as, $r, $this->body($r))->assertStatus(409)->assertJsonPath('message', 'This request came from the old sheet, so it is view only here.');
+        $this->assertSame(['returned', 0], [$r->refresh()->stage, RequestEvent::count()]);
+    }
+
     public function test_only_a_returned_request_the_person_may_see_can_be_fixed(): void
     {
         $as = $this->staff('account_specialist');

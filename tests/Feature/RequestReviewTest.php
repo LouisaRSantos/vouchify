@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\RequestReviewController;
 use App\Models\Customer;
 use App\Models\IssueType;
 use App\Models\RequestEvent;
@@ -108,6 +109,24 @@ class RequestReviewTest extends TestCase
 
         $this->review($admin, $a, ['action' => 'reopen'])->assertOk(); // back in line, but the delivery is taken
         $this->review($as, $a, ['action' => 'endorse'])->assertStatus(409);
+    }
+
+    /** QA-09: the old sheet moves an imported request, so no action does here, from any stage, and none is offered. */
+    public function test_an_imported_request_is_view_only(): void
+    {
+        $admin = $this->staff('admin');
+        $extra = ['remarks' => 'No.', 'amount' => '5.00'];
+        foreach (RequestReviewController::ACTIONS as $action => [, $froms]) {
+            foreach ($froms as $from) {
+                $r = $this->make($from, null, ['source' => 'import', 'customer_dr' => null]);
+
+                $this->review($admin, $r, ['action' => $action, 'from' => $from, ...$extra])->assertStatus(409)
+                    ->assertJsonPath('message', 'This request came from the old sheet, so it is view only here.');
+                $this->assertSame($from, $r->refresh()->stage, "{$action} from {$from}");
+                $this->acting($admin)->getJson("/api/requests/{$r->id}")->assertOk()->assertJsonPath('request.actions', []);
+            }
+        }
+        $this->assertSame(0, RequestEvent::count());
     }
 
     public function test_the_migration_keeps_todays_claims_and_frees_the_rejected_ones_and_goes_back(): void

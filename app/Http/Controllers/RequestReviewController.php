@@ -47,6 +47,9 @@ class RequestReviewController extends Controller
     /** The customer never filed an RA request, so it is never sent to them to fix, and nobody rewrites it (QA-06). */
     public const RA_NOT_RETURNED = 'An RA request is not returned to the customer. Approve it, or ask an admin to reject it.';
 
+    /** The old sheet says where an imported request stands: nothing here moves, fixes or adds to it; only its voucher email is resent (QA-09). */
+    public const IMPORT_VIEW_ONLY = 'This request came from the old sheet, so it is view only here.';
+
     /** A voucher `vx` of another request for this request's delivery. The update reads only `vouchers` (MySQL refuses its own table there). */
     private const OTHER_VOUCHER = 'vx.request_id <> voucher_requests.id and (vx.dr_no = voucher_requests.dr_no or vx.code = voucher_requests.customer_dr)';
 
@@ -92,6 +95,7 @@ class RequestReviewController extends Controller
             $moved = DB::transaction(function () use ($id, $user, $action, $from, $to, $event, $changes, $remarks) {
                 $done = VoucherRequest::whereKey($id)
                     ->where('stage', $from)
+                    ->where('source', '!=', 'import') // view only (QA-09)
                     ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                     ->when(in_array($action, ['endorse', 'return'], true), fn ($q) => $q->where('source', '!=', 'ra'))
                     ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->where('source', 'ra'))
@@ -167,7 +171,7 @@ class RequestReviewController extends Controller
     }
 
     /**
-     * Nothing changed: not visible or gone (404), no longer at that step (409), an RA request returned (422), the approver
+     * Nothing changed: not visible or gone (404), an imported request or no longer at that step (409), an RA request returned (422), the approver
      * endorsed it (403), or its delivery already has another request's voucher (409). One read.
      */
     private function why(int $id, User $user, string $from, string $action): JsonResponse
@@ -181,6 +185,9 @@ class RequestReviewController extends Controller
 
         if (! $r) {
             return response()->json(['message' => 'That request was not found.'], 404);
+        }
+        if ($r->source === 'import') {
+            return response()->json(['message' => self::IMPORT_VIEW_ONLY], 409);
         }
         if ($r->stage !== $from) {
             return response()->json(['message' => 'This request has already moved on. Reload to see where it is now.'], 409);
