@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** none queued; the user sets it. The next step of the fix plan in `docs/qa-report.md` is step 9, QA-14 and QA-15 (speed); QA-12 (who may approve an RA request alone) still needs the user's answer; QA-01 to QA-11, QA-13, QA-23 and QA-29 are done. 34c (Delivered from BOS) and 34d (Which delivery? on the filing form) are done. (slice 35, the customer bell, and slice 33, customer filing, are done; slice 37, a crack egg in the customer's phone bar, was dropped by the user on 2026-12-23: the bar's egg stays File, as in the prototype) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Export CSV (23b) and Retry on API calls (24c) were removed by the user (2026-12-23). Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
+**Next:** none queued; the user sets it. Slice 38 (data retention and deletion requests, at the end of this file) is added but not planned yet. The next step of the fix plan in `docs/qa-report.md` is step 9, QA-14 and QA-15 (speed); QA-12 (who may approve an RA request alone) still needs the user's answer; QA-01 to QA-11, QA-13, QA-23 and QA-29 are done. 34c (Delivered from BOS) and 34d (Which delivery? on the filing form) are done. (slice 35, the customer bell, and slice 33, customer filing, are done; slice 37, a crack egg in the customer's phone bar, was dropped by the user on 2026-12-23: the bar's egg stays File, as in the prototype) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Export CSV (23b) and Retry on API calls (24c) were removed by the user (2026-12-23). Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
 Slices 18 to 24 are the system modules of `docs/design/prototype-v2.html`, to be done in that order (19 to 24 need 18's permission
 codes). Post the plan and wait for the user's OK, as always. Before planning a slice, ask the user the matching questions in
 `docs/rules.md`, Open (System modules). When a slice is done, set **Next** to the following number (19 -> 20 ... 24 -> nothing queued).
@@ -24,6 +24,8 @@ reorder or split them when planning.
 - [x] 2b+. Continue with Google (done 2026-12-21; needs `GOOGLE_*` in `.env` to show) (staff only): Socialite, signs in only an existing active user by email, never
   creates one. Google's "G" button above the form with an "or" divider, logo self-hosted as inline SVG. Needs a
   Google OAuth client in `.env` (the user adds it). Customers sign in the same way (slice 30a, same Google client).
+  Turned on locally 2026-12-24: the user signed in with a real Google account at `http://localhost:8765` (the return address registered with Google;
+  `127.0.0.1` is not). Left before production: try a customer and an unknown Google account, register the live return address, publish the consent screen.
 - [x] 2c. Permission checks and the staff shell (done 2026-12-21): cached permissions (0 queries), `config/pages.php`,
   `GET /api/me`, top bar or sidebar (6+ pages), account menu, skeleton nav, placeholder home
 - [x] 2d. Phone bar (done 2026-12-21): tabs from `/api/me` (Me tab, or 3 + More at 6+ pages), count badges (`counts`, empty until
@@ -529,5 +531,18 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
 - [x] Privacy policy (done 2026-12-24, user's request between slices and OK on the plan; **Next** unchanged): `/privacy`, a public static page (0 queries, 29 to 100 ms
   in a sandbox) in the sign-in page's look (`docs/design.md`, Privacy policy), linked from the sign-in card and the account menu. Company: Bounty Plus, Inc.; contact: the BIU
   team, biu@bounty.com.ph. `PrivacyPageTest` (3). 812 tests pass, pint passes. Checked in headless Edge, desktop and phone. **Before production:** the Data Protection Officer or a
-  lawyer reads the text; add the company's address. **Not queued:** how long data is kept and how a deletion request is carried out (today nothing is ever deleted, and log rows
-  never are by rule, `docs/rules.md`, Logging).
+  lawyer reads the text; add the company's address. How long data is kept and how a deletion request is carried out is slice 38.
+- [ ] 38. Data retention and deletion requests (added 2026-12-24 by the user; nothing built, needs a plan and the user's OK). Why: the privacy policy (`/privacy`) says a
+  person may ask for their data to be deleted and that it is kept only as long as needed, but Vouchify can do neither today. Proposed split:
+  - [ ] 38a. Deletion requests: an admin removes one customer's personal data when they ask, and the action is logged.
+  - [ ] 38b. Retention: a scheduled job that clears data past its limit. Its first run is a dry run that only counts.
+  - **Ask the user first** (with the Data Protection Officer; the answers go in `docs/rules.md`):
+    - How long to keep each kind: claims and vouchers, proof photos and PDFs, orders, sign-in and audit logs, API logs, customers who never signed in.
+    - Delete the rows, or blank the name and email and keep the claim and voucher amounts for the books? Suggested: blank them.
+    - The logs hold emails and IP addresses, and the rule is that log rows are never updated or deleted (`docs/rules.md`, Logging). Does that rule change?
+    - What happens to an open claim or an unused voucher when its customer asks to be deleted?
+    - Who may do it (a new permission?), and within how many days?
+    - Does it cover staff who have left, and the old Google Sheet and its photos in Drive?
+  - **Watch for:** the Shopify customer and order jobs can copy a deleted person back in, so they must skip them (or the person is deleted in Shopify first). Claims, vouchers and
+    BOS codes point at the customer row, so it cannot simply be deleted. Proof files are on disk as well as in `request_photos`. Backups keep old copies.
+  - When it is done, update the privacy policy's "How long we keep it" and its date.
