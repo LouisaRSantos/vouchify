@@ -23,7 +23,7 @@ class CoverRaRequests
     public function handle(): void
     {
         $pairs = DB::table('voucher_requests as r')
-            ->join('voucher_requests as c', 'c.customer_dr', '=', 'r.dr_no')
+            ->join('voucher_requests as c', 'c.dr_no', '=', 'r.dr_no') // customer_dr is the delivery key (QA-04), dr_no the DR as sent
             ->where('r.source', 'ra')->where('c.source', 'customer')
             ->whereNull('r.deleted_at')->whereNull('c.deleted_at')
             ->whereIn('r.stage', [...self::OPEN, ...self::DONE])

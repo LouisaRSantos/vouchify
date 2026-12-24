@@ -10,7 +10,9 @@ use App\Models\RequestEvent;
 use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\Voucher;
 use App\Models\VoucherRequest;
+use App\Support\VoucherCode;
 use Database\Seeders\IssueTypeSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Database\Seeders\SettingSeeder;
@@ -59,7 +61,7 @@ class RequestFixTest extends TestCase
         $c = Customer::firstOrCreate(['email' => "c{$this->n}@example.com"], ['name' => "Customer {$this->n}"]);
 
         return VoucherRequest::unguarded(fn () => VoucherRequest::create([
-            'ticket_no' => "RTV-{$this->n}-1", 'customer_id' => $c->id, 'dr_no' => "MADBDR000000{$this->n}", 'customer_dr' => "MADBDR000000{$this->n}",
+            'ticket_no' => "RTV-{$this->n}-1", 'customer_id' => $c->id, 'dr_no' => "MADBDR000000{$this->n}", 'customer_dr' => VoucherCode::key("MADBDR000000{$this->n}"),
             'shopify_order_name' => 'CRS1', 'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'),
             'pcs_claimed' => 10, 'source' => 'customer', 'stage' => 'returned', 'account_specialist_id' => $specialist?->id,
             'remarks' => 'The DR number can\'t be read.', 'endorsed_by' => $specialist?->id, 'erp_status' => 'no_data', ...$over,
@@ -91,7 +93,7 @@ class RequestFixTest extends TestCase
 
         $r->refresh();
         $this->assertSame(['filed', 'RTV-'.$this->n.'-1', 'MADBDR0000099', 'CRS99', 12, 'two trays short'], [$r->stage, $r->ticket_no, $r->dr_no, $r->shopify_order_name, $r->pcs_claimed, $r->notes]);
-        $this->assertSame($r->dr_no, $r->customer_dr);
+        $this->assertSame('MAD000099', $r->customer_dr); // the delivery's key (QA-04)
         $this->assertSame(['2026-12-05', null, null, null, 'pending', false], [$r->dr_date->toDateString(), $r->remarks, $r->endorsed_by, $r->endorsed_at, $r->erp_status, $r->auto_validated]);
         $e = RequestEvent::sole();
         $this->assertSame(['fixed', 'staff', $as->id, 'returned', 'filed'], [$e->action, $e->actor_type, $e->actor_id, $e->from_stage, $e->to_stage]);
@@ -117,6 +119,28 @@ class RequestFixTest extends TestCase
 
         $this->fix($as, $r, $this->body($r, ['dr_no' => $other->dr_no]))->assertUnprocessable()->assertJsonPath('message', "Already filed, see {$other->ticket_no}.");
         $this->assertSame(['returned', 0], [$r->refresh()->stage, RequestEvent::count()]);
+    }
+
+    public function test_a_fix_onto_a_dr_that_has_a_voucher_is_refused_with_its_ticket(): void
+    {
+        $as = $this->staff('account_specialist');
+        $old = $this->returned($as, ['source' => 'import', 'customer_dr' => null, 'stage' => 'issued', 'dr_no' => '037690']);
+        Voucher::create(['request_id' => $old->id, 'customer_id' => $old->customer_id, 'dr_no' => '037690', 'code' => 'MAD037690', 'amount' => '5.00', 'status' => 'active']);
+        $r = $this->returned($as);
+
+        $this->fix($as, $r, $this->body($r, ['dr_no' => 'MADBDR0000037690']))->assertUnprocessable()
+            ->assertJsonPath('message', "This DR already has a voucher, see {$old->ticket_no}.");
+        $this->assertSame(['returned', 0], [$r->refresh()->stage, RequestEvent::count()]);
+    }
+
+    public function test_a_fix_onto_another_spelling_of_a_filed_dr_is_already_filed(): void
+    {
+        $as = $this->staff('account_specialist');
+        $other = $this->returned($as);
+        $r = $this->returned($as);
+
+        $this->fix($as, $r, $this->body($r, ['dr_no' => 'MADDR'.ltrim(substr($other->dr_no, 6), '0')]))->assertUnprocessable()
+            ->assertJsonPath('message', "Already filed, see {$other->ticket_no}.");
     }
 
     public function test_only_a_returned_request_the_person_may_see_can_be_fixed(): void

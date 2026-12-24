@@ -94,6 +94,19 @@ class MyOrderDrsTest extends TestCase
         $this->assertSame([], $this->drs($c, 'CRS999'));
     }
 
+    public function test_a_dr_that_already_has_a_voucher_is_flagged_filed(): void
+    {
+        $c = $this->customer();
+        $this->order('CRS45507', ['MADBDR0000037714' => '2026-12-18', 'MADBDR0000037750' => '2026-12-20']);
+        $id = DB::table('voucher_requests')->insertGetId(['ticket_no' => 'RTV-30001-37714', 'customer_id' => $c->id, 'dr_no' => 'MADBDR0000037714',
+            'shopify_order_name' => 'CRS30001', 'dr_date' => '2026-01-05', 'issue_type_id' => 1, 'pcs_claimed' => 3, 'source' => 'import', 'stage' => 'issued',
+            'created_at' => now(), 'updated_at' => now()]);
+        DB::table('vouchers')->insert(['request_id' => $id, 'customer_id' => $c->id, 'dr_no' => 'MADBDR0000037714', 'code' => 'MAD037714', 'amount' => '5.00',
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->assertSame([true, false], array_column($this->drs($c, 'CRS45507'), 'filed'));
+    }
+
     public function test_a_filed_dr_is_flagged_without_its_ticket_deleted_ones_too(): void
     {
         $c = $this->customer();

@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\IssueType;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\Voucher;
 use App\Models\VoucherRequest;
 use App\Support\CacheWarmer;
 use Database\Seeders\IssueTypeSeeder;
@@ -138,7 +139,7 @@ class MyFilingTest extends TestCase
         $r->assertJsonPath('request.ticket_no', 'RTV-45500-37690')->assertJsonPath('request.stage', 'filed');
         $row = VoucherRequest::findOrFail($r->json('request.id'));
         $this->assertSame($c->id, $row->customer_id); // the body's customer_id is ignored
-        $this->assertSame(['MADBDR0000037690', 'MADBDR0000037690', 'CRS45500', 'customer', 'filed', $this->as->id, 'two trays short', 12],
+        $this->assertSame(['MADBDR0000037690', 'MAD037690', 'CRS45500', 'customer', 'filed', $this->as->id, 'two trays short', 12],
             [$row->dr_no, $row->customer_dr, $row->shopify_order_name, $row->source, $row->stage, $row->account_specialist_id, $row->notes, $row->pcs_claimed]);
         $this->assertDatabaseHas('request_events', ['request_id' => $row->id, 'action' => 'filed', 'actor_type' => 'customer', 'actor_id' => $c->id, 'to_stage' => 'filed']);
         $this->assertNotNull($row->created_at);
@@ -174,13 +175,57 @@ class MyFilingTest extends TestCase
 
     public function test_a_dr_already_filed_is_refused_without_naming_the_ticket(): void
     {
-        $this->req($this->customer('else@example.com'), ['ticket_no' => 'RTV-9-37690', 'customer_dr' => 'MADBDR0000037690', 'stage' => 'filed']);
+        $this->req($this->customer('else@example.com'), ['ticket_no' => 'RTV-9-37690', 'customer_dr' => 'MAD037690', 'stage' => 'filed']);
         $c = $this->customer();
 
         $r = $this->assertMaxQueries(2, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form())->assertStatus(422));
 
         $r->assertJsonPath('message', 'This delivery was already filed. See your Requests, or ask your account specialist.');
         $this->assertStringNotContainsString('RTV-', $r->getContent());
+    }
+
+    /** An old-sheet request holding a voucher, as about 1,700 imported ones are: a digit-only DR with its own code. */
+    private function vouchered(string $dr, string $code): VoucherRequest
+    {
+        $old = $this->req($this->customer('old'.$this->n.'@example.com'), ['source' => 'import', 'customer_dr' => null, 'stage' => 'issued', 'dr_no' => $dr]);
+        Voucher::create(['request_id' => $old->id, 'customer_id' => $old->customer_id, 'dr_no' => $dr, 'code' => $code, 'amount' => '5.00', 'status' => 'active']);
+
+        return $old;
+    }
+
+    public function test_a_delivery_that_already_has_a_voucher_is_refused_without_naming_the_ticket(): void
+    {
+        $this->vouchered('037690', 'MAD037690'); // the sheet's DR differs; the delivery's code is the same
+        $c = $this->customer();
+
+        $r = $this->assertMaxQueries(3, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form())->assertStatus(422));
+
+        $r->assertJsonPath('message', 'This delivery already has a voucher. See your Vouchers, or ask your account specialist.');
+        $this->assertStringNotContainsString('RTV-', $r->getContent());
+        $this->assertSame(0, VoucherRequest::where('source', 'customer')->count());
+    }
+
+    public function test_another_spelling_of_a_filed_delivery_is_already_filed(): void
+    {
+        $this->acting($this->customer())->postJson('/api/my/requests', $this->form())->assertCreated();
+        $c = $this->customer('else@example.com');
+
+        foreach (['MADBDR37690', 'maddr 0037690'] as $dr) {
+            $this->assertMaxQueries(2, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form(['dr_no' => $dr, 'order_reference' => 'CRS45501']))
+                ->assertStatus(422)->assertJsonPath('message', 'This delivery was already filed. See your Requests, or ask your account specialist.'));
+        }
+        $this->assertSame(1, VoucherRequest::count());
+    }
+
+    public function test_a_fix_onto_a_delivery_with_a_voucher_is_refused_and_stays_returned(): void
+    {
+        $this->vouchered('MADBDR0000037690', 'MAD037690');
+        $c = $this->customer();
+        $r = $this->req($c);
+
+        $this->assertMaxQueries(3, fn () => $this->acting($c)->postJson("/api/my/requests/{$r->id}/fix", $this->form())
+            ->assertStatus(422)->assertJsonPath('message', 'This delivery already has a voucher. See your Vouchers, or ask your account specialist.'));
+        $this->assertSame(['returned', $r->dr_no], [$r->fresh()->stage, $r->fresh()->dr_no]);
     }
 
     public function test_photos_go_only_to_their_own_open_request(): void

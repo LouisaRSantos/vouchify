@@ -20,4 +20,13 @@ final class VoucherCode
 
         return $digits === '' ? null : ($m[1] === '' ? 'DR' : $m[1]).str_pad($digits, 6, '0', STR_PAD_LEFT);
     }
+
+    /**
+     * The delivery a DR names, however it is written (QA-04): its code, so MADBDR0000037690, MADBDR37690 and MADDR37690 are one
+     * delivery; a DR with no code is itself, without spaces. A customer claim keeps it as `customer_dr` (unique: one claim a delivery).
+     */
+    public static function key(string $dr): string
+    {
+        return self::forDr($dr) ?? strtoupper(preg_replace('/\s+/', '', $dr));
+    }
 }

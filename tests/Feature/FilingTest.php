@@ -8,12 +8,14 @@ use App\Models\IssueType;
 use App\Models\RequestEvent;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\Voucher;
 use App\Models\VoucherRequest;
 use Database\Seeders\IssueTypeSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 use Tests\TestCase;
 
@@ -163,7 +165,7 @@ class FilingTest extends TestCase
 
         $response->assertCreated()->assertJsonPath('request.ticket_no', 'RTV-45500-37690')->assertJsonPath('request.stage', 'filed');
         $row = VoucherRequest::sole();
-        $this->assertSame(['filed', 'customer', 'MADBDR0000037690', 'CRS45500', 12, 'Two trays crushed', $paolo->id], [
+        $this->assertSame(['filed', 'customer', 'MAD037690', 'CRS45500', 12, 'Two trays crushed', $paolo->id], [ // customer_dr: the delivery's key (QA-04)
             $row->stage, $row->source, $row->customer_dr, $row->shopify_order_name, $row->pcs_claimed, $row->notes, $row->account_specialist_id,
         ]);
         $this->assertSame('0.00', $row->amount_computed);
@@ -194,6 +196,43 @@ class FilingTest extends TestCase
         VoucherRequest::query()->update(['stage' => 'rejected']);
 
         $this->as('admin')->postJson('/api/requests', $this->body())->assertStatus(422)->assertJsonPath('message', 'Already filed, see RTV-45500-37690.');
+    }
+
+    public function test_a_dr_that_already_has_a_voucher_is_refused_with_the_ticket_holding_it(): void
+    {
+        $old = VoucherRequest::unguarded(fn () => VoucherRequest::create(['ticket_no' => 'RTV-30001-37690', 'customer_id' => $this->customer('old@example.com')->id,
+            'dr_no' => 'MADBDR0000037690', 'shopify_order_name' => 'CRS30001', 'dr_date' => '2026-01-05', 'issue_type_id' => IssueType::value('id'),
+            'pcs_claimed' => 3, 'source' => 'import', 'stage' => 'issued']));
+        Voucher::create(['request_id' => $old->id, 'customer_id' => $old->customer_id, 'dr_no' => 'MADBDR0000037690', 'code' => 'MAD037690', 'amount' => '5.00', 'status' => 'used']);
+
+        $admin = $this->as('admin');
+        foreach (['MADBDR0000037690', 'MADBDR37690'] as $dr) { // by the DR, and by the code another spelling gives
+            $body = $this->body(['dr_no' => $dr]);
+            $this->assertMaxQueries(3, fn () => $admin->postJson('/api/requests', $body)
+                ->assertStatus(422)->assertJsonPath('message', 'This DR already has a voucher, see RTV-30001-37690.'));
+        }
+        $this->assertSame(1, VoucherRequest::count());
+        $this->assertSame(0, RequestEvent::count());
+    }
+
+    public function test_the_migration_keys_customer_claims_by_delivery_and_leaves_a_clash_as_typed(): void
+    {
+        $row = fn (string $ticket, string $dr, ?string $source = 'customer') => DB::table('voucher_requests')->insertGetId(['ticket_no' => $ticket,
+            'customer_id' => $this->customer()->id, 'dr_no' => $dr, 'customer_dr' => $source === 'customer' ? $dr : null, 'shopify_order_name' => 'CRS1',
+            'dr_date' => '2026-12-01', 'issue_type_id' => IssueType::value('id'), 'pcs_claimed' => 1, 'source' => $source, 'stage' => 'filed',
+            'created_at' => now(), 'updated_at' => now()]);
+        $old = $row('RTV-1-37690', 'MADBDR0000037690');
+        $clash = $row('RTV-2-37690', 'MADBDR37690');
+        $plain = $row('RTV-3-5', 'VIC5');
+        $ra = $row('RTV-4-37690-RA', 'MADBDR0000037690', 'ra');
+
+        ob_start();
+        (require database_path('migrations/2026_12_24_000001_key_customer_dr_by_delivery.php'))->up();
+        $said = ob_get_clean();
+
+        $this->assertSame(['MAD037690', 'MADBDR37690', 'VIC5', null], DB::table('voucher_requests')->whereIn('id', [$old, $clash, $plain, $ra])
+            ->orderBy('id')->pluck('customer_dr')->all());
+        $this->assertStringContainsString('RTV-2-37690', $said);
     }
 
     public function test_two_drs_on_one_order_get_two_tickets(): void

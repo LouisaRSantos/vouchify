@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\IssueType;
 use App\Models\RequestEvent;
 use App\Models\VoucherRequest;
+use App\Support\VoucherCode;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -14,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Requests (docs/vouchify-phase1.md).
- * Queries: options 2 (auth, the staff who can verify). store 3 (auth, insert, event); a DR already filed is 3 too
- * (auth, failed insert, select its ticket). index 2 (auth, one page).
+ * Queries: options 2 (auth, the staff who can verify). store 3 (auth, insert, event); a delivery already filed, or one that
+ * already has a voucher, is 3 too (auth, the write, select the ticket). index 2 (auth, one page).
  * Who sees what: requests.every sees every request, requests.view only those assigned to the signed-in user.
  * There is no ERP check or BOS lookup here: the request is saved as filed (slices 5 and 6 take it on).
  */
@@ -79,7 +80,9 @@ class RequestController extends Controller
     /**
      * The DR and order as they are stored, the notes trimmed, and the ticket they would make; or the sentence to refuse with.
      *
-     * @return array{dr: string, order: string, notes: string, ticket: string}|string
+     * `key` is the delivery (VoucherCode::key), kept as `customer_dr`.
+     *
+     * @return array{dr: string, key: string, order: string, notes: string, ticket: string}|string
      */
     public static function normalize(array $data, array $types): array|string
     {
@@ -95,7 +98,17 @@ class RequestController extends Controller
             return 'Describe the issue in the notes.';
         }
 
-        return ['dr' => $dr, 'order' => $order, 'notes' => $notes, 'ticket' => $ticket];
+        return ['dr' => $dr, 'key' => VoucherCode::key($dr), 'order' => $order, 'notes' => $notes, 'ticket' => $ticket];
+    }
+
+    /** SQL true when the delivery already has a voucher, any status (QA-03); binds [dr, key]. Old-sheet vouchers keep their own code. */
+    public const VOUCHERED = 'exists (select 1 from vouchers vx where vx.dr_no = ? or vx.code = ?)';
+
+    /** The ticket of the request holding the delivery's voucher, or null. One query. */
+    public static function voucheredBy(string $dr, string $key): ?string
+    {
+        return DB::table('vouchers as v')->join('voucher_requests as r', 'r.id', '=', 'v.request_id')
+            ->where(fn ($q) => $q->where('v.dr_no', $dr)->orWhere('v.code', $key))->value('r.ticket_no');
     }
 
     public function store(Request $request): JsonResponse
@@ -107,31 +120,29 @@ class RequestController extends Controller
         if (is_string($clean)) {
             return $this->refuse($clean);
         }
-        ['dr' => $drNo, 'order' => $order, 'notes' => $notes, 'ticket' => $ticket] = $clean;
+        ['dr' => $drNo, 'key' => $key, 'order' => $order, 'notes' => $notes, 'ticket' => $ticket] = $clean;
+        $now = now()->toDateTimeString();
 
         try {
-            $filed = DB::transaction(function () use ($request, $data, $drNo, $order, $ticket, $notes) {
-                $row = VoucherRequest::create([
-                    'ticket_no' => $ticket,
-                    'customer_id' => $data['customer_id'],
-                    'dr_no' => $drNo,
-                    'customer_dr' => $drNo,
-                    'shopify_order_name' => $order,
-                    'dr_date' => $data['dr_date'],
-                    'issue_type_id' => $data['issue_type_id'],
-                    'pcs_claimed' => $data['pcs_claimed'],
-                    'source' => 'customer',
-                    'stage' => 'filed',
-                    'account_specialist_id' => $data['account_specialist_id'] ?? null,
-                    'notes' => $notes ?: null,
-                ]);
+            // one guarded INSERT ... SELECT: nothing is written for a delivery that already has a voucher (QA-03)
+            $id = DB::transaction(function () use ($request, $data, $drNo, $key, $order, $ticket, $notes, $now) {
+                $added = DB::affectingStatement(
+                    'insert into voucher_requests (ticket_no, customer_id, dr_no, customer_dr, shopify_order_name, dr_date, issue_type_id,
+                        pcs_claimed, source, stage, account_specialist_id, notes, created_at, updated_at)
+                     select ?, ?, ?, ?, ?, ?, ?, ?, \'customer\', \'filed\', ?, ?, ?, ? from (select 1) as one where not '.self::VOUCHERED,
+                    [$ticket, $data['customer_id'], $drNo, $key, $order, $data['dr_date'], $data['issue_type_id'], $data['pcs_claimed'],
+                        $data['account_specialist_id'] ?? null, $notes ?: null, $now, $now, $drNo, $key],
+                );
+                if (! $added) {
+                    return null;
+                }
+                $id = (int) DB::getPdo()->lastInsertId();
+                RequestEvent::record($id, 'filed', 'staff', $request->user()->id, null, 'filed', $notes ?: null, ['filed_for' => $data['customer_id']]);
 
-                RequestEvent::record($row->id, 'filed', 'staff', $request->user()->id, null, 'filed', $notes ?: null, ['filed_for' => $data['customer_id']]);
-
-                return $row;
+                return $id;
             });
         } catch (UniqueConstraintViolationException) {
-            $existing = VoucherRequest::withTrashed()->where('customer_dr', $drNo)->value('ticket_no');
+            $existing = VoucherRequest::withTrashed()->where('customer_dr', $key)->value('ticket_no');
 
             return $this->refuse($existing
                 ? "Already filed, see {$existing}."
@@ -145,7 +156,13 @@ class RequestController extends Controller
             return $this->refuse('That customer or account specialist no longer exists. Reload the page.');
         }
 
-        return response()->json(['request' => ['id' => $filed->id, 'ticket_no' => $ticket, 'stage' => 'filed']], 201);
+        if ($id === null) {
+            $by = self::voucheredBy($drNo, $key);
+
+            return $this->refuse($by ? "This DR already has a voucher, see {$by}." : 'This DR already has a voucher. Ask an admin.');
+        }
+
+        return response()->json(['request' => ['id' => $id, 'ticket_no' => $ticket, 'stage' => 'filed']], 201);
     }
 
     /**

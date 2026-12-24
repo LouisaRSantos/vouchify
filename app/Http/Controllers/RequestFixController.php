@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\DB;
  * The update only touches a returned request the person may see, so two people cannot both fix it. It goes back to
  * filed, the BOS check starts again (the DR or the pieces may have changed), and the earlier endorsement and the
  * return remarks are cleared. The ticket number stays as the customer first got it. The event keeps the new values
- * (the old ones would cost a fourth query). A DR that is already filed answers 422 after a failed update and one read.
+ * (the old ones would cost a fourth query). A delivery that is already filed, or already has a voucher (QA-03), answers 422
+ * after a failed update and one read.
  */
 class RequestFixController extends Controller
 {
@@ -32,12 +33,12 @@ class RequestFixController extends Controller
         if (is_string($clean)) {
             return $this->refuse($clean);
         }
-        ['dr' => $dr, 'order' => $order, 'notes' => $notes] = $clean;
+        ['dr' => $dr, 'key' => $key, 'order' => $order, 'notes' => $notes] = $clean;
 
         $fields = [
             'customer_id' => $data['customer_id'],
             'dr_no' => $dr,
-            'customer_dr' => $dr,
+            'customer_dr' => $key,
             'shopify_order_name' => $order,
             'dr_date' => $data['dr_date'],
             'issue_type_id' => $data['issue_type_id'],
@@ -47,9 +48,10 @@ class RequestFixController extends Controller
         ];
 
         try {
-            $moved = DB::transaction(function () use ($id, $user, $fields) {
+            $moved = DB::transaction(function () use ($id, $user, $fields, $dr, $key) {
                 $done = VoucherRequest::whereKey($id)
                     ->where('stage', 'returned')
+                    ->whereRaw('not '.RequestController::VOUCHERED, [$dr, $key]) // QA-03
                     ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                     ->update([
                         ...$fields,
@@ -68,7 +70,7 @@ class RequestFixController extends Controller
                 return $done;
             });
         } catch (UniqueConstraintViolationException) {
-            $existing = VoucherRequest::withTrashed()->where('customer_dr', $dr)->value('ticket_no');
+            $existing = VoucherRequest::withTrashed()->where('customer_dr', $key)->value('ticket_no');
 
             return $this->refuse($existing ? "Already filed, see {$existing}." : 'That DR is already used. Ask an admin.');
         } catch (QueryException $e) {
@@ -82,12 +84,14 @@ class RequestFixController extends Controller
         if (! $moved) {
             $seen = VoucherRequest::whereKey($id)
                 ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
-                ->exists();
+                ->selectRaw('stage, (select r.ticket_no from vouchers v join voucher_requests r on r.id = v.request_id where v.dr_no = ? or v.code = ? limit 1) as holder', [$dr, $key])
+                ->toBase()->first();
 
-            return response()->json(
-                ['message' => $seen ? 'This request is not waiting for a fix any more. Reload to see where it is now.' : 'That request was not found.'],
-                $seen ? 409 : 404,
-            );
+            return match (true) {
+                $seen === null => response()->json(['message' => 'That request was not found.'], 404),
+                $seen->stage === 'returned' && $seen->holder !== null => $this->refuse("This DR already has a voucher, see {$seen->holder}."),
+                default => response()->json(['message' => 'This request is not waiting for a fix any more. Reload to see where it is now.'], 409),
+            };
         }
 
         return response()->json(['request' => ['id' => $id, 'stage' => 'filed']]);

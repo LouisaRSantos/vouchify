@@ -73,10 +73,16 @@ Business rules, one place each. Tables, columns, the stage table, background job
 
 ## Requests
 - One voucher per DR number: unique index on `vouchers.dr_no`, not only a code check.
-- A DR can be filed once, ever: the unique index on `voucher_requests.customer_dr` (set for customer-filed requests
+- A delivery can be filed once, ever: the unique index on `voucher_requests.customer_dr` (set for customer-filed requests
   only) blocks a second customer request on it, even after the first is closed. The message is "Already filed, see
   RTV-...". To change a closed request, an admin reopens it (a button for the review slice), never a refile.
   An RA request and a customer claim can still share a DR (`customer_dr` is empty on RA and imported requests).
+  `customer_dr` holds the **delivery**, not the DR as typed (QA-04, 2026-12-24): `VoucherCode::key`, the DR's voucher code, so
+  `MADBDR0000037690`, `MADBDR37690` and `MADDR37690` are one delivery; a DR with no code is itself, without spaces. `dr_no` keeps the DR as sent.
+- A delivery that already has a voucher, any status, is never filed or fixed onto (QA-03, 2026-12-24): filing and Fix and resend, by
+  customers and staff, check `vouchers` by its DR or its code inside the write (old-sheet vouchers keep their own code, e.g. a DR
+  `273638` with `SDQ273638`). Customers read "This delivery already has a voucher. See your Vouchers, or ask your account specialist."
+  (no ticket); staff "This DR already has a voucher, see RTV-...".
 - Staff file requests for a customer with `requests.add` (Admin and Account Specialist by default; code checks the permission, never the role).
 - **A customer files their own** (slice 33, user's decisions 2026-12-23): `/file` (the Customer role's `requests.add`) posts to `POST /api/my/requests`.
   The customer is always the signed-in one (a `customer_id` in the body is ignored); name and email are shown, not typed. Required: order reference,
@@ -91,7 +97,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   **Which delivery?** (slice 34d, user's decisions 2026-12-23): 0.4 s after the order reference changes, the form asks
   `GET /api/my/orders/{name}/drs` (`requests.form`; a leading # and any letter case are fine). It lists the DRs `SyncOrderDrs` found for **their
   own** order (another customer's or an unknown order is an empty list, never a 404), dated first, oldest first, each marked **already filed** when
-  a request holds it as `customer_dr` (deleted ones too, as the unique index does; no ticket is sent). Picking one fills the DR and the BOS
+  a customer request is on that DR as written (deleted ones too, as the unique index does) or the DR has a voucher (no ticket is sent). Picking one fills the DR and the BOS
   received date; the date stays editable. One DR still free is picked by itself. "Another DR" types one, since the API is about a week behind.
   On Fix and resend the request's own DR is not "already filed". The server's checks on filing do not change: a typed DR is accepted.
   The staff File a request form has no list.
