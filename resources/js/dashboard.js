@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call } from './http.js';
+import { comeBack } from './back.js';
+import { read } from './http.js';
 import { startPulse } from './pulse.js';
 
 /*
@@ -95,6 +96,7 @@ Alpine.data('dash', () => ({
     span,
 
     init() {
+        comeBack(this, ['days']);
         this.load(true);
         startPulse();
         // the chart is drawn to the width it has: draw again when the room changes (sidebar, window, phone turning)
@@ -119,11 +121,12 @@ Alpine.data('dash', () => ({
         this.err = '';
         const q = `?days=${this.days}`;
         const ask = async (url, key, after) => {
-            const r = await call('GET', url + q);
-            if (seq !== this.seq || !r) return;
-            if (!r.ok) return void (this.err = 'Could not load the dashboard. Reload the page.');
-            this[key] = r.data;
-            after?.();
+            for await (const r of read(url + q)) {
+                if (seq !== this.seq || !r) return;
+                if (!r.ok) return void (this.err = 'Could not load the dashboard. Reload the page.');
+                this[key] = r.data;
+                after?.();
+            }
         };
         await Promise.all([
             ask('/api/dashboard', 'idx'),

@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call } from './http.js';
+import { comeBack } from './back.js';
+import { call, read } from './http.js';
 
 /*
  * The API logs list (slice 24b, read only). The Blade page carries no data; this reads GET /api/api-logs (?q=, ?system=, ?period= and
@@ -42,6 +43,7 @@ Alpine.data('apiLogs', () => ({
     timer: 0,
 
     init() {
+        comeBack(this, ['q', 'period', 'system', 'per']);
         this.load();
     },
 
@@ -55,15 +57,16 @@ Alpine.data('apiLogs', () => ({
         this.busy = true;
         this.err = '';
         const p = new URLSearchParams({ q: this.q.trim(), period: this.period, system: this.system, per: this.per });
-        const r = await call('GET', `/api/api-logs?${p}`);
-        if (seq !== this.seq || !r) return;
-        this.busy = false;
-        if (!r.ok) {
-            this.err = 'Could not load the API logs. Reload the page.';
-            this.rows ??= [];
-            return;
+        for await (const r of read(`/api/api-logs?${p}`)) {
+            if (seq !== this.seq || !r) return;
+            this.busy = false;
+            if (!r.ok) {
+                this.err = 'Could not load the API logs. Reload the page.';
+                this.rows ??= [];
+                return;
+            }
+            ({ rows: this.rows, more: this.more, total: this.total, counts: this.counts, totals: this.totals } = r.data);
         }
-        ({ rows: this.rows, more: this.more, total: this.total, counts: this.counts, totals: this.totals } = r.data);
     },
 
     // a new search or filter starts again with the first 100

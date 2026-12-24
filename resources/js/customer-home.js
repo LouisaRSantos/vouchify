@@ -1,5 +1,5 @@
 import Alpine from 'alpinejs';
-import { call } from './http.js';
+import { read } from './http.js';
 import './reveal.js';
 
 /*
@@ -15,18 +15,19 @@ Alpine.data('customerHome', () => ({
     err: '',
 
     async init() {
-        const r = await call('GET', '/api/my/home');
-        if (!r) return;
-        if (!r.ok) {
-            this.err = 'Could not load your Home. Reload the page.';
-            return;
+        for await (const r of read('/api/my/home')) {
+            if (!r) return;
+            if (!r.ok) {
+                this.err = 'Could not load your Home. Reload the page.';
+                return;
+            }
+            this.data = r.data;
         }
-        this.data = r.data;
         // the bell's "Your voucher is ready" (slice 35): from another page it lands here as /home#crack, on Home it sends a `crack` event
         // (never a hash change: that fires popstate, and the shell would reload Home under the open dialog). Opens if there is still something to crack.
         this.crack = () => this.ready && this.$store.reveal.open(this.ready);
         if (location.hash === '#crack') {
-            history.replaceState(null, '', location.pathname);
+            history.replaceState(history.state, '', location.pathname);
             this.crack();
         }
         addEventListener('crack', this.crack);

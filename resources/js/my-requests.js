@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call } from './http.js';
+import { comeBack } from './back.js';
+import { call, read } from './http.js';
 
 /*
  * The customer's Requests (slice 31a). The Blade page carries no data; this reads GET /api/my/requests (10 a page; ?q= and ?page= are
@@ -20,6 +21,7 @@ Alpine.data('myRequests', () => ({
     timer: 0,
 
     init() {
+        comeBack(this, ['q', 'page']);
         this.load();
     },
 
@@ -27,15 +29,16 @@ Alpine.data('myRequests', () => ({
         const seq = ++this.seq;
         this.busy = true;
         this.err = '';
-        const r = await call('GET', `/api/my/requests?${new URLSearchParams({ page: this.page, q: this.q.trim() })}`);
-        if (seq !== this.seq || !r) return;
-        this.busy = false;
-        if (!r.ok) {
-            this.err = 'Could not load your requests. Reload the page.';
-            this.items ??= [];
-            return;
+        for await (const r of read(`/api/my/requests?${new URLSearchParams({ page: this.page, q: this.q.trim() })}`)) {
+            if (seq !== this.seq || !r) return;
+            this.busy = false;
+            if (!r.ok) {
+                this.err = 'Could not load your requests. Reload the page.';
+                this.items ??= [];
+                return;
+            }
+            ({ items: this.items, page: this.page, pages: this.pageCount, total: this.total } = r.data);
         }
-        ({ items: this.items, page: this.page, pages: this.pageCount, total: this.total } = r.data);
     },
 
     // a new search starts again at page 1

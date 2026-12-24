@@ -9,13 +9,14 @@ let screen = new AbortController();
 export function dropRequests() {
     screen.abort();
     screen = new AbortController();
+    shown.clear();
 }
 
-/** `keep`: a read that outlives the screen (the bell, a list kept for the next screen). */
+/** `keep`: a read that outlives the screen (the bell, a list kept for the next screen), or a write that changes no screen (a notice was read). */
 export async function call(method, url, body, { keep = false } = {}) {
     const form = body instanceof FormData; // a file upload: the browser sets its own Content-Type
     const signal = method === 'GET' && !keep ? screen.signal : undefined;
-    const res = await fetch(url, {
+    const sent = fetch(url, {
         method,
         signal,
         headers: { Accept: 'application/json', ...(form ? {} : { 'Content-Type': 'application/json' }), 'X-CSRF-TOKEN': token() },
@@ -23,10 +24,66 @@ export async function call(method, url, body, { keep = false } = {}) {
     }).catch((e) => {
         if (!signal?.aborted) throw e;
     });
+    if (method !== 'GET' && !keep) {
+        const done = () => {
+            open.delete(sent);
+            writes++;
+            last.clear(); // something changed: no screen shows what it was before
+        };
+        open.add(sent);
+        sent.then(done, done);
+    }
+    const res = await sent;
     if (!res) return;
     if (res.status === 401 || res.status === 419) return void location.assign('/login');
     const data = await res.json().catch(() => ({}));
     return signal?.aborted ? undefined : { ok: res.ok, status: res.status, data };
+}
+
+// resolves once the browser has drawn what changed. A hidden tab draws nothing, so it only waits a moment; that timer never runs on a tab in view, where a slow screen would let it win
+export const painted = () => new Promise((ok) => (document.hidden ? setTimeout(ok, 50) : requestAnimationFrame(() => setTimeout(ok))));
+
+// The last answers of the lists, for `read`. In memory only: a full page load (logging out is one) empties it, and so does every change we send.
+const KEEP = 10 * 60 * 1000;
+const last = new Map(); // url -> { at, text }
+const shown = new Map(); // path -> the url on screen now
+const open = new Set(); // changes on their way
+let writes = 0; // changes done
+addEventListener('pagehide', () => last.clear());
+
+/**
+ * What a screen shows: `for await (const r of read(url))` gives the last answer at once (r.old, from the past 10 minutes, unless it is on screen
+ * already; the page is drawn before it, so a long list never holds up the change of page), then the fresh one if it is different. r is what `call` answers. The request screen, where money is approved, uses `call`: always fresh.
+ */
+export async function* read(url) {
+    const path = url.split('?')[0];
+    let was = last.get(url);
+    if (open.size || shown.get(path) === url || Date.now() - was?.at > KEEP) was = undefined;
+    shown.set(path, url);
+    if (was) {
+        const { signal } = screen;
+        await painted();
+        if (signal.aborted) return yield; // left meanwhile
+        yield { ok: true, status: 200, data: JSON.parse(was.text), old: true };
+    }
+
+    let r, n;
+    for (;;) {
+        n = writes;
+        r = await call('GET', url);
+        if (!r || (n === writes && !open.size)) break;
+        await Promise.allSettled(open); // a change was sent meanwhile: this answer may be from before it, ask again after it
+    }
+    if (!r?.ok) {
+        if (r) last.delete(url);
+        yield r;
+        return;
+    }
+    const text = JSON.stringify(r.data);
+    last.delete(url); // back in as the newest
+    last.set(url, { at: Date.now(), text });
+    if (last.size > 40) last.delete(last.keys().next().value);
+    if (text !== was?.text) yield r;
 }
 
 /**

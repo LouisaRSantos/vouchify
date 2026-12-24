@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call, say } from './http.js';
+import { comeBack } from './back.js';
+import { call, read, say } from './http.js';
 import { ICONS, PERSON } from './roleicons.js';
 
 /*
@@ -37,11 +38,13 @@ Alpine.data('roles', () => ({
     timer: null,
 
     async init() {
-        const r = await call('GET', '/api/roles');
-        if (!r) return;
-        if (!r.ok) return this.say('Could not load the roles. Reload the page.');
-        ({ groups: this.groups, roles: this.roles, can: this.can } = r.data);
-        this.sel = this.roles[0]?.id ?? null;
+        comeBack(this, ['sel', 'q']);
+        for await (const r of read('/api/roles')) {
+            if (!r) return;
+            if (!r.ok) return this.say('Could not load the roles. Reload the page.');
+            ({ groups: this.groups, roles: this.roles, can: this.can } = r.data);
+            if (!this.cur) this.sel = this.roles[0]?.id ?? null;
+        }
     },
 
     get cur() {

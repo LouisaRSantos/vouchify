@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call } from './http.js';
+import { comeBack } from './back.js';
+import { read } from './http.js';
 
 /*
  * The customer's Vouchers (slice 32a). The Blade page carries no data; this reads GET /api/my/vouchers (the newest 50 ready and 20 used,
@@ -15,10 +16,13 @@ Alpine.data('myVouchers', () => ({
     err: '',
     msg: '',
     copied: '',
+    old: false, // the last answer is on screen, the fresh one on its way
+    loading: null, // that read, for copy() to wait for
     seq: 0, // the newest request wins: a slow answer to an old search is dropped
     timer: 0,
 
     init() {
+        comeBack(this, ['q', 'ready', 'used']);
         this.load();
     },
 
@@ -29,18 +33,25 @@ Alpine.data('myVouchers', () => ({
         this.seq++; // an answer that lands after leaving the page is dropped
     },
 
-    async load() {
+    load() {
+        return (this.loading = this.fetch().catch(() => {}));
+    },
+
+    async fetch() {
         const seq = ++this.seq;
         this.busy = true;
         this.err = '';
-        const r = await call('GET', `/api/my/vouchers?${new URLSearchParams({ q: this.q.trim(), ready: this.ready, used: this.used })}`);
-        if (seq !== this.seq || !r) return;
-        this.busy = false;
-        if (!r.ok) {
-            this.err = 'Could not load your vouchers. Reload the page.';
-            return;
+        for await (const r of read(`/api/my/vouchers?${new URLSearchParams({ q: this.q.trim(), ready: this.ready, used: this.used })}`)) {
+            if (seq !== this.seq || !r) return;
+            this.busy = false;
+            if (!r.ok) {
+                this.err = 'Could not load your vouchers. Reload the page.';
+                return;
+            }
+            this.data = r.data;
+            this.old = !!r.old;
         }
-        this.data = r.data;
+        this.old = false;
     },
 
     // a new search starts from the first 50 and 20 again
@@ -68,7 +79,11 @@ Alpine.data('myVouchers', () => ({
         return c && Number(c.issued) ? (Number(c.ready.amt) / Number(c.issued)) * 100 : 0;
     },
 
+    // a code is given out only when its status is fresh, never from the last answer
     async copy(code) {
+        if (this.old) await this.loading;
+        if (this.old) return this.say('Could not check this voucher. Try again.');
+        if (!this.data.ready.items.some((v) => v.code === code)) return this.say('This voucher is no longer ready to use.');
         try {
             await navigator.clipboard.writeText(code);
             this.say(`${code} copied`);

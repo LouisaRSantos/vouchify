@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call, say } from './http.js';
+import { comeBack } from './back.js';
+import { call, read, say } from './http.js';
 
 /*
  * The staff Vouchers page (slices 26a and 26b). The Blade page carries no data; this reads GET /api/vouchers (10 a page; ?q=, ?status=,
@@ -45,6 +46,7 @@ Alpine.data('voucherList', () => ({
     timer: 0,
 
     init() {
+        comeBack(this, ['q', 'sort', 'dir', 'page', 'view', 'status', 'days', 'customers']);
         this.load();
     },
 
@@ -60,21 +62,23 @@ Alpine.data('voucherList', () => ({
         const seq = ++this.seq;
         this.busy = true;
         this.err = '';
-        const r = await call('GET', `/api/vouchers?${this.params()}`);
-        if (seq !== this.seq || !r) return;
-        this.busy = false;
-        if (!r.ok) {
-            this.err = 'Could not load the vouchers. Reload the page.';
-            this.vouchers ??= [];
-            this.groups ??= [];
-            return;
-        }
-        ({ page: this.page, pages: this.pageCount, total: this.total, counts: this.counts } = r.data);
-        if (this.view === 'who') {
-            this.groups = r.data.groups;
-            this.openG = {}; // the tickets of an opened group belong to the old filters
-        } else {
-            this.vouchers = r.data.vouchers;
+        for await (const r of read(`/api/vouchers?${this.params()}`)) {
+            if (seq !== this.seq || !r) return;
+            this.busy = false;
+            if (!r.ok) {
+                this.err = 'Could not load the vouchers. Reload the page.';
+                this.vouchers ??= [];
+                this.groups ??= [];
+                return;
+            }
+            ({ page: this.page, pages: this.pageCount, total: this.total, counts: this.counts } = r.data);
+            if (this.view === 'who') {
+                this.groups = r.data.groups;
+                this.openG = {}; // the tickets of an opened group belong to the old filters
+            } else {
+                this.vouchers = r.data.vouchers;
+                this.cur = this.vouchers.find((v) => v.id === this.cur?.id) ?? this.cur; // the open drawer shows the fresh one too
+            }
         }
     },
 

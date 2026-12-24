@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call } from './http.js';
+import { comeBack } from './back.js';
+import { call, read } from './http.js';
 import { PERSON } from './roleicons.js';
 
 /*
@@ -44,6 +45,8 @@ Alpine.data('auditLog', () => ({
     timer: 0,
 
     init() {
+        comeBack(this, ['q', 'who', 'period', 'kind', 'per']);
+        if (this.who) this.loadPeople(); // its name is in that list
         this.load();
     },
 
@@ -57,15 +60,16 @@ Alpine.data('auditLog', () => ({
         this.busy = true;
         this.err = '';
         const p = new URLSearchParams({ q: this.q.trim(), who: this.who, period: this.period, kind: this.kind, per: this.per });
-        const r = await call('GET', `/api/logs?${p}`);
-        if (seq !== this.seq || !r) return;
-        this.busy = false;
-        if (!r.ok) {
-            this.err = 'Could not load the audit logs. Reload the page.';
-            this.rows ??= [];
-            return;
+        for await (const r of read(`/api/logs?${p}`)) {
+            if (seq !== this.seq || !r) return;
+            this.busy = false;
+            if (!r.ok) {
+                this.err = 'Could not load the audit logs. Reload the page.';
+                this.rows ??= [];
+                return;
+            }
+            ({ rows: this.rows, more: this.more, total: this.total, counts: this.counts, totals: this.totals } = r.data);
         }
-        ({ rows: this.rows, more: this.more, total: this.total, counts: this.counts, totals: this.totals } = r.data);
     },
 
     // the people for the Who list: asked once, when the list is first focused

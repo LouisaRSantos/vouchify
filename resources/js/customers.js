@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call, say } from './http.js';
+import { comeBack } from './back.js';
+import { call, read, say } from './http.js';
 
 /*
  * The Customers list. The Blade page carries no data; this reads GET /api/customers (25 a page; ?q=, ?sort=, ?dir= and
@@ -35,6 +36,7 @@ Alpine.data('custs', () => ({
     timer: 0,
 
     init() {
+        comeBack(this, ['q', 'sort', 'dir', 'page', 'codes']);
         this.load();
     },
 
@@ -43,16 +45,17 @@ Alpine.data('custs', () => ({
         this.busy = true;
         this.err = '';
         const p = new URLSearchParams({ page: this.page, q: this.q.trim(), sort: this.sort, dir: this.dir, codes: this.codes });
-        const r = await call('GET', `/api/customers?${p}`);
-        if (seq !== this.seq || !r) return;
-        this.busy = false;
-        if (!r.ok) {
-            this.err = 'Could not load the customers. Reload the page.';
-            this.items ??= [];
-            return;
+        for await (const r of read(`/api/customers?${p}`)) {
+            if (seq !== this.seq || !r) return;
+            this.busy = false;
+            if (!r.ok) {
+                this.err = 'Could not load the customers. Reload the page.';
+                this.items ??= [];
+                return;
+            }
+            ({ items: this.items, page: this.page, pages: this.pageCount, total: this.total, all: this.all, synced: this.synced } = r.data);
+            this.counts = { unconfirmed: r.data.unconfirmed, nocode: r.data.nocode };
         }
-        ({ items: this.items, page: this.page, pages: this.pageCount, total: this.total, all: this.all, synced: this.synced } = r.data);
-        this.counts = { unconfirmed: r.data.unconfirmed, nocode: r.data.nocode };
     },
 
     // a new search or sort starts again at page 1

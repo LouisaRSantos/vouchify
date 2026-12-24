@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call } from './http.js';
+import { comeBack } from './back.js';
+import { call, read } from './http.js';
 
 /*
  * The staff RA records page (slice 28). The Blade page carries no data; this reads GET /api/ras (10 a page; ?q=, ?sort=, ?dir= and
@@ -26,6 +27,7 @@ Alpine.data('raList', () => ({
     timer: 0,
 
     init() {
+        comeBack(this, ['q', 'sort', 'dir', 'page']);
         this.load();
     },
 
@@ -38,15 +40,16 @@ Alpine.data('raList', () => ({
         const seq = ++this.seq;
         this.busy = true;
         this.err = '';
-        const r = await call('GET', `/api/ras?${new URLSearchParams({ page: this.page, q: this.q.trim(), sort: this.sort, dir: this.dir })}`);
-        if (seq !== this.seq || !r) return;
-        this.busy = false;
-        if (!r.ok) {
-            this.err = 'Could not load the RA records. Reload the page.';
-            this.items ??= [];
-            return;
+        for await (const r of read(`/api/ras?${new URLSearchParams({ page: this.page, q: this.q.trim(), sort: this.sort, dir: this.dir })}`)) {
+            if (seq !== this.seq || !r) return;
+            this.busy = false;
+            if (!r.ok) {
+                this.err = 'Could not load the RA records. Reload the page.';
+                this.items ??= [];
+                return;
+            }
+            ({ items: this.items, page: this.page, pages: this.pageCount, total: this.total } = r.data);
         }
-        ({ items: this.items, page: this.page, pages: this.pageCount, total: this.total } = r.data);
     },
 
     // a new search or sort starts again at page 1

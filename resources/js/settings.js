@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call, say } from './http.js';
+import { comeBack } from './back.js';
+import { call, read, say } from './http.js';
 
 /*
  * Settings (slices 13 and 20). The Blade page carries no data; this reads GET /api/settings. Edits stay in `draft` until
@@ -64,14 +65,17 @@ Alpine.data('settings', () => ({
     busy: {}, // 'shopify', 'erp' or 'job:<key>' -> true while a queued run is awaited
 
     async init() {
-        const r = await call('GET', '/api/settings');
-        if (!r) return;
-        if (!r.ok) return this.say('Could not load the settings. Reload the page.');
-        this.values = r.data.settings;
-        this.draft = clone(r.data.settings);
-        this.can = r.data.can;
-        this.jobs = r.data.jobs;
-        this.conn = r.data.connections;
+        comeBack(this, ['sec']);
+        for await (const r of read('/api/settings')) {
+            if (!r) return;
+            if (!r.ok) return this.say('Could not load the settings. Reload the page.');
+            const typed = Object.fromEntries(this.changed.map((k) => [k, this.draft[k]])); // while the last answer was on screen
+            this.values = r.data.settings;
+            this.draft = { ...clone(r.data.settings), ...typed };
+            this.can = r.data.can;
+            this.jobs = r.data.jobs;
+            this.conn = r.data.connections;
+        }
     },
 
     /** The editable rows of one section. */

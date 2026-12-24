@@ -64,6 +64,9 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   screen that shows requests calls `startPulse()` in `init()` (the router calls `stopPulse()` first). In-app jumps from a script
   use `dispatchEvent(new CustomEvent('go', { detail: url }))`, never `location.assign`. A new shell keeps `<main id="main">`,
   `data-k` and `<title>` (`ShellTest` checks it).
+  **Back and Forward** bring back a screen's search, filters, page and scroll; a click on its tab starts it plain. A list screen calls `comeBack(this, ['q', 'page'])` first thing in
+  `init()`, before any `await` (`back.js`). Kept in memory only, never in the address or `history.state`: a search can be a customer's name.
+  **A screen seen before shows its last data at once** (no skeleton), then the fresh data takes its place (`read`, `docs/optimization.md`, Page pattern); what the person typed meanwhile stays.
 - **Desktop (over 820 px):** 5 or more pages gives a collapsible cream sidebar with groups Work, Reference data
   and System (the prototype says more than 5; user's choice, 2026-12-21, so the admin gets it with the pages built so far).
   The active item is a yolk tab with a notch. Four or fewer stay on a top bar. The group headings never shrink (on a short window

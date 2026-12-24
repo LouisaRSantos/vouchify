@@ -3,8 +3,9 @@ import { stopPulse } from './pulse.js';
 import { bell } from './bell.js';
 import { finder, lookup } from './find.js';
 import { install } from './install.js';
-import { call, dropRequests, say } from './http.js';
+import { call, dropRequests, painted, say } from './http.js';
 import { inApp, page as getPage, preload } from './pages.js';
+import { arrive, enter } from './back.js';
 import './scrollbar.js';
 
 /*
@@ -48,13 +49,6 @@ const savedTheme = () => {
         return 'auto';
     }
 };
-
-// resolves once the browser has drawn what changed (a hidden tab draws nothing: 50 ms, then go on)
-const painted = () =>
-    new Promise((ok) => {
-        requestAnimationFrame(() => setTimeout(ok));
-        setTimeout(ok, 50);
-    });
 
 const store = {
     get: (key) => {
@@ -286,10 +280,10 @@ Alpine.data('shell', () => ({
         const leave = () => {
             if (left) return;
             left = true;
+            enter(push && u); // first: it notes the scroll while the rows are still there, and the next screen reads the address when it starts
             [...here.children].forEach((c) => Alpine.destroyTree(c));
             stopPulse(); // the next screen that shows requests starts it again
             this.wizard = false; // the filing wizard, if it was open, is gone
-            if (push) history.pushState(null, '', u); // before the swap: screens read the address when they start
             scrollTo(0, 0);
         };
         // the page is not in memory and takes a moment: its outline shows meanwhile
@@ -309,6 +303,7 @@ Alpine.data('shell', () => ({
             document.title = page.title;
             this.key = page.key;
             here.replaceChildren(...document.importNode(page.main, true).childNodes); // a copy: the page stays in memory for the next visit
+            arrive(here);
             here.focus({ preventScroll: true });
             if (!matchMedia('(prefers-reduced-motion: reduce)').matches) here.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 80, easing: 'ease-out' });
         } catch {

@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call as http, say } from './http.js';
+import { comeBack } from './back.js';
+import { call, read, say } from './http.js';
 
 /*
  * The reference-data lists (issue types, return reasons): one Alpine component for both.
@@ -21,16 +22,16 @@ Alpine.data('ref', () => ({
 
     async init() {
         this.api = this.$root.dataset.api;
+        comeBack(this, ['q', 'f', 'sorted', 'dir']);
         await this.load();
     },
 
-        call: http,
-
     async load() {
-        const r = await this.call('GET', this.api);
-        if (!r) return;
-        if (!r.ok) this.say('Could not load the list. Reload the page.');
-        this.items = r.ok ? r.data.items : [];
+        for await (const r of read(this.api)) {
+            if (!r) return;
+            if (!r.ok) this.say('Could not load the list. Reload the page.');
+            this.items = r.ok ? r.data.items : (this.items ?? []);
+        }
     },
 
     get shown() {
@@ -65,7 +66,7 @@ Alpine.data('ref', () => ({
         const name = this.form.name.trim();
         if (!name) return (this.err = 'Enter a name.');
         this.busy = true;
-        const r = await this.call(this.form.id ? 'PATCH' : 'POST', this.form.id ? `${this.api}/${this.form.id}` : this.api, { name });
+        const r = await call(this.form.id ? 'PATCH' : 'POST', this.form.id ? `${this.api}/${this.form.id}` : this.api, { name });
         this.busy = false;
         if (!r) return;
         if (r.status === 409) return this.stale(r);
@@ -79,7 +80,7 @@ Alpine.data('ref', () => ({
 
     async toggle(item, e) {
         const on = e.target.checked;
-        const r = await this.call('PATCH', `${this.api}/${item.id}`, { is_active: on });
+        const r = await call('PATCH', `${this.api}/${item.id}`, { is_active: on });
         if (r?.ok) return this.merge(r.data.item);
         e.target.checked = !on;
         if (r?.status === 409) return this.stale(r);

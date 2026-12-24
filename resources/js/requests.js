@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call } from './http.js';
+import { comeBack } from './back.js';
+import { read } from './http.js';
 import { startPulse } from './pulse.js';
 
 /*
@@ -49,6 +50,7 @@ Alpine.data('reqs', () => ({
             const s = new URLSearchParams(location.search).get('stage');
             if (s === 'me' || s === 'stuck' || OPTIONS.some((o) => o[0] === s) || CHIPS.some((c) => c[0] === s)) this.stage = s;
         }
+        comeBack(this, ['q', 'stage', 'sort', 'dir', 'page']);
         this.load();
         if (this.home) this.loadNext();
         startPulse();
@@ -57,9 +59,10 @@ Alpine.data('reqs', () => ({
     // The Up next card. Not part of load(): a search, a chip or a page of the list does not change it. A failed call leaves
     // the card as it was (the list shows its own error).
     async loadNext() {
-        const r = await call('GET', '/api/staff/home');
-        if (r?.ok) this.next = r.data.next;
-        else this.next ??= null;
+        for await (const r of read('/api/staff/home')) {
+            if (r?.ok) this.next = r.data.next;
+            else this.next ??= null;
+        }
     },
 
     // opens the request: a popup with the sidebar layout, else its page (as a row of the list does)
@@ -101,19 +104,20 @@ Alpine.data('reqs', () => ({
         this.busy = true;
         this.err = '';
         const p = new URLSearchParams({ page: this.page, q: this.q.trim(), stage: this.stage, sort: this.sort, dir: this.dir });
-        const r = await call('GET', `/api/requests?${p}`);
-        if (seq !== this.seq || !r) return;
-        this.busy = false;
-        if (!r.ok) {
-            this.err = 'Could not load the requests. Reload the page.';
-            this.items ??= [];
-            return;
+        for await (const r of read(`/api/requests?${p}`)) {
+            if (seq !== this.seq || !r) return;
+            this.busy = false;
+            if (!r.ok) {
+                this.err = 'Could not load the requests. Reload the page.';
+                this.items ??= [];
+                return;
+            }
+            ({ items: this.items, counts: this.counts, page: this.page, pages: this.pageCount, total: this.total, own: this.own } = r.data);
+            // someone who cannot act has no Needs you: the server listed everything, so the chip just goes to All
+            if (this.stage === 'me' && this.counts.me == null) this.stage = '';
+            // the phone's Home tab shows the same number (the shell's /api/me gave it at page load)
+            if (this.home && this.me?.counts && this.counts.me != null) this.me.counts.home = this.counts.me;
         }
-        ({ items: this.items, counts: this.counts, page: this.page, pages: this.pageCount, total: this.total, own: this.own } = r.data);
-        // someone who cannot act has no Needs you: the server listed everything, so the chip just goes to All
-        if (this.stage === 'me' && this.counts.me == null) this.stage = '';
-        // the phone's Home tab shows the same number (the shell's /api/me gave it at page load)
-        if (this.home && this.me?.counts && this.counts.me != null) this.me.counts.home = this.counts.me;
     },
 
     // a new search, stage or sort starts again at page 1

@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call, say } from './http.js';
+import { comeBack } from './back.js';
+import { call, read, say } from './http.js';
 
 /*
  * The Items list (slice 19b, read only). The Blade page carries no data; this reads GET /api/items (25 a page; ?q=, ?show=,
@@ -43,6 +44,7 @@ Alpine.data('itemList', () => ({
     timer: 0,
 
     init() {
+        comeBack(this, ['q', 'sort', 'dir', 'page', 'show']);
         this.load();
     },
 
@@ -58,17 +60,18 @@ Alpine.data('itemList', () => ({
         if (!quiet) this.busy = true;
         this.err = '';
         const p = new URLSearchParams({ page: this.page, q: this.q.trim(), show: this.show, sort: this.sort, dir: this.dir });
-        const r = await call('GET', `/api/items?${p}`);
-        if (seq !== this.seq || !r) return;
-        this.busy = false;
-        if (!r.ok) {
-            if (quiet) return;
-            this.err = 'Could not load the items. Reload the page.';
-            this.items ??= [];
-            return;
+        for await (const r of read(`/api/items?${p}`)) {
+            if (seq !== this.seq || !r) return;
+            this.busy = false;
+            if (!r.ok) {
+                if (quiet) return;
+                this.err = 'Could not load the items. Reload the page.';
+                this.items ??= [];
+                return;
+            }
+            ({ items: this.items, page: this.page, pages: this.pageCount, total: this.total, all: this.all, claimed: this.claimed, totals: this.totals, synced: this.synced, run: this.run } = r.data);
+            this.canSync = r.data.can.sync;
         }
-        ({ items: this.items, page: this.page, pages: this.pageCount, total: this.total, all: this.all, claimed: this.claimed, totals: this.totals, synced: this.synced, run: this.run } = r.data);
-        this.canSync = r.data.can.sync;
     },
 
     // a new search, filter or sort starts again at page 1

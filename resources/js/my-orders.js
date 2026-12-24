@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 
-import { call } from './http.js';
+import { comeBack } from './back.js';
+import { read } from './http.js';
 
 /*
  * The customer's Orders (slice 34b, the prototype's ordPage, ordRow, orderCard). The Blade page carries no data; this reads
@@ -20,26 +21,28 @@ Alpine.data('myOrders', () => ({
     who: '', // the customer's name for the receipt (the previewed one in a preview)
     err: '',
     q: '',
-    many: false, // more than 8 orders: the search box shows (decided on the first answer, so a search never hides it)
+    many: false, // more than 8 orders: the search box shows (decided without a search, so a search never hides it)
     seq: 0, // the newest request wins: a slow answer to an old search is dropped
     timer: 0,
 
     async init() {
+        comeBack(this, ['q', 'of', 'many']);
         await this.load();
-        this.many = (this.orders?.length ?? 0) > 8;
         // a link to one order (#CRS45524) opens its card
-        const pick = this.orders.find((o) => '#' + o.name === location.hash);
+        const pick = this.orders?.find((o) => '#' + o.name === location.hash);
         if (pick) this.$nextTick(() => this.open(pick));
     },
 
     async load() {
         const seq = ++this.seq;
         const q = this.q.trim();
-        const r = await call('GET', '/api/my/orders' + (q ? '?' + new URLSearchParams({ q }) : ''));
-        if (seq !== this.seq || !r) return;
-        this.err = r.ok ? '' : 'Could not load your orders. Reload the page.';
-        this.orders = r.ok ? r.data.orders : (this.orders ?? []);
-        if (r.ok) this.who = r.data.customer ?? '';
+        for await (const r of read('/api/my/orders' + (q ? '?' + new URLSearchParams({ q }) : ''))) {
+            if (seq !== this.seq || !r) return;
+            this.err = r.ok ? '' : 'Could not load your orders. Reload the page.';
+            this.orders = r.ok ? r.data.orders : (this.orders ?? []);
+            if (r.ok) this.who = r.data.customer ?? '';
+            if (!q) this.many = this.orders.length > 8;
+        }
     },
 
     search() {

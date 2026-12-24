@@ -170,7 +170,7 @@ export const bell = {
             item.unread = false;
             this.unread = Math.max(0, this.unread - 1);
         }
-        call('POST', '/api/notifications/read', { id: n.id });
+        call('POST', '/api/notifications/read', { id: n.id }, { keep: true });
         document.getElementById('notes-dlg')?.close();
         // a customer's notice (slice 35) carries `action`: crack opens Home's reveal (a `crack` event on Home, /home#crack elsewhere), open their own request screen
         if (n.action === 'crack') return dispatchEvent(location.pathname === '/home' ? new CustomEvent('crack') : new CustomEvent('go', { detail: '/home#crack' }));
@@ -182,7 +182,7 @@ export const bell = {
     readAll() {
         this.items.forEach((i) => (i.unread = false));
         this.unread = 0;
-        call('POST', '/api/notifications/read', { all: true });
+        call('POST', '/api/notifications/read', { all: true }, { keep: true });
     },
 
     // "Today" shows the time; earlier days say how long ago, in Manila days

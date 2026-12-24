@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
-import { call, say } from './http.js';
+import { comeBack } from './back.js';
+import { call, read, say } from './http.js';
 import { ICONS, PERSON } from './roleicons.js';
 
 /*
@@ -27,14 +28,16 @@ Alpine.data('users', () => ({
 
     async init() {
         this.show = new URLSearchParams(location.search).get('role') ?? '';
-        const r = await call('GET', '/api/users');
-        if (!r) return;
-        if (!r.ok) {
-            this.items = [];
-            return this.say('Could not load the users. Reload the page.');
+        comeBack(this, ['q', 'show']);
+        for await (const r of read('/api/users')) {
+            if (!r) return;
+            if (!r.ok) {
+                this.items ??= [];
+                return this.say('Could not load the users. Reload the page.');
+            }
+            ({ items: this.items, roles: this.roles, me: this.meId, can: this.can } = r.data);
+            if (this.show && !['off', 'invited'].includes(this.show) && !this.roles.some((x) => x.code === this.show)) this.show = '';
         }
-        ({ items: this.items, roles: this.roles, me: this.meId, can: this.can } = r.data);
-        if (this.show && !['off', 'invited'].includes(this.show) && !this.roles.some((x) => x.code === this.show)) this.show = '';
     },
 
     get chips() {
