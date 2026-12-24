@@ -376,7 +376,7 @@ Alpine.data('request', (opt = {}) => ({
     // The BOS card (staff only: customers never see BOS, docs/rules.md). Null until there is something to say.
     get bos() {
         const c = this.r?.check;
-        if (!c) return null;
+        if (!c || this.r.source === 'import') return null; // an imported request is never checked against BOS
 
         const found = c.pcs_bos !== null;
         // a customer's claim that does not hold its delivery yet: the account specialist's endorsement makes it theirs

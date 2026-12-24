@@ -163,7 +163,7 @@ first, within what the person may see; on a phone only a slim Back link). Header
 everyone; approved and issued sit at egg 3), remarks, Proof, the BOS card, details, History, and a side panel.
 The BOS card is green only when the pieces match, the delivery dates agree and the DR is not on another customer's order; otherwise amber,
 with a tick or cross per row. Its last row, **Order** (QA-07, user's OK 2026-12-24, not in the prototype), says whose order the DR is on, also
-before BOS has answered; not on an imported request. Staff see the word BOS; customers never will. **Proof** (slice 4d-2): the prototype's picture grid (2 columns on a phone), a card per file
+before BOS has answered. An imported request has no BOS card: it is never checked. Staff see the word BOS; customers never will. **Proof** (slice 4d-2): the prototype's picture grid (2 columns on a phone), a card per file
 with its name; a photo opens in a full-screen lightbox (2026-12-23, the user's request after trying it; not in the prototype): opaque near-black brown
 (`#1c1108`, nothing of the screen behind shows), the whole photo fitted to the screen, the name and "1 of 3" top left, a round ✕ top right,
 ‹ › arrows (and the arrow keys) through the request's photos when there are two or more (beside the photo on a desktop, at the bottom on a phone).

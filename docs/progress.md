@@ -509,8 +509,8 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
   review, fix and photo statements, no buttons but Resend, "From the old sheet" in the side panel; it no longer counts in Needs you (Home, list,
   phone badge, Find) or in the Dashboard's open, need and waiting numbers. No migration. 799 tests pass, pint passes; `tests/Qa` qa07 passes. Sandbox
   (MySQL, 5x data): every refusal 3 queries, 48 to 133 ms after the first; the counts take as long as before, "waiting longest" 1,060 to 613 ms.
-  Checked in headless Chromium, desktop and phone. Known, not changed: the Dashboard's stage rows open a list that still shows imported requests; the
-  BOS card of an imported request says "Waiting for the BOS check", which never comes; when the sheet is retired its open requests need a clean-up.
+  Checked in headless Chromium, desktop and phone. Known, not changed: the Dashboard's stage rows open a list that still shows imported requests; when the sheet is retired its open requests need a clean-up.
+  Added the same day (user's OK): an imported request has no BOS card (`request.js`).
 - [x] QA fixes 6b (done 2026-12-24, user's OK on the plan; QA-10, QA-11): the account specialist is always somebody who can verify (`docs/rules.md`,
   Requests, Who may be the account specialist): one shared condition (`User::ENDORSERS`) in staff filing, staff fix, customer filing and fix, and the
   RA insert. The form asks before a new customer is saved. No migration. 802 tests pass, pint passes; of `tests/Qa` only qa10 (QA-20) still fails.
