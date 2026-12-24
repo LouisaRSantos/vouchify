@@ -6,6 +6,7 @@ use App\Models\RequestEvent;
 use App\Models\ReturnReason;
 use App\Models\User;
 use App\Models\VoucherRequest;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ use Illuminate\Validation\Rule;
  * Approve also needs the delivery to have no other request's voucher (QA-05), by the voucher's DR or its code (a customer claim's
  * `customer_dr` is its delivery's code, VoucherCode::key); the refusal names the ticket holding it. Two approvals in the same minute,
  * before either voucher exists, are settled by CreateShopifyVoucher: the one that does not get the voucher is covered.
+ * Endorsing makes the claim hold its delivery (QA-07): when another request holds it, 409 with that ticket, 3 queries.
  */
 class RequestReviewController extends Controller
 {
@@ -77,28 +79,37 @@ class RequestReviewController extends Controller
 
         $remarks = isset($data['remarks']) ? trim($data['remarks']) : null;
         $changes = match ($action) {
-            'endorse' => ['endorsed_by' => $user->id, 'endorsed_at' => now(), 'remarks' => null],
+            // the specialist confirms the delivery is this customer's, so the claim holds it from here (QA-07); the unique index lets one through
+            'endorse' => ['endorsed_by' => $user->id, 'endorsed_at' => now(), 'remarks' => null, 'customer_dr' => DB::raw('coalesce(customer_dr, dr_key)')],
+            // a rejected claim lets go of its delivery: another customer may file it, this one still cannot (`dr_key`)
+            'reject' => ['remarks' => $remarks, 'customer_dr' => null],
             'reopen' => ['remarks' => null],
             'approve' => ['approved_by' => $user->id, 'approved_at' => now(), 'amount_approved' => bcadd((string) $data['amount'], '0', 2), 'remarks' => null],
             default => ['remarks' => $remarks],
         };
 
-        $moved = DB::transaction(function () use ($id, $user, $action, $from, $to, $event, $changes, $remarks) {
-            $done = VoucherRequest::whereKey($id)
-                ->where('stage', $from)
-                ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
-                ->when(in_array($action, ['endorse', 'return'], true), fn ($q) => $q->where('source', '!=', 'ra'))
-                ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->where('source', 'ra'))
-                ->when($action === 'approve', fn ($q) => $q->where(fn ($q) => $q->whereNull('endorsed_by')->orWhere('endorsed_by', '!=', $user->id))
-                    ->whereRaw('not exists (select 1 from vouchers vx where '.self::OTHER_VOUCHER.')'))
-                ->update(['stage' => $to, ...$changes]);
+        try {
+            $moved = DB::transaction(function () use ($id, $user, $action, $from, $to, $event, $changes, $remarks) {
+                $done = VoucherRequest::whereKey($id)
+                    ->where('stage', $from)
+                    ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
+                    ->when(in_array($action, ['endorse', 'return'], true), fn ($q) => $q->where('source', '!=', 'ra'))
+                    ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->where('source', 'ra'))
+                    ->when($action === 'approve', fn ($q) => $q->where(fn ($q) => $q->whereNull('endorsed_by')->orWhere('endorsed_by', '!=', $user->id))
+                        ->whereRaw('not exists (select 1 from vouchers vx where '.self::OTHER_VOUCHER.')'))
+                    ->update(['stage' => $to, ...$changes]);
 
-            if ($done) {
-                RequestEvent::record($id, $event, 'staff', $user->id, $from, $to, $remarks, $action === 'approve' ? ['amount' => $changes['amount_approved']] : null);
-            }
+                if ($done) {
+                    RequestEvent::record($id, $event, 'staff', $user->id, $from, $to, $remarks, $action === 'approve' ? ['amount' => $changes['amount_approved']] : null);
+                }
 
-            return $done;
-        });
+                return $done;
+            });
+        } catch (UniqueConstraintViolationException) {
+            $holder = DB::table('voucher_requests as r')->join('voucher_requests as h', 'h.customer_dr', '=', 'r.dr_key')->where('r.id', $id)->value('h.ticket_no');
+
+            return response()->json(['message' => "Another request already claims this delivery: {$holder}. Return this one, or ask an admin to reject the other."], 409);
+        }
 
         if (! $moved) {
             return $this->why($id, $user, $from, $action);

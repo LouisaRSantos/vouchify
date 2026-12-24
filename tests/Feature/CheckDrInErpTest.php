@@ -340,6 +340,26 @@ class CheckDrInErpTest extends TestCase
         $this->assertSame(['approved', 'confirmed'], [$e->refresh()->stage, $e->bos_code_status]);
     }
 
+    /** QA-07: BOS has the DR under the customer's own confirmed code, so the approved claim holds the delivery, unless another one does. */
+    public function test_an_auto_approved_claim_holds_its_delivery_and_waits_when_another_request_holds_it(): void
+    {
+        $this->bos('MADBDR0000000001', '14000084', '5', '50');
+        $this->bos('MADBDR0000000002', '14000084', '5', '50');
+        $free = $this->claim('MADBDR0000000001', 5, ['customer_dr' => null, 'dr_key' => 'MAD000001']);
+        $late = $this->claim('MADBDR0000000002', 5, ['customer_dr' => null, 'dr_key' => 'MAD000002']);
+        $other = Customer::create(['email' => 'new@example.com', 'name' => 'New']);
+        $holder = $this->claim('MADBDR0000000002', 9, ['customer_dr' => 'MAD000002', 'dr_key' => 'MAD000002', 'customer_id' => $other->id, 'stage' => 'endorsed']);
+
+        $this->run_();
+
+        $this->assertSame(['approved', 'MAD000001'], [$free->refresh()->stage, $free->customer_dr]);
+        $this->assertSame(['filed', null, 'ok', null], [$late->refresh()->stage, $late->customer_dr, $late->erp_status, $late->amount_approved]);
+        $this->assertStringEndsWith('Held for the AS.', RequestEvent::where('request_id', $late->id)->sole()->note);
+        $this->assertSame('MAD000002', $holder->refresh()->customer_dr);
+        $counts = SyncRun::latest('id')->first()->counts;
+        $this->assertSame([2, 2, 1], [$counts['checked'], $counts['ok'], $counts['approved']]);
+    }
+
     public function test_a_held_claim_is_approved_once_its_code_is_confirmed(): void
     {
         foreach (['VICBDR1', 'VICBDR2', 'VICBDR3', 'VICBDR4'] as $dr) {

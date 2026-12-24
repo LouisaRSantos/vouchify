@@ -16,6 +16,8 @@ use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /** POST /api/requests/{id}/review: endorse, return, approve and send back; the actions list on the detail JSON. */
@@ -82,6 +84,50 @@ class RequestReviewTest extends TestCase
         $this->assertNotNull($r->endorsed_at);
         $e = RequestEvent::sole();
         $this->assertSame(['endorsed', 'staff', $as->id, 'filed', 'endorsed'], [$e->action, $e->actor_type, $e->actor_id, $e->from_stage, $e->to_stage]);
+    }
+
+    /** QA-07: two customers claim one delivery and neither is proven; the first one endorsed holds it, and a reject lets it go again. */
+    public function test_the_first_claim_endorsed_holds_the_delivery_and_a_reject_frees_it(): void
+    {
+        $as = $this->staff('account_specialist');
+        $admin = $this->staff('admin');
+        $a = $this->make('filed', $as, ['dr_no' => 'MADBDR0000037690', 'customer_dr' => null, 'dr_key' => 'MAD037690']);
+        $b = $this->make('filed', $as, ['dr_no' => 'MADBDR0000037690', 'customer_dr' => null, 'dr_key' => 'MAD037690']);
+
+        $this->review($as, $a, ['action' => 'endorse'])->assertOk();
+        $this->assertSame('MAD037690', $a->refresh()->customer_dr);
+
+        $this->review($as, $b, ['action' => 'endorse'])->assertStatus(409)
+            ->assertJsonPath('message', "Another request already claims this delivery: {$a->ticket_no}. Return this one, or ask an admin to reject the other.");
+        $this->assertSame(['filed', null, null], [$b->refresh()->stage, $b->endorsed_by, $b->customer_dr]);
+
+        $this->review($admin, $a, ['action' => 'reject', 'from' => 'endorsed', 'remarks' => 'Not their delivery.'])->assertOk();
+        $this->assertSame([null, 'MAD037690'], [$a->refresh()->customer_dr, $a->dr_key]);
+        $this->review($as, $b, ['action' => 'endorse'])->assertOk();
+        $this->assertSame('MAD037690', $b->refresh()->customer_dr);
+
+        $this->review($admin, $a, ['action' => 'reopen'])->assertOk(); // back in line, but the delivery is taken
+        $this->review($as, $a, ['action' => 'endorse'])->assertStatus(409);
+    }
+
+    public function test_the_migration_keeps_todays_claims_and_frees_the_rejected_ones_and_goes_back(): void
+    {
+        $m = require database_path('migrations/2026_12_24_000003_hold_a_delivery_only_when_it_is_theirs.php');
+        $filed = $this->make('filed');
+        $rejected = $this->make('rejected');
+        $old = $this->make('issued', null, ['source' => 'import', 'customer_dr' => null]);
+        $m->down();
+        $this->assertFalse(Schema::hasColumn('voucher_requests', 'dr_key'));
+
+        $m->up();
+
+        $this->assertSame([$filed->customer_dr, $filed->customer_dr], [$filed->refresh()->customer_dr, $filed->dr_key]);
+        $this->assertSame([null, $rejected->customer_dr], [$rejected->refresh()->customer_dr, $rejected->dr_key]);
+        $this->assertSame([null, null], [$old->refresh()->customer_dr, $old->dr_key]);
+
+        $m->down(); // nobody else took it: the rejected claim has it back
+        $this->assertSame($rejected->dr_key, DB::table('voucher_requests')->where('id', $rejected->id)->value('customer_dr'));
+        $m->up();
     }
 
     public function test_returning_needs_remarks_and_keeps_them_for_the_customer(): void

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
 use App\Models\IssueType;
 use App\Models\RequestEvent;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -15,9 +16,10 @@ use Illuminate\Support\Facades\DB;
  * active person who can endorse (checked inside the write, so it costs no query). Photos go through RequestPhotoController::store.
  *
  * Queries: options 2 (auth, the specialists with the one on this customer's newest request marked). store 3 (auth, one guarded
- * INSERT ... SELECT, the event); a delivery already filed is 2, one with a voucher or a bad specialist 3 (one read says which); the
+ * INSERT ... SELECT, the event); a delivery already held 2 or 3, one with a voucher or a bad specialist 3 (one read says which); the
  * answers name no ticket (it may be another customer's). fix 3 (auth, one guarded UPDATE, the event); when nothing moved, 3 (auth,
- * the update, one read to say why). A delivery is its VoucherCode::key, kept as `customer_dr`; one with a voucher is never filed (QA-03, QA-04).
+ * the update, one read to say why). A delivery is its VoucherCode::key, kept as `dr_key`; one with a voucher is never filed (QA-03, QA-04).
+ * A claim holds its delivery (`customer_dr`) only when the DR is on the customer's own order (QA-07, `holds`).
  */
 class MyFileController extends Controller
 {
@@ -68,36 +70,31 @@ class MyFileController extends Controller
         if ($d instanceof JsonResponse) {
             return $d;
         }
-        $me = $request->user()->id;
-        $now = now()->toDateTimeString();
+        $me = $request->user();
+        $row = RequestController::insertRequest($d, $me->id, self::holds($me, $d), self::ENDORSER, [$d['account_specialist_id']], ['customer', $me->id]);
 
-        try {
-            $id = DB::transaction(function () use ($d, $me, $now) {
-                $added = DB::affectingStatement(
-                    'insert into voucher_requests (ticket_no, customer_id, dr_no, customer_dr, shopify_order_name, dr_date, issue_type_id,
-                        pcs_claimed, source, stage, account_specialist_id, notes, created_at, updated_at)
-                     select ?, ?, ?, ?, ?, ?, ?, ?, \'customer\', \'filed\', ?, ?, ?, ? '.self::ENDORSER.' and not '.RequestController::VOUCHERED,
-                    [$d['ticket'], $me, $d['dr'], $d['key'], $d['order'], $d['dr_date'], $d['issue_type_id'], $d['pcs_claimed'],
-                        $d['account_specialist_id'], $d['notes'] ?: null, $now, $now, $d['account_specialist_id'], $d['dr'], $d['key']],
-                );
-                if (! $added) {
-                    return null;
-                }
-                $id = (int) DB::getPdo()->lastInsertId();
-                RequestEvent::record($id, 'filed', 'customer', $me, null, 'filed', $d['notes'] ?: null);
-
-                return $id;
-            });
-        } catch (UniqueConstraintViolationException) {
-            return $this->refuse('This delivery was already filed. See your Requests, or ask your account specialist.');
-        }
-
-        if ($id === null) {
+        if ($row === null) {
             return $this->refuse(DB::selectOne('select '.RequestController::VOUCHERED.' as v', [$d['dr'], $d['key']])->v
                 ? self::VOUCHERED_MESSAGE : 'Choose your account specialist from the list.');
         }
+        if (array_key_exists('held', $row)) {
+            return $this->refuse(self::FILED_MESSAGE);
+        }
 
-        return response()->json(['request' => ['id' => $id, 'ticket_no' => $d['ticket'], 'stage' => 'filed']], 201);
+        return response()->json(['request' => $row], 201);
+    }
+
+    /**
+     * SQL of `customer_dr` (QA-07): the delivery's key when the DR is on one of the customer's own orders, so the claim holds the delivery;
+     * null for any other DR: accepted, but it blocks nobody until the account specialist endorses it. The DR is matched as written, so a
+     * shorter spelling of their own DR is checked by the specialist too.
+     */
+    private static function holds(Customer $me, array $d): string
+    {
+        [$shopifyId, $dr, $key] = array_map(fn ($v) => DB::escape((string) $v), [$me->shopify_customer_id, $d['dr'], $d['key']]);
+
+        return "case when exists (select 1 from orders ox join order_drs dx on dx.shopify_order_name = ox.name
+            where ox.shopify_customer_id = {$shopifyId} and dx.dr_no = {$dr}) then {$key} end";
     }
 
     /** Fix and resend a returned request of their own: back to filed, the BOS check again, the old endorsement and remarks cleared. */
@@ -108,9 +105,10 @@ class MyFileController extends Controller
             return $d;
         }
         $me = $request->user()->id;
+        $holds = self::holds($request->user(), $d);
         $fields = [
             'dr_no' => $d['dr'],
-            'customer_dr' => $d['key'],
+            'dr_key' => $d['key'],
             'shopify_order_name' => $d['order'],
             'dr_date' => $d['dr_date'],
             'issue_type_id' => $d['issue_type_id'],
@@ -120,31 +118,36 @@ class MyFileController extends Controller
         ];
 
         try {
-            $moved = DB::transaction(function () use ($id, $me, $fields, $d) {
+            $moved = DB::transaction(function () use ($id, $me, $fields, $holds, $d) {
                 $done = DB::table('voucher_requests')
                     ->where('id', $id)->where('customer_id', $me)->where('stage', 'returned')->whereNull('deleted_at')
                     ->whereNotIn('source', ['import', 'ra']) // only what the customer filed (QA-06)
                     ->whereRaw('exists (select 1 '.self::ENDORSER.')', [$fields['account_specialist_id']])
                     ->whereRaw('not '.RequestController::VOUCHERED, [$d['dr'], $d['key']])
-                    ->update([...$fields, 'stage' => 'filed', 'remarks' => null, 'endorsed_by' => null, 'endorsed_at' => null,
+                    ->whereRaw(self::HOLDER.' is null', [$d['key'], $id])
+                    ->update([...$fields, 'customer_dr' => DB::raw($holds), 'stage' => 'filed', 'remarks' => null, 'endorsed_by' => null, 'endorsed_at' => null,
                         'erp_status' => 'pending', 'auto_validated' => false, 'updated_at' => now()]);
                 if ($done) {
                     RequestEvent::record($id, 'fixed', 'customer', $me, 'returned', 'filed', null, ['now' => $fields]);
                 }
 
                 return $done;
-            });
+            }, 3); // tried again when MySQL picks it as a deadlock's victim
         } catch (UniqueConstraintViolationException) {
-            return $this->refuse('This delivery was already filed. See your Requests, or ask your account specialist.');
+            return $this->refuse(self::FILED_MESSAGE); // another request of their own is on that delivery
         }
 
         if (! $moved) {
             $row = DB::table('voucher_requests')->where('id', $id)->where('customer_id', $me)->whereNull('deleted_at')
-                ->whereNotIn('source', ['import', 'ra'])->selectRaw('stage, '.RequestController::VOUCHERED.' as v', [$d['dr'], $d['key']])->first();
+                ->whereNotIn('source', ['import', 'ra'])->selectRaw('stage, '.RequestController::VOUCHERED.' as v, '.self::HOLDER.' as h', [$d['dr'], $d['key'], $d['key'], $id])->first();
 
             return match ($row?->stage) {
                 null => response()->json(['message' => 'That request was not found.'], 404),
-                'returned' => $this->refuse($row->v ? self::VOUCHERED_MESSAGE : 'Choose your account specialist from the list.'),
+                'returned' => $this->refuse(match (true) {
+                    (bool) $row->v => self::VOUCHERED_MESSAGE,
+                    $row->h !== null => self::FILED_MESSAGE,
+                    default => 'Choose your account specialist from the list.',
+                }),
                 default => response()->json(['message' => 'This request is not waiting for a fix any more. Reload to see where it is now.'], 409),
             };
         }
@@ -152,7 +155,12 @@ class MyFileController extends Controller
         return response()->json(['request' => ['id' => $id, 'stage' => 'filed']]);
     }
 
-    /** No ticket: the voucher may be another customer's. */
+    /** SQL: the other request holding a delivery, or null; binds [key, this request]. The limit keeps it a derived table: MySQL refuses the updated table itself. */
+    private const HOLDER = '(select hx.id from (select id from voucher_requests where customer_dr = ? limit 1) as hx where hx.id <> ?)';
+
+    /** No ticket in either: the request or the voucher may be another customer's. */
+    private const FILED_MESSAGE = 'This delivery was already filed. See your Requests, or ask your account specialist.';
+
     private const VOUCHERED_MESSAGE = 'This delivery already has a voucher. See your Vouchers, or ask your account specialist.';
 
     private function refuse(string $message): JsonResponse

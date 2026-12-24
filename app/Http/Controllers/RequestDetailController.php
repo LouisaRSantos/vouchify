@@ -39,7 +39,9 @@ class RequestDetailController extends Controller
                 'r.pcs_claimed', 'r.pcs_erp', 'r.amount_computed', 'r.amount_approved', 'r.auto_validated', 'r.erp_status', 'r.erp_checked_at',
                 'r.bos_received_date', 'r.bos_cust_no', 'r.bos_code_status', 'r.endorsed_by', 'r.account_specialist_id', 'r.remarks', 'r.notes', 'r.created_at',
                 'c.name as customer', 'c.email as customer_email', 'u.name as specialist', 'cb.id as cover_id', 'cb.ticket_no as cover_ticket',
-                'v.status as voucher_status', 'o.id as other_id', 'o.ticket_no as other_ticket', 'o.stage as other_stage', 'o.pcs_claimed as other_pcs', 'o.source as other_source',
+                // whose order BOS has this DR on: the customer's own (1), another's (0), or not known (null: no order has it yet, or the customer has no Shopify ID) (QA-07)
+                DB::raw('(select max(ox.shopify_customer_id = c.shopify_customer_id) from order_drs dx join orders ox on ox.name = dx.shopify_order_name where dx.dr_no = r.dr_no) as on_own_order'),
+                'r.customer_dr', 'v.status as voucher_status', 'o.id as other_id', 'o.ticket_no as other_ticket', 'o.stage as other_stage', 'o.pcs_claimed as other_pcs', 'o.source as other_source',
             ]);
 
         if (! $r) {
@@ -86,6 +88,8 @@ class RequestDetailController extends Controller
                 'delivered' => $r->bos_received_date,
                 'code' => $r->bos_cust_no,
                 'code_status' => $r->bos_code_status, // confirmed, unconfirmed, unmapped, mismatch or null
+                'owner' => $r->source === 'import' ? null : ($r->on_own_order === null ? 'unknown' : ($r->on_own_order ? 'own' : 'other')),
+                'holds' => $r->customer_dr !== null, // this claim holds its delivery: nobody else can file it
                 'checked_at' => $r->erp_checked_at ? Carbon::parse($r->erp_checked_at)->toIso8601String() : null,
                 'lines' => $lines->map(fn ($l) => [
                     'item' => $l->item_desc ?? $l->item_code, 'code' => $l->item_code, 'pcs' => $l->pcs, 'amount' => $l->amount,

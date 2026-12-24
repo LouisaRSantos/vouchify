@@ -31,6 +31,8 @@ const WHAT = {
     email_resent: 'sent the voucher email again',
 };
 // Beside the BOS code on the Customer row: whether it is one of this customer's codes (slice 15b)
+// whose order the DR is on (QA-07)
+const OWNER_NOTE = { own: 'On this customer’s order', other: 'On another customer’s order', unknown: 'Not on their orders yet' };
 const CODE_NOTE = { unconfirmed: ' (not confirmed yet)', unmapped: ' (customer has no code yet)', mismatch: ' (not one of this customer’s codes)' };
 const KIND = { filed: 'ok', approved: 'ok', returned: 'no', sent_back: 'no', rejected: 'no' };
 
@@ -377,7 +379,15 @@ Alpine.data('request', (opt = {}) => ({
         if (!c) return null;
 
         const found = c.pcs_bos !== null;
-        const base = { lines: c.lines, rows: null };
+        // a customer's claim that does not hold its delivery yet: the account specialist's endorsement makes it theirs
+        const confirms = !c.holds && this.r.source === 'customer' && ['filed', 'returned'].includes(this.r.stage);
+        const owner = c.owner && {
+            label: 'Order',
+            a: this.r.order ?? '—',
+            b: OWNER_NOTE[c.owner] + (c.owner === 'unknown' && confirms ? '. Endorsing confirms it is theirs.' : ''),
+            ok: { own: true, other: false }[c.owner] ?? null,
+        };
+        const base = { lines: c.lines, rows: owner ? [owner] : null };
 
         if (c.status === 'pending') return { ...base, cls: 'bad', title: 'Waiting for the BOS check', text: 'It runs every minute. Reload in a moment.' };
         if (!found) {
@@ -388,17 +398,21 @@ Alpine.data('request', (opt = {}) => ({
             { label: 'Affected', a: `${this.r.pcs} pcs`, b: `${c.pcs_bos} pcs`, ok: this.r.pcs === c.pcs_bos },
             { label: 'Customer', a: this.r.email, b: c.code ? `${c.code}${CODE_NOTE[c.code_status] ?? ''}` : '—', ok: null },
             { label: 'Delivered', a: day(this.r.delivered), b: c.delivered ? day(c.delivered) : '—', ok: c.delivered ? this.r.delivered === c.delivered : null },
+            ...(owner ? [owner] : []),
         ];
         const ok = c.status === 'ok';
-        // The date never blocks the check, but a green card beside a red cross reads wrong.
+        // Neither blocks the check, but a green card beside a red cross reads wrong.
+        const notTheirs = ok && c.owner === 'other';
         const dateOff = ok && c.delivered && this.r.delivered !== c.delivered;
 
         return {
             ...base,
             rows,
-            cls: ok && !dateOff ? '' : 'bad',
-            title: dateOff ? 'Pieces match, but the delivery date is different' : ok ? 'Matches BOS' : c.status === 'price_check' ? 'Matches BOS, but the price needs a look' : 'Doesn’t match BOS',
-            text: dateOff
+            cls: ok && !dateOff && !notTheirs ? '' : 'bad',
+            title: notTheirs ? 'Pieces match, but it is another customer’s delivery' : dateOff ? 'Pieces match, but the delivery date is different' : ok ? 'Matches BOS' : c.status === 'price_check' ? 'Matches BOS, but the price needs a look' : 'Doesn’t match BOS',
+            text: notTheirs
+                ? 'The pieces are the same as the returns BOS holds for this DR, but the DR is on another customer’s order.'
+                : dateOff
                 ? 'The pieces are the same as the returns BOS holds for this DR, but BOS has another delivery date.'
                 : ok
                 ? 'The pieces are the same as the returns BOS holds for this DR.'

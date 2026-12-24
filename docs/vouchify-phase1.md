@@ -153,7 +153,7 @@ The codes are filled in three steps. First, every Shopify customer is imported w
 | delivered\_value | decimal(14,2) | price × (net + returned qty) over the DR's lines |
 | fetched\_at | datetime |  |
 
-Unique on `shopify_order_name` + `dr_no` (slice 34c). Filled by SyncOrderDrs from the BOS remittance API; never deleted. The claim form will list an order's DRs from here (slice 34d).
+Unique on `shopify_order_name` + `dr_no` (slice 34c); index on `dr_no` (QA-07, whose order a DR is on). Filled by SyncOrderDrs from the BOS remittance API; never deleted. The claim form will list an order's DRs from here (slice 34d).
 
 ### issue\_types: reference list
 
@@ -200,7 +200,8 @@ Unique on `shopify_order_name` + `dr_no` (slice 34c). Filled by SyncOrderDrs fro
 | covered\_by\_id | FK voucher\_requests, null | Closed as “Covered by” another request |
 | remarks | text, null | Staff remarks shown to the customer |
 | notes | text, null | The customer's own words: what went wrong, anything else (the "Others" description too) |
-| customer\_dr | varchar(50), null, unique | The DR of a customer-filed request, empty on RA and imported ones. Its unique index is what lets a DR be filed once, ever |
+| dr\_key | varchar(50), null | The delivery a claim names, empty on RA and imported ones. Unique with `customer_id`: one claim per customer on a delivery (`docs/rules.md`, Who holds a delivery) |
+| customer\_dr | varchar(50), null, unique | The same value, only while the claim holds the delivery. Its unique index is what keeps a delivery to one request |
 | legacy\_form\_id | varchar(100), null | `google_forms_id`, for tracing imports |
 | created\_at, updated\_at, deleted\_at | timestamps | Soft delete only |
 
@@ -402,7 +403,8 @@ Because the voucher code comes from the DR (`MAD004902`), a retry can never crea
 | Case | What Vouchify does |
 | --- | --- |
 | A DR already has a voucher | Filing is blocked: “This DR already has a voucher.” The unique index on `vouchers.dr_no` backs this up |
-| A DR already has an open customer request | Filing is blocked: “Already filed, see VR-…” |
+| Another request holds the delivery | Filing is blocked: “Already filed, see RTV-…” (staff) or “This delivery was already filed” (customers) |
+| A customer files a DR that is not on their own orders | Accepted, but it holds nothing until the AS endorses it; the AS sees a warning (`docs/rules.md`, Who holds a delivery) |
 | An RA request is open and the customer files the same DR, same pieces | The customer’s request is auto-validated; the RA request closes as covered by it |
 | Same, but different pieces | Both stay open on one DR; the AS picks the right one, and the other closes as covered by it |
 | The customer has no BOS code yet | The request is accepted and flagged “Customer code not mapped”; it cannot be auto-approved |

@@ -55,6 +55,7 @@ class RequestDetailTest extends TestCase
             'ticket_no' => "RTV-{$this->n}-{$this->n}", 'customer_id' => $c->id, 'dr_no' => "DR{$this->n}", 'customer_dr' => "DR{$this->n}",
             'shopify_order_name' => 'CRS45500', 'dr_date' => '2026-12-18', 'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'),
             'pcs_claimed' => 71, 'source' => 'customer', 'stage' => 'filed', 'account_specialist_id' => $specialist?->id, 'notes' => 'Trays came cracked',
+            ...$over,
         ]);
         RequestEvent::record($r->id, 'filed', 'staff', $specialist?->id, null, 'filed');
 
@@ -112,6 +113,29 @@ class RequestDetailTest extends TestCase
                 ->assertJsonPath('request.check.pcs_bos', $bosPcs)
                 ->assertJsonPath('request.check.lines', []);
         }
+    }
+
+    /** QA-07: the account specialist sees whose order the DR is on. */
+    public function test_the_check_says_whose_order_the_dr_is_on(): void
+    {
+        $as = $this->staff('account_specialist');
+        $r = $this->request($as, ['customer_dr' => null]);
+        DB::table('customers')->where('id', $r->customer_id)->update(['shopify_customer_id' => '111']);
+        $order = fn (string $name, string $shopifyId) => DB::table('orders')->insert(['shopify_order_id' => $name, 'name' => $name, 'shopify_customer_id' => $shopifyId, 'placed_at' => now(),
+            'financial_status' => 'PAID', 'subtotal' => '1.00', 'discounts' => '0.00', 'total' => '1.00', 'items' => '[]', 'shopify_updated_at' => now(), 'synced_at' => now()]);
+        $order('CRS1', '222');
+        $order('CRS2', '111');
+        Role::cached($as->role_id); // warm, like a real request
+        $owner = fn () => $this->assertMaxQueries(3, fn () => $this->signIn($as)->getJson("/api/requests/{$r->id}")->assertOk())->json('request.check');
+
+        $this->assertSame(['unknown', false], [$owner()['owner'], $owner()['holds']]);
+
+        DB::table('order_drs')->insert(['shopify_order_name' => 'CRS1', 'dr_no' => $r->dr_no, 'delivered_value' => '1.00', 'fetched_at' => now()]);
+        $this->assertSame('other', $owner()['owner']);
+
+        DB::table('order_drs')->update(['shopify_order_name' => 'CRS2']);
+        $r->forceFill(['customer_dr' => 'X1'])->save();
+        $this->assertSame(['own', true], [$owner()['owner'], $owner()['holds']]);
     }
 
     public function test_the_detail_respects_who_may_see_it_and_never_says_whether_it_exists(): void

@@ -38,7 +38,8 @@ class RequestFixController extends Controller
         $fields = [
             'customer_id' => $data['customer_id'],
             'dr_no' => $dr,
-            'customer_dr' => $key,
+            'dr_key' => $key,
+            'customer_dr' => $key, // staff know whose delivery it is: it holds it at once (QA-07)
             'shopify_order_name' => $order,
             'dr_date' => $data['dr_date'],
             'issue_type_id' => $data['issue_type_id'],
@@ -71,7 +72,7 @@ class RequestFixController extends Controller
                 return $done;
             });
         } catch (UniqueConstraintViolationException) {
-            $existing = VoucherRequest::withTrashed()->where('customer_dr', $key)->value('ticket_no');
+            $existing = RequestController::heldBy($key, (int) $data['customer_id'], $id);
 
             return $this->refuse($existing ? "Already filed, see {$existing}." : 'That DR is already used. Ask an admin.');
         } catch (QueryException $e) {

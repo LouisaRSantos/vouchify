@@ -143,7 +143,7 @@ prototype, until the slice that needs them:
   **Which delivery?** (slice 34d, user's OK 2026-12-23, not in the prototype): under Order reference, once the order's DRs are known, one
   full-width block per DR in the issue type's `.seg` style (one column, left aligned): the DR in bold, "Received Dec 18, 2026" or "Date not in BOS
   yet" under it; a filed one is faded with "Already filed" and cannot be picked; the last block is "Another DR / Type it below", which shows the DR
-  field. A pick is yolk like a picked issue type. No list: the DR field as before.
+  field, with "Not on your order yet? Your account specialist will check it." under it (QA-07). A pick is yolk like a picked issue type. No list: the DR field as before.
 - **Requests** (the prototype's admin list): title and subtitle, search, stage chips with counts (All, To verify,
   Logistics, Returned, Ready, Used; a select instead with the top-bar layout), sortable headers (Request, Issue, Filed,
   Amount, Status), an avatar per row, "Auto validated" under what was claimed, "Today / 1 day ago" for the age, "Not set"
@@ -161,8 +161,9 @@ prototype, until the slice that needs them:
 with no data: `/api/requests/{id}` and `/history` fill it. Crumb row with Back and Previous / "i of n" / Next (newest
 first, within what the person may see; on a phone only a slim Back link). Header, 4 progress eggs (same labels for
 everyone; approved and issued sit at egg 3), remarks, Proof, the BOS card, details, History, and a side panel.
-The BOS card is green only when the pieces match and the delivery dates agree; otherwise amber, with a tick or cross per
-row. Staff see the word BOS; customers never will. **Proof** (slice 4d-2): the prototype's picture grid (2 columns on a phone), a card per file
+The BOS card is green only when the pieces match, the delivery dates agree and the DR is not on another customer's order; otherwise amber,
+with a tick or cross per row. Its last row, **Order** (QA-07, user's OK 2026-12-24, not in the prototype), says whose order the DR is on, also
+before BOS has answered; not on an imported request. Staff see the word BOS; customers never will. **Proof** (slice 4d-2): the prototype's picture grid (2 columns on a phone), a card per file
 with its name; a photo opens in a full-screen lightbox (2026-12-23, the user's request after trying it; not in the prototype): opaque near-black brown
 (`#1c1108`, nothing of the screen behind shows), the whole photo fitted to the screen, the name and "1 of 3" top left, a round ✕ top right,
 ‹ › arrows (and the arrow keys) through the request's photos when there are two or more (beside the photo on a desktop, at the bottom on a phone).

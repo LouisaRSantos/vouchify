@@ -69,6 +69,7 @@
                     <label class="s1" for="f-dr" x-show="!drs.length || other">DR number
                         <input id="f-dr" x-model="f.dr" placeholder="MADBDR0000037690" autocapitalize="characters" autocomplete="off" required>
                         <small>{{ $mine ? 'Printed at the top of your delivery receipt. A DR can only be filed once.' : 'At the top of the delivery receipt. A DR can only be filed once.' }}</small>
+                        @if ($mine)<small x-show="drs.length">Not on your order yet? Your account specialist will check it.</small>@endif
                     </label>
                     <label class="s1" for="f-date">Delivery date
                         <input id="f-date" type="date" x-model="f.date" :max="opts?.today" required>

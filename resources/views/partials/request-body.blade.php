@@ -98,7 +98,7 @@
                                                 </template>
                                             </tbody>
                                         </table>
-                                        <p class="mute" x-show="bos.rows">The customer code is not mapped to a customer yet, so it cannot be compared.</p>
+                                        <p class="mute" x-show="bos.rows?.length > 1">The customer code is not mapped to a customer yet, so it cannot be compared.</p>
                                         <template x-if="bos.lines.length">
                                             <div>
                                                 <table class="cmp lines">

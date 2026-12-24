@@ -73,8 +73,9 @@ class MyOrderController extends Controller
     /**
      * GET /api/my/orders/{name}/drs (slice 34d): the DRs of one of the customer's own orders, for the filing form's "Which delivery?". 2 queries
      * (auth, one select); no Shopify ID: 1. Another customer's or an unknown order is an empty list, never a 404, so nobody learns it exists.
-     * `filed`: a customer request is on that DR (deleted ones too: the unique index still blocks them), or the DR already has a voucher (QA-03:
-     * filing it is refused); no ticket, it may be another's. Matched as written: another spelling of it is refused only when sent.
+     * `filed`: a request holds that DR (deleted ones too: the unique index still blocks them), the customer has filed it themselves (QA-07), or
+     * the DR already has a voucher (QA-03): filing it is refused; no ticket, it may be another's. Matched as written: another spelling of it
+     * is refused only when sent.
      */
     public function drs(Request $request, string $name): JsonResponse
     {
@@ -88,8 +89,9 @@ class MyOrderController extends Controller
             ->where('o.shopify_customer_id', $me->shopify_customer_id)
             ->where('d.shopify_order_name', strtoupper(ltrim($name, '#')))
             ->orderByRaw('d.received_on is null, d.received_on, d.dr_no') // dated first, oldest first
-            ->selectRaw('d.dr_no, d.received_on, (exists (select 1 from voucher_requests v where v.dr_no = d.dr_no and v.customer_dr is not null)
-                or exists (select 1 from vouchers w where w.dr_no = d.dr_no)) as filed')
+            ->selectRaw('d.dr_no, d.received_on, (exists (select 1 from voucher_requests v where v.dr_no = d.dr_no
+                    and (v.customer_dr is not null or (v.dr_key is not null and v.customer_id = ?)))
+                or exists (select 1 from vouchers w where w.dr_no = d.dr_no)) as filed', [$me->id])
             ->get();
 
         return response()->json(['drs' => $rows->map(fn ($d) => ['dr' => $d->dr_no, 'received' => $d->received_on ? substr((string) $d->received_on, 0, 10) : null, 'filed' => (bool) $d->filed])->values()]);

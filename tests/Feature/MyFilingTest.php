@@ -87,6 +87,15 @@ class MyFilingTest extends TestCase
         ]));
     }
 
+    /** BOS has $dr on an order of $c, so a claim of theirs on it holds the delivery (QA-07). */
+    private function order(Customer $c, string $dr = 'MADBDR0000037690', string $name = 'CRS45500'): void
+    {
+        DB::table('orders')->insert(['shopify_order_id' => 'O'.++$this->n, 'name' => $name, 'shopify_customer_id' => $c->shopify_customer_id,
+            'placed_at' => '2026-12-10 10:00:00', 'financial_status' => 'PAID', 'subtotal' => '1.00', 'discounts' => '0.00', 'total' => '1.00',
+            'items' => '[]', 'shopify_updated_at' => now(), 'synced_at' => now()]);
+        DB::table('order_drs')->insert(['shopify_order_name' => $name, 'dr_no' => $dr, 'delivered_value' => '1.00', 'fetched_at' => now()]);
+    }
+
     private function revoke(string $code): void
     {
         DB::table('role_permissions')->where('role_id', Role::customerId())
@@ -139,8 +148,8 @@ class MyFilingTest extends TestCase
         $r->assertJsonPath('request.ticket_no', 'RTV-45500-37690')->assertJsonPath('request.stage', 'filed');
         $row = VoucherRequest::findOrFail($r->json('request.id'));
         $this->assertSame($c->id, $row->customer_id); // the body's customer_id is ignored
-        $this->assertSame(['MADBDR0000037690', 'MAD037690', 'CRS45500', 'customer', 'filed', $this->as->id, 'two trays short', 12],
-            [$row->dr_no, $row->customer_dr, $row->shopify_order_name, $row->source, $row->stage, $row->account_specialist_id, $row->notes, $row->pcs_claimed]);
+        $this->assertSame(['MADBDR0000037690', 'MAD037690', null, 'CRS45500', 'customer', 'filed', $this->as->id, 'two trays short', 12],
+            [$row->dr_no, $row->dr_key, $row->customer_dr, $row->shopify_order_name, $row->source, $row->stage, $row->account_specialist_id, $row->notes, $row->pcs_claimed]);
         $this->assertDatabaseHas('request_events', ['request_id' => $row->id, 'action' => 'filed', 'actor_type' => 'customer', 'actor_id' => $c->id, 'to_stage' => 'filed']);
         $this->assertNotNull($row->created_at);
     }
@@ -178,7 +187,7 @@ class MyFilingTest extends TestCase
         $this->req($this->customer('else@example.com'), ['ticket_no' => 'RTV-9-37690', 'customer_dr' => 'MAD037690', 'stage' => 'filed']);
         $c = $this->customer();
 
-        $r = $this->assertMaxQueries(2, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form())->assertStatus(422));
+        $r = $this->assertMaxQueries(3, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form())->assertStatus(422));
 
         $r->assertJsonPath('message', 'This delivery was already filed. See your Requests, or ask your account specialist.');
         $this->assertStringNotContainsString('RTV-', $r->getContent());
@@ -207,14 +216,93 @@ class MyFilingTest extends TestCase
 
     public function test_another_spelling_of_a_filed_delivery_is_already_filed(): void
     {
-        $this->acting($this->customer())->postJson('/api/my/requests', $this->form())->assertCreated();
+        $first = $this->customer();
+        $this->order($first);
+        $this->acting($first)->postJson('/api/my/requests', $this->form())->assertCreated();
         $c = $this->customer('else@example.com');
 
         foreach (['MADBDR37690', 'maddr 0037690'] as $dr) {
-            $this->assertMaxQueries(2, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form(['dr_no' => $dr, 'order_reference' => 'CRS45501']))
+            $this->assertMaxQueries(3, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form(['dr_no' => $dr, 'order_reference' => 'CRS45501']))
                 ->assertStatus(422)->assertJsonPath('message', 'This delivery was already filed. See your Requests, or ask your account specialist.'));
         }
         $this->assertSame(1, VoucherRequest::count());
+    }
+
+    /** QA-07: somebody else's DR is accepted but holds nothing, so the owner still files it, with the same order and DR on the form. */
+    public function test_filing_another_customers_dr_does_not_lock_the_owner_out(): void
+    {
+        $owner = $this->customer('owner@example.com');
+        $this->order($owner);
+        $squatter = $this->customer('squatter@example.com');
+
+        $a = $this->acting($squatter)->postJson('/api/my/requests', $this->form())->assertCreated()->json('request.id');
+        $r = $this->assertMaxQueries(3, fn () => $this->acting($owner)->postJson('/api/my/requests', $this->form())->assertCreated());
+
+        $r->assertJsonPath('request.ticket_no', "RTV-45500-37690-{$owner->id}"); // the plain number is on the other claim
+        $mine = VoucherRequest::findOrFail($r->json('request.id'));
+        $this->assertSame([null, 'MAD037690'], [VoucherRequest::find($a)->customer_dr, $mine->customer_dr]);
+        $this->assertSame("RTV-45500-37690-{$owner->id}", $mine->ticket_no);
+        $this->assertDatabaseHas('request_events', ['request_id' => $mine->id, 'action' => 'filed', 'actor_type' => 'customer', 'actor_id' => $owner->id]);
+
+        // held now: a third customer is told so, and so is the squatter who asks again
+        $third = $this->customer('third@example.com');
+        foreach ([$third, $squatter] as $c) {
+            $this->acting($c)->postJson('/api/my/requests', $this->form())->assertStatus(422)
+                ->assertJsonPath('message', 'This delivery was already filed. See your Requests, or ask your account specialist.');
+        }
+        $this->assertSame(2, VoucherRequest::count());
+    }
+
+    public function test_an_unproven_claim_is_still_one_per_customer_however_the_dr_is_spelled(): void
+    {
+        $c = $this->customer();
+        $id = $this->acting($c)->postJson('/api/my/requests', $this->form())->assertCreated()->json('request.id');
+
+        foreach (['MADBDR0000037690', 'MADBDR37690'] as $dr) {
+            $this->acting($c)->postJson('/api/my/requests', $this->form(['dr_no' => $dr, 'order_reference' => 'CRS2']))->assertStatus(422);
+        }
+        DB::table('voucher_requests')->where('id', $id)->update(['stage' => 'rejected']); // a reject does not let them file it again
+        $this->acting($c)->postJson('/api/my/requests', $this->form(['order_reference' => 'CRS2']))->assertStatus(422);
+        $this->assertSame(1, VoucherRequest::count());
+    }
+
+    public function test_an_old_sheet_request_with_the_same_ticket_still_stops_a_new_one(): void
+    {
+        $this->req($this->customer('old@example.com'), ['source' => 'import', 'customer_dr' => null, 'stage' => 'filed', 'ticket_no' => 'RTV-45500-37690', 'dr_no' => '37690']);
+
+        $this->acting($this->customer())->postJson('/api/my/requests', $this->form())->assertStatus(422);
+        $this->assertSame(1, VoucherRequest::count());
+    }
+
+    /** Each of these was another delivery to the unique index, while MySQL reads the accented one as the real DR. */
+    public function test_a_dr_is_letters_and_digits_only(): void
+    {
+        $c = $this->customer();
+
+        foreach (['MADBDR-0000037690', "M\u{00C0}DBDR0000037690", "MADBDR\u{200B}0000037690", 'MADBDR/37690'] as $dr) {
+            $this->assertMaxQueries(1, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form(['dr_no' => $dr])))
+                ->assertStatus(422)->assertJsonPath('errors.dr_no.0', 'A DR number is letters and digits only, like MADBDR0000037690.');
+        }
+        $this->assertSame(0, VoucherRequest::count());
+    }
+
+    public function test_a_fix_holds_the_delivery_only_when_the_dr_is_on_their_order_and_never_takes_a_held_one(): void
+    {
+        $c = $this->customer();
+        $this->order($c);
+        $r = $this->req($c, ['customer_dr' => null, 'dr_key' => 'MAD000009']);
+
+        $this->assertMaxQueries(3, fn () => $this->acting($c)->postJson("/api/my/requests/{$r->id}/fix", $this->form())->assertOk());
+        $this->assertSame(['MAD037690', 'MAD037690'], [$r->refresh()->customer_dr, $r->dr_key]);
+
+        $other = $this->customer('else@example.com');
+        $o = $this->req($other, ['customer_dr' => 'MAD000010', 'dr_key' => 'MAD000010']);
+        $this->assertMaxQueries(3, fn () => $this->acting($other)->postJson("/api/my/requests/{$o->id}/fix", $this->form())
+            ->assertStatus(422)->assertJsonPath('message', 'This delivery was already filed. See your Requests, or ask your account specialist.'));
+        $this->assertSame('returned', $o->refresh()->stage);
+
+        $this->acting($other)->postJson("/api/my/requests/{$o->id}/fix", $this->form(['dr_no' => 'MADBDR0000055555']))->assertOk(); // on nobody's order
+        $this->assertSame([null, 'MAD055555'], [$o->refresh()->customer_dr, $o->dr_key]);
     }
 
     public function test_a_fix_onto_a_delivery_with_a_voucher_is_refused_and_stays_returned(): void

@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\IssueType;
-use App\Models\RequestEvent;
 use App\Models\VoucherRequest;
 use App\Support\VoucherCode;
+use DomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -15,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Requests (docs/vouchify-phase1.md).
- * Queries: options 2 (auth, the staff who can verify). store 3 (auth, insert, event); a delivery already filed, or one that
- * already has a voucher, is 3 too (auth, the write, select the ticket). index 2 (auth, one page).
+ * Queries: options 2 (auth, the staff who can verify). store 3 (auth, insert, event); a delivery already held, or one that
+ * already has a voucher, is 3 too (auth, the write, one read says which and names the ticket). index 2 (auth, one page).
  * Who sees what: requests.every sees every request, requests.view only those assigned to the signed-in user.
  * There is no ERP check or BOS lookup here: the request is saved as filed (slices 5 and 6 take it on).
  */
@@ -58,7 +58,8 @@ class RequestController extends Controller
         return [
             'customer_id' => 'required|integer|min:1',
             'order_reference' => ['required', 'string', 'regex:/^[A-Za-z]{0,5}\d{1,10}$/'],
-            'dr_no' => 'required|string|max:50',
+            // letters and digits only: MADBDR-37690 or an accented letter would be another delivery to `key` (QA-07, QA-23); spaces are dropped
+            'dr_no' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9 ]+$/D'],
             'dr_date' => 'required|date_format:Y-m-d|before_or_equal:today',
             'issue_type_id' => ['bail', 'required', 'integer', fn ($a, $v, $fail) => ($types[$v]['is_active'] ?? false) || $fail('Pick an issue type from the list.')],
             'pcs_claimed' => 'required|integer|min:1|max:100000',
@@ -71,6 +72,7 @@ class RequestController extends Controller
         'order_reference.required' => 'Enter the order reference, like CRS45500.',
         'order_reference.regex' => 'The order reference is letters then digits, like CRS45500.',
         'dr_no.required' => 'Enter the DR number.',
+        'dr_no.regex' => 'A DR number is letters and digits only, like MADBDR0000037690.',
         'dr_date.required' => 'Pick the delivery date.',
         'dr_date.before_or_equal' => 'The delivery date cannot be in the future.',
         'pcs_claimed.min' => 'Enter at least 1 pc.',
@@ -80,7 +82,7 @@ class RequestController extends Controller
     /**
      * The DR and order as they are stored, the notes trimmed, and the ticket they would make; or the sentence to refuse with.
      *
-     * `key` is the delivery (VoucherCode::key), kept as `customer_dr`.
+     * `key` is the delivery (VoucherCode::key), kept as `dr_key`, and as `customer_dr` while the claim holds it (QA-07).
      *
      * @return array{dr: string, key: string, order: string, notes: string, ticket: string}|string
      */
@@ -111,6 +113,79 @@ class RequestController extends Controller
             ->where(fn ($q) => $q->where('v.dr_no', $dr)->orWhere('v.code', $key))->value('r.ticket_no');
     }
 
+    /**
+     * Files one request, for staff and customers: one guarded INSERT ... SELECT, then its event. $holds is the SQL of `customer_dr`: the
+     * key when the claim holds the delivery (QA-07). Returns the request; null when the delivery has a voucher or $from has no row;
+     * `held` when the delivery is held or the customer has it already (their ticket when it is known without a read).
+     *
+     * The insert never reads voucher_requests: on MySQL that locks the gap it inserts into, and two filings at the same moment deadlock.
+     * The unique indexes refuse a second holder and a second claim of the same customer; an unproven claim on a held delivery is refused
+     * by its event, which is only written when nobody else holds it.
+     *
+     * Another customer's unproven claim may have the ticket number already (it is the order and the DR): this one then gets the customer's
+     * id behind it. That took a second insert, so its event is written after the response, to stay at 3 queries.
+     *
+     * @param  array<string, mixed>  $d  the validated and normalized form
+     * @param  string  $from  the rest of the select, up to and with its where
+     * @param  array{string, int}  $actor  who files: customer or staff, and their id
+     * @return array{id: int, ticket_no: string, stage: string}|array{held: string|null}|null
+     */
+    public static function insertRequest(array $d, int $customerId, string $holds, string $from, array $binds, array $actor, ?array $meta = null): ?array
+    {
+        $now = now()->toDateTimeString();
+        $insert = function (string $ticket, string $guard = '', array $guardBinds = []) use ($d, $customerId, $holds, $from, $binds, $now): ?array {
+            $added = DB::affectingStatement(
+                "insert into voucher_requests (ticket_no, customer_id, dr_no, dr_key, customer_dr, shopify_order_name, dr_date, issue_type_id,
+                    pcs_claimed, source, stage, account_specialist_id, notes, created_at, updated_at)
+                 select ?, ?, ?, ?, {$holds}, ?, ?, ?, ?, 'customer', 'filed', ?, ?, ?, ? {$from} and not ".self::VOUCHERED.$guard,
+                [$ticket, $customerId, $d['dr'], $d['key'], $d['order'], $d['dr_date'], $d['issue_type_id'], $d['pcs_claimed'],
+                    $d['account_specialist_id'] ?? null, $d['notes'] ?: null, $now, $now, ...$binds, $d['dr'], $d['key'], ...$guardBinds],
+            );
+
+            return $added ? ['id' => (int) DB::getPdo()->lastInsertId(), 'ticket_no' => $ticket, 'stage' => 'filed'] : null;
+        };
+        $log = fn (int $id, string $guard = '', array $guardBinds = []) => DB::affectingStatement(
+            "insert into request_events (request_id, actor_type, actor_id, action, to_stage, note, meta, created_at)
+             select ?, ?, ?, 'filed', 'filed', ?, ?, ? from (select 1) as one {$guard}",
+            [$id, ...$actor, $d['notes'] ?: null, $meta ? json_encode($meta) : null, $now, ...$guardBinds],
+        );
+
+        try {
+            return DB::transaction(function () use ($insert, $log, $d) {
+                $row = $insert($d['ticket']);
+                if ($row && ! $log($row['id'], 'where not exists (select 1 from voucher_requests hx where hx.customer_dr = ? and hx.id <> ?)', [$d['key'], $row['id']])) {
+                    throw new DomainException('held'); // takes the insert back
+                }
+
+                return $row;
+            }, 3); // tried again when MySQL picks it as a deadlock's victim
+        } catch (DomainException) {
+            return ['held' => null];
+        } catch (UniqueConstraintViolationException $e) {
+            if (! str_contains((string) $e->getPrevious()?->getMessage(), 'ticket_no')) {
+                return ['held' => null];
+            }
+        }
+
+        // the number is taken. Not a new claim when somebody holds the delivery, when this customer has it, or when an old-sheet request has the number
+        $second = "{$d['ticket']}-{$customerId}";
+        try {
+            $row = strlen($second) > 30 ? null : DB::transaction(fn () => $insert($second,
+                ' and not exists (select 1 from voucher_requests hx where hx.customer_dr = ?)
+                  and not exists (select 1 from voucher_requests hx where hx.dr_key = ? and hx.customer_id = ?)
+                  and not exists (select 1 from voucher_requests hx where hx.ticket_no = ? and hx.dr_key is null)',
+                [$d['key'], $d['key'], $customerId, $d['ticket']]), 3);
+        } catch (UniqueConstraintViolationException) {
+            $row = null;
+        }
+        if ($row === null) {
+            return ['held' => $d['ticket']];
+        }
+        defer(fn () => $log($row['id']));
+
+        return $row;
+    }
+
     public function store(Request $request): JsonResponse
     {
         $types = array_column(IssueType::cached(), null, 'id');
@@ -120,33 +195,12 @@ class RequestController extends Controller
         if (is_string($clean)) {
             return $this->refuse($clean);
         }
-        ['dr' => $drNo, 'key' => $key, 'order' => $order, 'notes' => $notes, 'ticket' => $ticket] = $clean;
-        $now = now()->toDateTimeString();
+        $customer = (int) $data['customer_id'];
 
         try {
-            // one guarded INSERT ... SELECT: nothing is written for a delivery that already has a voucher (QA-03)
-            $id = DB::transaction(function () use ($request, $data, $drNo, $key, $order, $ticket, $notes, $now) {
-                $added = DB::affectingStatement(
-                    'insert into voucher_requests (ticket_no, customer_id, dr_no, customer_dr, shopify_order_name, dr_date, issue_type_id,
-                        pcs_claimed, source, stage, account_specialist_id, notes, created_at, updated_at)
-                     select ?, ?, ?, ?, ?, ?, ?, ?, \'customer\', \'filed\', ?, ?, ?, ? from (select 1) as one where not '.self::VOUCHERED,
-                    [$ticket, $data['customer_id'], $drNo, $key, $order, $data['dr_date'], $data['issue_type_id'], $data['pcs_claimed'],
-                        $data['account_specialist_id'] ?? null, $notes ?: null, $now, $now, $drNo, $key],
-                );
-                if (! $added) {
-                    return null;
-                }
-                $id = (int) DB::getPdo()->lastInsertId();
-                RequestEvent::record($id, 'filed', 'staff', $request->user()->id, null, 'filed', $notes ?: null, ['filed_for' => $data['customer_id']]);
-
-                return $id;
-            });
-        } catch (UniqueConstraintViolationException) {
-            $existing = VoucherRequest::withTrashed()->where('customer_dr', $key)->value('ticket_no');
-
-            return $this->refuse($existing
-                ? "Already filed, see {$existing}."
-                : 'That ticket number is already used. Ask an admin.');
+            // staff know whose delivery it is: their claim holds it at once (QA-07)
+            $row = self::insertRequest([...$data, ...$clean], $customer, DB::escape($clean['key']), 'from (select 1) as one where 1 = 1', [],
+                ['staff', $request->user()->id], ['filed_for' => $customer]);
         } catch (QueryException $e) {
             // a customer or specialist that is not there (MySQL and SQLite word it differently, so match on the text)
             if (! str_contains(strtolower($e->getMessage()), 'foreign key')) {
@@ -156,13 +210,26 @@ class RequestController extends Controller
             return $this->refuse('That customer or account specialist no longer exists. Reload the page.');
         }
 
-        if ($id === null) {
-            $by = self::voucheredBy($drNo, $key);
+        if ($row === null) {
+            $by = self::voucheredBy($clean['dr'], $clean['key']);
 
             return $this->refuse($by ? "This DR already has a voucher, see {$by}." : 'This DR already has a voucher. Ask an admin.');
         }
+        if (array_key_exists('held', $row)) {
+            $by = $row['held'] ?? self::heldBy($clean['key'], $customer);
 
-        return response()->json(['request' => ['id' => $id, 'ticket_no' => $ticket, 'stage' => 'filed']], 201);
+            return $this->refuse($by ? "Already filed, see {$by}." : 'Someone filed this delivery at the same moment. Try again.');
+        }
+
+        return response()->json(['request' => $row], 201);
+    }
+
+    /** The ticket of the request holding a delivery, else of the customer's own one on it (deleted ones too). One query. */
+    public static function heldBy(string $key, int $customerId, int $except = 0): ?string
+    {
+        return VoucherRequest::withTrashed()->whereKeyNot($except)
+            ->where(fn ($q) => $q->where('customer_dr', $key)->orWhere(fn ($q) => $q->where('dr_key', $key)->where('customer_id', $customerId)))
+            ->orderByRaw('customer_dr is null')->value('ticket_no');
     }
 
     /**

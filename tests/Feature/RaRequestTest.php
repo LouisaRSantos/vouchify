@@ -239,6 +239,21 @@ class RaRequestTest extends TestCase
         $this->assertSame(1, DB::table('request_events')->where('action', 'covered')->count());
     }
 
+    /** QA-07: a claim that does not hold its delivery may be on somebody else's DR, so it never closes the RA request by itself. */
+    public function test_an_unproven_claim_never_covers_an_ra_request(): void
+    {
+        $r = $this->ra();
+        $c = $this->claim('MADBDR0000037690', 71);
+        $c->forceFill(['customer_dr' => null, 'dr_key' => 'MAD037690'])->save();
+
+        (new CoverRaRequests)->handle();
+        $this->assertSame(['filed', 'filed'], [$r->refresh()->stage, $c->refresh()->stage]);
+
+        $c->forceFill(['customer_dr' => 'MAD037690'])->save(); // endorsed: it holds the delivery now
+        (new CoverRaRequests)->handle();
+        $this->assertSame(['covered', $c->id], [$r->refresh()->stage, $r->covered_by_id]);
+    }
+
     public function test_different_pieces_leave_both_open_for_the_as(): void
     {
         $r = $this->ra();

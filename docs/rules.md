@@ -75,12 +75,24 @@ Business rules, one place each. Tables, columns, the stage table, background job
 
 ## Requests
 - One voucher per DR number: unique index on `vouchers.dr_no`, not only a code check.
-- A delivery can be filed once, ever: the unique index on `voucher_requests.customer_dr` (set for customer-filed requests
-  only) blocks a second customer request on it, even after the first is closed. The message is "Already filed, see
-  RTV-...". To change a closed request, an admin reopens it (a button for the review slice), never a refile.
-  An RA request and a customer claim can still share a DR (`customer_dr` is empty on RA and imported requests).
-  `customer_dr` holds the **delivery**, not the DR as typed (QA-04, 2026-12-24): `VoucherCode::key`, the DR's voucher code, so
-  `MADBDR0000037690`, `MADBDR37690` and `MADDR37690` are one delivery; a DR with no code is itself, without spaces. `dr_no` keeps the DR as sent.
+- **Who holds a delivery** (QA-07, user's decisions 2026-12-24): one request at a time holds a delivery, and nobody else can file it then.
+  - `dr_key` is the delivery a claim names; `customer_dr` is the same value, set only while the claim **holds** it (unique). Both are empty on
+    RA and imported requests, so an RA request and a claim can still share a DR.
+  - A customer's claim holds the delivery at once when the DR, as written, is on one of **their own** orders (`order_drs`, `orders.shopify_customer_id`).
+    Any other DR is **accepted**, but holds nothing, so it cannot lock the real owner out. It holds from the account specialist's endorsement, or
+    from an auto-approval (BOS has the DR under their confirmed code).
+  - A request staff file or fix holds at once.
+  - **A reject lets go**: another customer may file the delivery. Return, send back and delete do not let go. A reopened claim holds again from
+    its next endorsement, or from a fix by the rules above.
+  - When another request already holds it, filing and Fix and resend are refused, and endorsing answers 409 "Another request already claims this
+    delivery: RTV-...". An auto-approval is held for the AS instead, with a note in the history.
+  - One customer names a delivery once, ever (unique `dr_key` + `customer_id`), even after a reject or a delete: a closed claim is reopened by
+    an admin, never filed again. Staff read "Already filed, see RTV-...".
+  - The account specialist is **warned, not blocked**: the BOS card's Order row says "On this customer's order", "On another customer's order"
+    (the card turns amber) or "Not on their orders yet" (the remittance API is about a week behind).
+- A delivery is `VoucherCode::key` (QA-04, 2026-12-24), the DR's voucher code, not the DR as typed: `MADBDR0000037690`, `MADBDR37690` and
+  `MADDR37690` are one delivery; a DR with no code is itself, without spaces. `dr_no` keeps the DR as sent. A typed DR is letters and digits
+  only, spaces dropped (QA-23, 2026-12-24): a hyphen or an accented letter would make another delivery of it.
 - A delivery that already has a voucher, any status, is never filed or fixed onto (QA-03, 2026-12-24): filing and Fix and resend, by
   customers and staff, check `vouchers` by its DR or its code inside the write (old-sheet vouchers keep their own code, e.g. a DR
   `273638` with `SDQ273638`). Customers read "This delivery already has a voucher. See your Vouchers, or ask your account specialist."
@@ -96,20 +108,21 @@ Business rules, one place each. Tables, columns, the stage table, background job
   Proof photos). The customer **picks the account specialist from a dropdown** of active people who can endorse (`requests.endorse`), shown with
   their full names; the one on the customer's newest request is preselected. The server writes only if the chosen person is such a person
   ("Choose your account specialist from the list."). Customers see **every issue type that is on** (no "customer sees" flag). The request is
-  `source = customer`, `filed`, its event `filed` by `customer`, and it takes the same AS > Logistics path. A DR already filed answers "This
-  delivery was already filed. See your Requests, or ask your account specialist." without the ticket (it may be another customer's). 10 filings
+  `source = customer`, `filed`, its event `filed` by `customer`, and it takes the same AS > Logistics path. A delivery that is held, or that they
+  filed before, answers "This delivery was already filed. See your Requests, or ask your account specialist." without the ticket (it may be another customer's). 10 filings
   and fixes a minute per customer, 30 photo uploads a minute. `/api/me` carries `file` (the page's address, or null without `requests.add`): the
   phone egg and the File a request buttons follow it.
   **Which delivery?** (slice 34d, user's decisions 2026-12-23): 0.4 s after the order reference changes, the form asks
   `GET /api/my/orders/{name}/drs` (`requests.form`; a leading # and any letter case are fine). It lists the DRs `SyncOrderDrs` found for **their
   own** order (another customer's or an unknown order is an empty list, never a 404), dated first, oldest first, each marked **already filed** when
-  a customer request is on that DR as written (deleted ones too, as the unique index does) or the DR has a voucher (no ticket is sent). Picking one fills the DR and the BOS
+  a request holds that DR as written, the customer filed it before (deleted ones too, as the unique indexes do) or it has a voucher (no ticket is sent). Picking one fills the DR and the BOS
   received date; the date stays editable. One DR still free is picked by itself. "Another DR" types one, since the API is about a week behind.
-  On Fix and resend the request's own DR is not "already filed". The server's checks on filing do not change: a typed DR is accepted.
+  On Fix and resend the request's own DR is not "already filed". A typed DR is accepted; Who holds a delivery says what it is worth.
   The staff File a request form has no list.
 - Ticket number: `RTV-` + the order reference's digits + `-` + the DR's last digits without leading zeros
   (`CRS45500` + `MADBDR0000037690` = `RTV-45500-37690`). Built when the request is filed and stored in `ticket_no`.
-  The order reference is required when filing.
+  The order reference is required when filing. A second customer's claim on the same order and DR gets their customer id behind it
+  (`RTV-45500-37690-21`, QA-07); its `filed` event is written after the response.
 - Whoever endorses a request cannot approve it.
 - **Needs you** (slice 25, one rule, `VoucherRequest::needsYou`): a *filed* request needs anyone who can endorse (`requests.endorse`); an *endorsed*
   one needs anyone who can approve (`requests.approve`) and did not endorse it. Only requests the person may see count (the scope above). Someone who can
@@ -131,8 +144,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
   The history keeps the new values, not the old ones.
 - Reject and reopen (slice 6d, permission `requests.close`, Admin only by default): a request that is filed, returned or
   endorsed can be rejected with a reason (required). A request that is approved or later is never rejected: a voucher code
-  may exist. A rejected request is reopened to filed (BOS result kept). The DR stays used up after a reject: reopening is
-  the only way back. The customer is emailed for a reject (Customer emails).
+  may exist. A rejected request is reopened to filed (BOS result kept). A reject frees the delivery for other customers (Who holds a delivery); for this
+  one, reopening is the only way back. The customer is emailed for a reject (Customer emails).
 - RA (user's decisions, 2026-12-21, slice 10): RA is a separate app that posts to Vouchify. `POST /api/ra/requests` with
   `Authorization: Bearer <RA_API_KEY>` (`config/ra.php`, empty key = endpoint off, 503) and `{ra_no, order_reference, dr_no, delivery_date
   (Y-m-d or m/d/Y), qty, email, account_specialist_email?, customer_no?}`. The issue type is always Returned breakages (RA cannot send
@@ -145,7 +158,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   An RA request is **never returned to the customer** and never changed by Fix and resend, by the customer or staff (QA-06, user's OK
   2026-12-24): the customer did not file it. A wrong one is approved with a corrected amount, covered, or rejected by an admin.
 - Covered (slice 10b): one delivery gets one voucher. Job `CoverRaRequests` (scheduler, every minute) pairs an RA request with a customer
-  claim on the same DR: the RA request is covered when the claim has the same pieces or already has its voucher (approved or later); the
+  claim on the same DR: the RA request is covered when the claim holds the delivery (QA-07) and has the same pieces or already has its voucher (approved or later); the
   claim is covered when the RA request is already approved or later. Open on both sides with different pieces: nothing happens and the AS
   chooses with "Keep this, cover the other" (`POST /api/requests/{id}/cover {other}`, `requests.endorse`): `other` closes as covered by this
   request. Only an open request (filed, returned, endorsed) is closed here; both events say who or what covered it. One more cover, in the

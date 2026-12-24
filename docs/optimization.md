@@ -40,11 +40,11 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `/my-orders` shell, `GET /api/my/orders` (a customer's own orders, slice 34b; `?q=` search, slice 34s, in the same statement) | 1 | shell 0; the orders with the open request on each (a grouped subquery) and the codes used on it (a scalar subselect) in one statement 1 (a customer with no Shopify ID: 0; issue names and settings from the cache, +1 each when cold) | 1, 2 |
 | `POST /api/my/preview` (the tester's customer preview switch, `docs/rules.md` Customer preview) | 1 | on: the previewed customer 1, the log row 1; off: the log row 1 (settings from the cache; cold: a 409 that asks for a reload) | 3 on, 2 off |
 | `/file` and `/my-requests/{id}/fix` shells (a customer filing, slice 33; `requests.add`, `requests.edit`) | 1 | 0 | 1 |
-| `GET /api/my/orders/{name}/drs` (the filing form's "Which delivery?", slice 34d; `requests.form`) | 1 | the order's DRs joined to `orders` on the customer's Shopify ID, "already filed" as an `exists` on the unique `customer_dr`, 1 (no Shopify ID: 0) | 2 (1) |
+| `GET /api/my/orders/{name}/drs` (the filing form's "Which delivery?", slice 34d; `requests.form`) | 1 | the order's DRs joined to `orders` on the customer's Shopify ID, "already filed" as an `exists` on `dr_no` in requests and vouchers, 1 (no Shopify ID: 0) | 2 (1) |
 | `GET /api/my/file/options` (slice 33) | 1 | the active specialists who can endorse, with the one on the customer's newest request as a scalar subselect 1 (issue types from the cache) | 2 |
-| `POST /api/my/requests` (slice 33) | 1 | one `INSERT ... SELECT` from the specialist's row (no row = not an endorser: nothing written) 1, the event 1; a DR already filed: the failed insert only, and the answer names no ticket | 3 (2) |
+| `POST /api/my/requests` (slice 33) | 1 | one `INSERT ... SELECT` from the specialist's row (no row = not an endorser: nothing written) 1, the event 1, written only if nobody else holds the delivery (else both are taken back). The ticket number taken by another customer: a failed insert, a second one with the suffix, the event after the response. Already filed: the answer names no ticket. The insert must not read `voucher_requests`: on MySQL two filings at the same moment then deadlock | 3 (2) |
 | `POST /api/my/requests/{id}/photos` (slice 33, `RequestPhotoController::store` with the customer's scope) | 1 | one guarded `INSERT ... SELECT` 1 | 2 |
-| `POST /api/my/requests/{id}/fix` (slice 33) | 1 | one guarded `UPDATE` (theirs, returned, the specialist an endorser) 1, the event 1; nothing moved: one read to say why 1 | 3 |
+| `POST /api/my/requests/{id}/fix` (slice 33) | 1 | one guarded `UPDATE` (theirs, returned, the specialist an endorser, nobody else holding the delivery) 1, the event 1; nothing moved: one read to say why 1 | 3 |
 | `GET /api/my/requests` (a customer's own requests, slice 31a) | 1 | how many match 1, one page of 10 joined to the specialist and the voucher 1 (issue names from the cache) | 3 |
 | `GET /api/me` (the shell's nav and account) | 1 | 0 warm, +1 when the role cache is cold; +1 for the Home badge `counts.home` of someone who can act and has no Dashboard (slice 25) | 1 (2 cold; 2 warm and 3 cold with the badge) |
 | Google redirect | 0 | none | 0 |
@@ -56,12 +56,12 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/requests/options` | 1 | the staff who can verify 1 (issue types from the cache) | 2 |
 | `GET /api/requests/customers?q=` (`requests.form`; the filing form's customer picker, slice 4e) | 1 | up to 8 customers by name, email or store code 1 (an empty list for under 2 characters: no query) | 2 (1) |
 | `POST /api/customers` (only "Add a new customer" on the filing form) | 1 | new: insert + log. Existing: failed insert + select | 3 |
-| `POST /api/requests` | 1 | insert request + event. A DR already filed: failed insert + select its ticket | 3 |
+| `POST /api/requests` | 1 | the same insert as `POST /api/my/requests` (`RequestController::insertRequest`) + event. A DR already filed: failed insert + select its ticket | 3 |
 | `GET /api/requests` | 1 | counts per stage (and matches for the search, and "Needs you" via `?stage=me`) 1, one page of 10 (sorted, filtered) 1; scoped to the user's own requests without `requests.every` | 3 |
 | `GET /api/requests/find?q=` (Find, slice 29) | 1 | up to 8 matches with the "needs you" flag and order in one select, scoped as the list is | 2 (3 on a cold role cache) |
-| `GET /api/requests/{id}` | 1 | the request joined with customer and specialist 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |
+| `GET /api/requests/{id}` | 1 | the request joined with customer and specialist, whose order the DR is on as a scalar subselect 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |
 | `GET /api/requests/{id}/history` | 1 | visibility and Previous / Next position in one query 1, the events 1 | 3 (2 for a hidden id: 404) |
-| `POST /api/requests/{id}/review` | 1 | one guarded update (stage, who may see it, endorser) 1, event 1. Refused: update 0 rows + 1 read | 3 |
+| `POST /api/requests/{id}/review` | 1 | one guarded update (stage, who may see it, endorser) 1, event 1. Refused: update 0 rows + 1 read; endorsing a delivery another request holds: failed update + 1 read | 3 |
 | `POST /api/requests/{id}/fix` | 1 | one guarded update (returned, and visible to this person) 1, event 1. DR already filed: failed update + 1 read. Refused: 0 rows + 1 read | 3 |
 | Fix page shell (`/requests/{id}/fix`) | 1 | 0 (the form reads `/api/requests/options` and `/api/requests/{id}`) | 1 |
 | `GET /api/requests/reasons` | 1 | the ready-made remarks (cache) 0 warm, 1 cold | 1 (2 cold) |

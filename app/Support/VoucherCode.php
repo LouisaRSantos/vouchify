@@ -23,7 +23,7 @@ final class VoucherCode
 
     /**
      * The delivery a DR names, however it is written (QA-04): its code, so MADBDR0000037690, MADBDR37690 and MADDR37690 are one
-     * delivery; a DR with no code is itself, without spaces. A customer claim keeps it as `customer_dr` (unique: one claim a delivery).
+     * delivery; a DR with no code is itself, without spaces. A customer claim keeps it as `dr_key`, and as `customer_dr` while it holds the delivery.
      */
     public static function key(string $dr): string
     {

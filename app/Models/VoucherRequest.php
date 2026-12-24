@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * One claim on one DR. Soft delete only (docs/vouchify-phase1.md). Money is a decimal string, never a float.
  */
 #[Fillable([
-    'ticket_no', 'customer_id', 'dr_no', 'customer_dr', 'shopify_order_name', 'dr_date', 'issue_type_id', 'pcs_claimed',
+    'ticket_no', 'customer_id', 'dr_no', 'customer_dr', 'dr_key', 'shopify_order_name', 'dr_date', 'issue_type_id', 'pcs_claimed',
     'source', 'stage', 'account_specialist_id', 'notes',
 ])]
 class VoucherRequest extends Model

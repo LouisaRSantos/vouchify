@@ -10,6 +10,7 @@ use App\Models\SyncRun;
 use App\Models\VoucherRequest;
 use App\Support\ApiLog;
 use App\Support\DrCheck;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -138,52 +139,61 @@ class CheckDrInErp
             $auto = $r['status'] === 'ok' && $codeStatus === 'confirmed' && $req->source !== 'ra' && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
                 && (bccomp($limit, '0', 2) === 0 || bccomp($r['amount'], $limit, 2) <= 0);
 
-            DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap, $auto, $codeStatus, &$counts) {
-                // Written only if nobody changed the request since it was read (QA-02): a reject, return or endorse made
-                // during the BOS read wins, and a claim still waiting is read again on the next run.
-                $written = VoucherRequest::whereKey($req->id)->where('stage', 'filed')->where('updated_at', $req->updated_at)->update([
-                    'erp_status' => $r['status'],
-                    'erp_checked_at' => $now,
-                    'pcs_erp' => $r['pcs_erp'],
-                    'amount_computed' => $r['amount'],
-                    'auto_validated' => $r['status'] === 'ok',
-                    'bos_received_date' => $rows->first()?->dr_received_date,
-                    'bos_cust_no' => $rows->first()?->dr_cust_no,
-                    'bos_code_status' => $codeStatus,
-                    ...($auto ? ['stage' => 'approved', 'approved_at' => $now, 'amount_approved' => $r['amount']] : []),
-                ]);
-                if (! $written) {
-                    $counts['changed']++;
+            $write = function (bool $auto, string $held = '') use ($req, $r, $rows, $names, $now, $cap, $codeStatus, &$counts): void {
+                DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap, $auto, $held, $codeStatus, &$counts) {
+                    // Written only if nobody changed the request since it was read (QA-02): a reject, return or endorse made
+                    // during the BOS read wins, and a claim still waiting is read again on the next run.
+                    $written = VoucherRequest::whereKey($req->id)->where('stage', 'filed')->where('updated_at', $req->updated_at)->update([
+                        'erp_status' => $r['status'],
+                        'erp_checked_at' => $now,
+                        'pcs_erp' => $r['pcs_erp'],
+                        'amount_computed' => $r['amount'],
+                        'auto_validated' => $r['status'] === 'ok',
+                        'bos_received_date' => $rows->first()?->dr_received_date,
+                        'bos_cust_no' => $rows->first()?->dr_cust_no,
+                        'bos_code_status' => $codeStatus,
+                        // BOS has the delivery under the customer's own confirmed code: the claim holds it (QA-07)
+                        ...($auto ? ['stage' => 'approved', 'approved_at' => $now, 'amount_approved' => $r['amount'], 'customer_dr' => DB::raw('coalesce(customer_dr, dr_key)')] : []),
+                    ]);
+                    if (! $written) {
+                        $counts['changed']++;
 
-                    return;
-                }
-                $counts[$r['status']]++;
-                $counts['approved'] += $auto ? 1 : 0;
+                        return;
+                    }
+                    $counts[$r['status']]++;
+                    $counts['approved'] += $auto ? 1 : 0;
 
-                if ($req->erp_checked_at !== null) {
-                    RequestLine::where('request_id', $req->id)->delete(); // a recheck replaces the old lines
-                }
-                if ($r['lines']) {
-                    RequestLine::insert(array_map(fn ($l) => [...$l, 'request_id' => $req->id, 'item_desc' => $names[$l['item_code']] ?? null], $r['lines']));
-                }
+                    if ($req->erp_checked_at !== null) {
+                        RequestLine::where('request_id', $req->id)->delete(); // a recheck replaces the old lines
+                    }
+                    if ($r['lines']) {
+                        RequestLine::insert(array_map(fn ($l) => [...$l, 'request_id' => $req->id, 'item_desc' => $names[$l['item_code']] ?? null], $r['lines']));
+                    }
 
-                RequestEvent::record($req->id, 'erp_checked', 'system', null, null, null, $this->note($req->pcs_claimed, $r, $cap), [
-                    'status' => $r['status'],
-                    'pcs_claimed' => $req->pcs_claimed,
-                    'pcs_erp' => $r['pcs_erp'],
-                    'amount' => $r['amount'],
-                    'max_price_per_pc' => $r['max_per_pc'],
-                    // The code check flags and holds auto-approval, never blocks; a date mismatch is recorded only.
-                    'bos_code_status' => $codeStatus,
-                    'bos_customer_codes' => $rows->pluck('dr_cust_no')->unique()->values()->all(),
-                    'bos_received_date' => $rows->first()?->dr_received_date,
-                    'date_matches' => $rows->isEmpty() ? null : (string) $rows->first()->dr_received_date === $req->dr_date->toDateString(),
-                ]);
+                    RequestEvent::record($req->id, 'erp_checked', 'system', null, null, null, $this->note($req->pcs_claimed, $r, $cap).$held, [
+                        'status' => $r['status'],
+                        'pcs_claimed' => $req->pcs_claimed,
+                        'pcs_erp' => $r['pcs_erp'],
+                        'amount' => $r['amount'],
+                        'max_price_per_pc' => $r['max_per_pc'],
+                        // The code check flags and holds auto-approval, never blocks; a date mismatch is recorded only.
+                        'bos_code_status' => $codeStatus,
+                        'bos_customer_codes' => $rows->pluck('dr_cust_no')->unique()->values()->all(),
+                        'bos_received_date' => $rows->first()?->dr_received_date,
+                        'date_matches' => $rows->isEmpty() ? null : (string) $rows->first()->dr_received_date === $req->dr_date->toDateString(),
+                    ]);
 
-                if ($auto) {
-                    RequestEvent::record($req->id, 'approved', 'system', null, 'filed', 'approved', 'Auto validated: the claim matches BOS.', ['amount' => $r['amount']]);
-                }
-            });
+                    if ($auto) {
+                        RequestEvent::record($req->id, 'approved', 'system', null, 'filed', 'approved', 'Auto validated: the claim matches BOS.', ['amount' => $r['amount']]);
+                    }
+                });
+            };
+
+            try {
+                $write($auto);
+            } catch (UniqueConstraintViolationException) {
+                $write(false, ' Not approved: another request already claims this delivery. Held for the AS.');
+            }
         }
     }
 

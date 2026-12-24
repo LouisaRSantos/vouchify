@@ -155,6 +155,24 @@ class FilingTest extends TestCase
 
     // ----- filing -----
 
+    /** QA-07: staff know whose delivery it is, so their claim holds it at once, whatever another customer typed. */
+    public function test_staff_file_for_the_owner_although_another_customer_filed_the_same_dr(): void
+    {
+        $squatter = $this->customer('squatter@example.com');
+        VoucherRequest::create(['ticket_no' => 'RTV-45500-37690', 'customer_id' => $squatter->id, 'dr_no' => 'MADBDR0000037690', 'dr_key' => 'MAD037690', 'shopify_order_name' => 'CRS45500',
+            'dr_date' => '2026-12-18', 'issue_type_id' => IssueType::value('id'), 'pcs_claimed' => 60, 'source' => 'customer', 'stage' => 'filed']);
+        $owner = $this->customer('owner@example.com');
+        $body = $this->body(['customer_id' => $owner->id, 'order_reference' => 'CRS45500', 'dr_no' => 'MADBDR0000037690']);
+
+        $admin = $this->as('admin');
+        $r = $this->assertMaxQueries(3, fn () => $admin->postJson('/api/requests', $body))->assertCreated();
+
+        $mine = VoucherRequest::findOrFail($r->json('request.id'));
+        $this->assertSame(["RTV-45500-37690-{$owner->id}", 'MAD037690', $owner->id], [$mine->ticket_no, $mine->customer_dr, $mine->customer_id]);
+        $this->assertDatabaseHas('request_events', ['request_id' => $mine->id, 'action' => 'filed', 'actor_type' => 'staff']);
+        $this->as('admin')->postJson('/api/requests', [...$body, 'customer_id' => $squatter->id])->assertStatus(422);
+    }
+
     public function test_a_request_is_filed_in_three_queries_with_its_ticket_and_one_event(): void
     {
         $paolo = User::factory()->create(['role_id' => Role::where('code', 'account_specialist')->value('id')]);

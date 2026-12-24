@@ -124,6 +124,21 @@ class MyOrderDrsTest extends TestCase
         $this->assertStringNotContainsString('RTV-', $r->getContent());
     }
 
+    /** QA-07: another customer's claim that holds nothing does not mark it; the customer's own does, held or not. */
+    public function test_an_unproven_claim_marks_a_dr_filed_only_for_its_own_customer(): void
+    {
+        $c = $this->customer();
+        $other = $this->customer('5550000000001', 'other@example.com');
+        $this->order('CRS45507', ['MADBDR0000037714' => '2026-12-18', 'MADBDR0000037750' => '2026-12-20']);
+        foreach (['MADBDR0000037714' => $other, 'MADBDR0000037750' => $c] as $dr => $who) {
+            DB::table('voucher_requests')->insert(['ticket_no' => 'RTV-45507-'.substr($dr, -5), 'customer_id' => $who->id, 'dr_no' => $dr, 'dr_key' => 'MAD0'.substr($dr, -5),
+                'shopify_order_name' => 'CRS45507', 'dr_date' => '2026-12-18', 'issue_type_id' => 1, 'pcs_claimed' => 3, 'source' => 'customer', 'stage' => 'filed',
+                'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        $this->assertSame([false, true], array_column($this->drs($c, 'CRS45507'), 'filed'));
+    }
+
     public function test_a_customer_with_no_shopify_id_gets_an_empty_list_for_one_query(): void
     {
         $this->assertSame([], $this->drs($this->customer(null), 'CRS45507', 1));
