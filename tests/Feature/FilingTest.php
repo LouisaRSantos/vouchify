@@ -50,6 +50,14 @@ class FilingTest extends TestCase
     }
 
     /** A valid body for POST /api/requests. */
+    private ?User $specialist = null;
+
+    /** Somebody a request may be assigned to (QA-10); the same person all through a test. */
+    private function specialist(): User
+    {
+        return $this->specialist ??= User::factory()->create(['role_id' => Role::where('code', 'account_specialist')->value('id')]);
+    }
+
     private function body(array $over = []): array
     {
         return [
@@ -59,6 +67,7 @@ class FilingTest extends TestCase
             'dr_date' => now()->subDay()->toDateString(),
             'issue_type_id' => IssueType::where('code', 'wrong_sku_delivered')->value('id'),
             'pcs_claimed' => 12,
+            'account_specialist_id' => $this->specialist()->id,
             ...$over,
         ];
     }
@@ -297,6 +306,27 @@ class FilingTest extends TestCase
         }
         $this->assertSame(0, VoucherRequest::count());
         $this->assertSame(0, RequestEvent::count());
+    }
+
+    /** QA-10: with nobody, or somebody who cannot verify, no account specialist would ever see the request. */
+    public function test_staff_must_choose_someone_who_can_verify(): void
+    {
+        $role = fn (string $code) => Role::where('code', $code)->value('id');
+        $wrong = [
+            null,
+            User::factory()->create(['role_id' => $role('logistics')])->id,
+            User::factory()->create(['role_id' => $role('account_specialist'), 'is_active' => false])->id,
+        ];
+        foreach ($wrong as $id) {
+            $body = $this->body(['account_specialist_id' => $id]);
+            $as = $this->as('account_specialist');
+            $this->assertMaxQueries($id ? 3 : 1, fn () => $as->postJson('/api/requests', $body))
+                ->assertStatus(422)->assertJsonPath('message', 'Choose the account specialist from the list.');
+        }
+        $this->assertSame([0, 0], [VoucherRequest::count(), RequestEvent::count()]);
+
+        $this->as('account_specialist')->postJson('/api/requests', $this->body())->assertCreated();
+        $this->assertSame($this->specialist()->id, VoucherRequest::sole()->account_specialist_id);
     }
 
     public function test_others_with_notes_is_filed(): void

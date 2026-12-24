@@ -143,7 +143,7 @@
                     @if ($mine) @include('partials.file-pcs') @endif
                     <label class="w s3" for="f-as">{{ $mine ? 'Account specialist or sales contact' : 'Account specialist' }}
                         <select id="f-as" x-model="f.as">
-                            <option value="">{{ $mine ? 'Choose a name' : 'Not chosen yet' }}</option>
+                            <option value="">Choose a name</option>
                             <template x-for="s in opts?.specialists ?? []" :key="s.id"><option :value="s.id" x-text="s.name" :selected="String(s.id) === String(f.as)"></option></template>
                         </select>
                     </label>

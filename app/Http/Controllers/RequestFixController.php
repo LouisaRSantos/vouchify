@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\IssueType;
 use App\Models\RequestEvent;
+use App\Models\User;
 use App\Models\VoucherRequest;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -44,7 +45,7 @@ class RequestFixController extends Controller
             'dr_date' => $data['dr_date'],
             'issue_type_id' => $data['issue_type_id'],
             'pcs_claimed' => $data['pcs_claimed'],
-            'account_specialist_id' => $data['account_specialist_id'] ?? null,
+            'account_specialist_id' => $data['account_specialist_id'],
             'notes' => $notes ?: null,
         ];
 
@@ -54,6 +55,7 @@ class RequestFixController extends Controller
                     ->where('stage', 'returned')
                     ->whereNotIn('source', ['ra', 'import']) // QA-06, QA-09
                     ->whereRaw('not '.RequestController::VOUCHERED, [$dr, $key]) // QA-03
+                    ->whereRaw('exists (select 1 '.User::ENDORSERS.' and u.id = ?)', [$fields['account_specialist_id']]) // QA-10
                     ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                     ->update([
                         ...$fields,
@@ -80,7 +82,7 @@ class RequestFixController extends Controller
                 throw $e;
             }
 
-            return $this->refuse('That customer or account specialist no longer exists. Reload the page.');
+            return $this->refuse('That customer no longer exists. Reload the page.');
         }
 
         if (! $moved) {
@@ -94,6 +96,7 @@ class RequestFixController extends Controller
                 $seen->source === 'import' => response()->json(['message' => RequestReviewController::IMPORT_VIEW_ONLY], 409),
                 $seen->source === 'ra' => response()->json(['message' => RequestReviewController::RA_NOT_RETURNED], 409),
                 $seen->stage === 'returned' && $seen->holder !== null => $this->refuse("This DR already has a voucher, see {$seen->holder}."),
+                $seen->stage === 'returned' => $this->refuse(RequestController::NO_SPECIALIST), // the only check left
                 default => response()->json(['message' => 'This request is not waiting for a fix any more. Reload to see where it is now.'], 409),
             };
         }

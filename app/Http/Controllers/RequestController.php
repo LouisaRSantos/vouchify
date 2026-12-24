@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\IssueType;
+use App\Models\User;
 use App\Models\VoucherRequest;
 use App\Support\VoucherCode;
 use DomainException;
@@ -52,6 +53,9 @@ class RequestController extends Controller
         ));
     }
 
+    /** No specialist, or one who is off or may not endorse: nobody would ever verify the request (QA-10). */
+    public const NO_SPECIALIST = 'Choose the account specialist from the list.';
+
     /** The checks a filed claim passes, shared by filing and by fixing a returned one. */
     public static function rules(array $types): array
     {
@@ -63,7 +67,7 @@ class RequestController extends Controller
             'dr_date' => 'required|date_format:Y-m-d|before_or_equal:today',
             'issue_type_id' => ['bail', 'required', 'integer', fn ($a, $v, $fail) => ($types[$v]['is_active'] ?? false) || $fail('Pick an issue type from the list.')],
             'pcs_claimed' => 'required|integer|min:1|max:100000',
-            'account_specialist_id' => 'nullable|integer|min:1',
+            'account_specialist_id' => 'required|integer|min:1', // and one who may be: User::ENDORSERS, inside the write
             'notes' => 'nullable|string|max:2000',
         ];
     }
@@ -73,6 +77,7 @@ class RequestController extends Controller
         'order_reference.regex' => 'The order reference is letters then digits, like CRS45500.',
         'dr_no.required' => 'Enter the DR number.',
         'dr_no.regex' => 'A DR number is letters and digits only, like MADBDR0000037690.',
+        'account_specialist_id.required' => self::NO_SPECIALIST,
         'dr_date.required' => 'Pick the delivery date.',
         'dr_date.before_or_equal' => 'The delivery date cannot be in the future.',
         'pcs_claimed.min' => 'Enter at least 1 pc.',
@@ -139,7 +144,7 @@ class RequestController extends Controller
                     pcs_claimed, source, stage, account_specialist_id, notes, created_at, updated_at)
                  select ?, ?, ?, ?, {$holds}, ?, ?, ?, ?, 'customer', 'filed', ?, ?, ?, ? {$from} and not ".self::VOUCHERED.$guard,
                 [$ticket, $customerId, $d['dr'], $d['key'], $d['order'], $d['dr_date'], $d['issue_type_id'], $d['pcs_claimed'],
-                    $d['account_specialist_id'] ?? null, $d['notes'] ?: null, $now, $now, ...$binds, $d['dr'], $d['key'], ...$guardBinds],
+                    $d['account_specialist_id'], $d['notes'] ?: null, $now, $now, ...$binds, $d['dr'], $d['key'], ...$guardBinds],
             );
 
             return $added ? ['id' => (int) DB::getPdo()->lastInsertId(), 'ticket_no' => $ticket, 'stage' => 'filed'] : null;
@@ -199,21 +204,22 @@ class RequestController extends Controller
 
         try {
             // staff know whose delivery it is: their claim holds it at once (QA-07)
-            $row = self::insertRequest([...$data, ...$clean], $customer, DB::escape($clean['key']), 'from (select 1) as one where 1 = 1', [],
+            $row = self::insertRequest([...$data, ...$clean], $customer, DB::escape($clean['key']),
+                User::ENDORSERS.' and u.id = ?', [$data['account_specialist_id']],
                 ['staff', $request->user()->id], ['filed_for' => $customer]);
         } catch (QueryException $e) {
-            // a customer or specialist that is not there (MySQL and SQLite word it differently, so match on the text)
+            // a customer that is not there (MySQL and SQLite word it differently, so match on the text)
             if (! str_contains(strtolower($e->getMessage()), 'foreign key')) {
                 throw $e;
             }
 
-            return $this->refuse('That customer or account specialist no longer exists. Reload the page.');
+            return $this->refuse('That customer no longer exists. Reload the page.');
         }
 
         if ($row === null) {
             $by = self::voucheredBy($clean['dr'], $clean['key']);
 
-            return $this->refuse($by ? "This DR already has a voucher, see {$by}." : 'This DR already has a voucher. Ask an admin.');
+            return $this->refuse($by ? "This DR already has a voucher, see {$by}." : self::NO_SPECIALIST);
         }
         if (array_key_exists('held', $row)) {
             $by = $row['held'] ?? self::heldBy($clean['key'], $customer);

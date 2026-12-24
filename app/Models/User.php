@@ -19,6 +19,13 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
+     * SQL: the people a request may be assigned to, active and allowed to endorse (one row each); add `and u.id = ?` or `and u.email = ?`.
+     * Checked inside the write by filing, Fix and resend (staff and customers) and the RA app (QA-10, QA-11).
+     */
+    public const ENDORSERS = "from users u join role_permissions rp on rp.role_id = u.role_id
+        join permissions pm on pm.id = rp.permission_id where u.is_active = 1 and pm.code = 'requests.endorse'";
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

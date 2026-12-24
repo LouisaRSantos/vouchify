@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Models\VoucherRequest;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * POST /api/ra/requests: the RA app files a returned-breakages claim (docs/rules.md, RA). No session; RaApiKey checks the key.
  * Queries: 3 (customer by email, the request, its event). A repeat is 3 as well (customer, failed insert, read).
  * The request and its event are INSERT ... SELECT, so the customer id, the specialist and the issue type are looked up
- * inside the insert and never cost a query of their own.
+ * inside the insert and never cost a query of their own. An email that is not somebody who may endorse assigns nobody (QA-11).
  */
 class RaRequestController extends Controller
 {
@@ -47,17 +48,18 @@ class RaRequestController extends Controller
         $now = now()->format('Y-m-d H:i:s');
         $ra = trim($data['ra_no']);
         $qty = (int) round((float) $data['qty']);
+        $endorsers = User::ENDORSERS;
 
         // 1: the customer, from Shopify's list (slice 11) when the email is there; else a row from the email alone
         DB::table('customers')->insertOrIgnore(['email' => $email, 'name' => mb_strtoupper($email), 'created_at' => $now, 'updated_at' => $now]);
 
         try {
-            DB::transaction(function () use ($ticket, $dr, $order, $day, $qty, $as, $ra, $now, $email, $data) {
+            DB::transaction(function () use ($ticket, $dr, $order, $day, $qty, $as, $endorsers, $ra, $now, $email, $data) {
                 // 2: the request
                 DB::insert(
                     "insert into voucher_requests (ticket_no, ra_no, customer_id, dr_no, shopify_order_name, dr_date, issue_type_id, pcs_claimed, source, stage, account_specialist_id, created_at, updated_at)
                      select ?, ?, c.id, ?, ?, ?, (select id from issue_types where code = 'returned_breakages'), ?, 'ra', 'filed',
-                            (select id from users where email = ? and is_active = 1), ?, ?
+                            (select u.id {$endorsers} and u.email = ?), ?, ?
                      from customers c where c.email = ?",
                     [$ticket, $ra, $dr, $order, $day, $qty, $as, $now, $now, $email],
                 );

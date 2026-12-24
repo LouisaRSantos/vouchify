@@ -135,7 +135,9 @@ Alpine.data('filing', (opt = {}) => ({
         this.ticket = r.ticket;
         this.remarks = r.remarks ?? '';
         this.ownDr = r.dr;
-        this.f = { order: r.order ?? '', dr: r.dr, date: r.delivered, pcs: r.pcs, name: r.customer ?? '', email: r.email, issue: r.issue_id, as: r.specialist_id ?? '', notes: r.notes ?? '' };
+        // a specialist who is off the list since is chosen again (the server refuses them)
+        const as = this.opts.specialists.some((s) => s.id === r.specialist_id) ? r.specialist_id : '';
+        this.f = { order: r.order ?? '', dr: r.dr, date: r.delivered, pcs: r.pcs, name: r.customer ?? '', email: r.email, issue: r.issue_id, as, notes: r.notes ?? '' };
         if (!this.mine) this.picked = { id: null, name: r.customer, email: r.email, store_code: null }; // already a customer; found again by email when sent
     },
 
@@ -405,6 +407,7 @@ Alpine.data('filing', (opt = {}) => ({
                 return scrollTo(0, 0);
             }
         } else if (!this.addNew && !this.picked) return (this.err = 'Pick the customer from the list, or add a new one.');
+        else if (!this.f.as) return (this.err = 'Choose the account specialist from the list.'); // before a new customer is saved
         if (this.noProof) return (this.err = 'Add at least one photo or PDF as proof.');
         this.busy = true;
         this.err = '';

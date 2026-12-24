@@ -127,6 +127,18 @@ class RaRequestTest extends TestCase
         $this->assertSame(1, Customer::count());
     }
 
+    /** QA-11: like an unknown email, one of somebody who cannot verify leaves it to every account specialist. */
+    public function test_an_email_of_somebody_who_cannot_verify_assigns_nobody(): void
+    {
+        $off = $this->staff('account_specialist');
+        $off->forceFill(['is_active' => false])->save();
+        foreach ([$this->staff('logistics')->email, $off->email, 'nobody@example.com'] as $i => $email) {
+            $r = $this->ra(['ra_no' => "RA-30{$i}", 'dr_no' => "MADBDR000003800{$i}", 'account_specialist_email' => $email]);
+            $this->assertNull($r->account_specialist_id, $email);
+        }
+        $this->assertSame(3, $this->acting($this->staff('account_specialist'))->getJson('/api/requests')->json('total'));
+    }
+
     public function test_the_same_ra_number_or_the_same_order_and_dr_again_creates_nothing(): void
     {
         $this->send($this->body())->assertCreated();

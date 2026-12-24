@@ -102,6 +102,10 @@ Business rules, one place each. Tables, columns, the stage table, background job
   refuses an UPDATE that reads its own table. An RA request has no `customer_dr`, so for it only the DR as written counts; the voucher job
   settles the rest (Vouchers).
 - Staff file requests for a customer with `requests.add` (Admin and Account Specialist by default; code checks the permission, never the role).
+- **Who may be the account specialist** (QA-10, QA-11, user's decision 2026-12-24): an active person who can endorse (`requests.endorse`), one rule,
+  `User::ENDORSERS`, checked inside the write. Filing and Fix and resend must name one, by staff and customers alike: "Choose the account specialist
+  from the list." The RA app's email assigns only such a person. An RA request is the only one that may have nobody. A returned request whose
+  specialist has left opens with the choice empty.
 - **A customer files their own** (slice 33, user's decisions 2026-12-23): `/file` (the Customer role's `requests.add`) posts to `POST /api/my/requests`.
   The customer is always the signed-in one (a `customer_id` in the body is ignored); name and email are shown, not typed. Required: order reference,
   DR number, delivery date, pcs, issue type and **account specialist**; notes only for "Others"; at least one photo or PDF (the form checks it, see
@@ -154,7 +158,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `Authorization: Bearer <RA_API_KEY>` (`config/ra.php`, empty key = endpoint off, 503) and `{ra_no, order_reference, dr_no, delivery_date
   (Y-m-d or m/d/Y), qty, email, account_specialist_email?, customer_no?}`. The issue type is always Returned breakages (RA cannot send
   another). The customer is the row with that email (the Shopify list, slice 11), or a new row named by the email until the nightly
-  refresh. A known active AS email assigns it; none or unknown leaves it unassigned and every AS sees it. `customer_no` is only kept in the
+  refresh. The email of somebody who may be the account specialist (above) assigns it; none or any other leaves it unassigned and every AS sees it. `customer_no` is only kept in the
   event until slice 15 maps BOS codes. Stage `filed`, `source = ra`, ticket `RTV-<order>-<DR>-RA` (so a customer's claim on the same DR keeps
   its own ticket). The same `ra_no`, or the same order and DR, again changes nothing and answers 200 with the ticket. 3 queries, no session.
   BOS checks it, but it is **never auto-approved**: the AS approves it alone (`requests.approve`, from `filed`, amount prefilled from BOS)

@@ -153,6 +153,25 @@ class RequestFixTest extends TestCase
         $this->assertSame(['returned', 10, 0], [$ra->refresh()->stage, $ra->pcs_claimed, RequestEvent::count()]);
     }
 
+    /** QA-10: the specialist it had may have left since; the fix then names another. */
+    public function test_a_fix_needs_a_specialist_who_can_verify(): void
+    {
+        $admin = $this->staff('admin');
+        $left = $this->staff('account_specialist');
+        $left->forceFill(['is_active' => false])->save();
+        $r = $this->returned($left);
+
+        foreach ([[null, 1], [$left->id, 3], [$this->staff('logistics')->id, 3]] as [$id, $queries]) {
+            $this->fix($admin, $r, $this->body($r, ['account_specialist_id' => $id]), $queries)->assertUnprocessable()
+                ->assertJsonPath('message', 'Choose the account specialist from the list.');
+        }
+        $this->assertSame(['returned', 0], [$r->refresh()->stage, RequestEvent::count()]);
+
+        $new = $this->staff('account_specialist');
+        $this->fix($admin, $r, $this->body($r, ['account_specialist_id' => $new->id]))->assertOk();
+        $this->assertSame(['filed', $new->id], [$r->refresh()->stage, $r->account_specialist_id]);
+    }
+
     /** QA-09: once approved it would wait for a voucher that is never made. */
     public function test_an_imported_request_is_never_fixed(): void
     {

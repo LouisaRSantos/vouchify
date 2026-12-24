@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\IssueType;
 use App\Models\RequestEvent;
+use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,10 +24,6 @@ use Illuminate\Support\Facades\DB;
  */
 class MyFileController extends Controller
 {
-    /** The account specialist ? is on and may endorse: the row exists only then (one row per person, one role each). */
-    private const ENDORSER = "from users u join role_permissions rp on rp.role_id = u.role_id
-        join permissions pm on pm.id = rp.permission_id where u.id = ? and u.is_active = 1 and pm.code = 'requests.endorse'";
-
     public function options(Request $request): JsonResponse
     {
         $me = $request->user();
@@ -50,13 +47,12 @@ class MyFileController extends Controller
         ]);
     }
 
-    /** The filing checks, with the customer taken from the sign-in and the account specialist required. */
+    /** The filing checks, with the customer taken from the sign-in. */
     private function check(Request $request): array|JsonResponse
     {
         $types = array_column(IssueType::cached(), null, 'id');
         $rules = RequestController::rules($types);
         unset($rules['customer_id']);
-        $rules['account_specialist_id'] = 'required|integer|min:1';
         $data = $request->validate($rules, [...RequestController::MESSAGES, 'account_specialist_id.required' => 'Choose your account specialist.']);
 
         $clean = RequestController::normalize($data, $types);
@@ -71,7 +67,7 @@ class MyFileController extends Controller
             return $d;
         }
         $me = $request->user();
-        $row = RequestController::insertRequest($d, $me->id, self::holds($me, $d), self::ENDORSER, [$d['account_specialist_id']], ['customer', $me->id]);
+        $row = RequestController::insertRequest($d, $me->id, self::holds($me, $d), User::ENDORSERS.' and u.id = ?', [$d['account_specialist_id']], ['customer', $me->id]);
 
         if ($row === null) {
             return $this->refuse(DB::selectOne('select '.RequestController::VOUCHERED.' as v', [$d['dr'], $d['key']])->v
@@ -122,7 +118,7 @@ class MyFileController extends Controller
                 $done = DB::table('voucher_requests')
                     ->where('id', $id)->where('customer_id', $me)->where('stage', 'returned')->whereNull('deleted_at')
                     ->whereNotIn('source', ['import', 'ra']) // only what the customer filed (QA-06)
-                    ->whereRaw('exists (select 1 '.self::ENDORSER.')', [$fields['account_specialist_id']])
+                    ->whereRaw('exists (select 1 '.User::ENDORSERS.' and u.id = ?)', [$fields['account_specialist_id']])
                     ->whereRaw('not '.RequestController::VOUCHERED, [$d['dr'], $d['key']])
                     ->whereRaw(self::HOLDER.' is null', [$d['key'], $id])
                     ->update([...$fields, 'customer_dr' => DB::raw($holds), 'stage' => 'filed', 'remarks' => null, 'endorsed_by' => null, 'endorsed_at' => null,
