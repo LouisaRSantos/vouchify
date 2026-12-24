@@ -38,7 +38,7 @@ Schedule::job(new SendRequestEmails)->name('send-request-emails')->everyMinute()
 // Staff invites and password-reset links (docs/rules.md, Users): mails the link for people an admin invited, inline like the line above.
 Schedule::job(new SendInvites)->name('send-invites')->everyMinute()->withoutOverlapping(10);
 
-// Usage sync (docs/shopify.md, Used or not): reads which active codes were used. Only reads Shopify; 500 codes a run at most.
+// Usage sync (docs/shopify.md, Used or not): reads which active codes were used, all of them every hour. Only reads Shopify; 5 minutes a run at most.
 Schedule::job(new SyncVoucherUsage)->name('sync-voucher-usage')->hourly()->withoutOverlapping(10);
 
 // Customer list (docs/rules.md, Customers): copies new and changed Shopify customers. Only reads Shopify.

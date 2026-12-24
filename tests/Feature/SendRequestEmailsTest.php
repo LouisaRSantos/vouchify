@@ -159,7 +159,7 @@ class SendRequestEmailsTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    public function test_a_failed_send_is_kept_retried_after_15_minutes_and_stops_after_5_attempts(): void
+    public function test_a_failed_send_is_kept_and_retried_after_15_minutes_then_every_hour_for_7_days(): void
     {
         $req = $this->request();
         RequestEvent::record($req->id, 'filed', 'staff', 1);
@@ -177,11 +177,103 @@ class SendRequestEmailsTest extends TestCase
         $this->run_(); // too soon
         $this->assertSame(1, DB::table('request_emails')->first()->attempts);
 
-        for ($n = 0; $n < 5; $n++) { // 5 more passes, 16 minutes apart: the 5th attempt is the last
-            Carbon::setTestNow(now()->addMinutes(16));
+        $tries = function (int $passes, int $minutes) {
+            for ($n = 0; $n < $passes; $n++) {
+                Carbon::setTestNow(now()->addMinutes($minutes));
+                $this->run_();
+            }
+
+            return DB::table('request_emails')->first()->attempts;
+        };
+        $this->assertSame(5, $tries(4, 16)); // the 5 quick tries
+        $this->assertSame(5, $tries(3, 16)); // then not before an hour has passed
+        $this->assertSame(6, $tries(1, 16));
+        $this->assertSame(16, $tries(10, 61));
+        Carbon::setTestNow('2026-12-28 08:00:00'); // day 7
+        $this->assertSame(17, $tries(1, 1));
+        $this->assertSame(17, $tries(3, 61)); // over 7 days old: it stops
+    }
+
+    /** QA-17: 5 tries in an hour were all there was, so an outage of 2 hours lost the mail for good. */
+    public function test_a_mail_outage_of_3_hours_loses_nothing(): void
+    {
+        $iss = $this->request('issued');
+        $this->voucher($iss);
+        RequestEvent::record($iss->id, 'code_created', 'system');
+        $broken = true;
+        $sent = 0;
+        Mail::shouldReceive('to')->andReturnUsing(function () use (&$broken, &$sent) {
+            throw_if($broken, new \RuntimeException('Connection refused'));
+            $sent++;
+
+            return new class
+            {
+                public function send($mail): void {}
+            };
+        });
+
+        for ($minute = 0; $minute < 180; $minute++) {
             $this->run_();
+            Carbon::setTestNow(now()->addMinute());
         }
-        $this->assertSame(5, DB::table('request_emails')->first()->attempts);
+        $this->assertSame(0, $sent);
+
+        $broken = false;
+        for ($minute = 0; $minute < 61; $minute++) {
+            $this->run_();
+            Carbon::setTestNow(now()->addMinute());
+        }
+        $this->assertSame(1, $sent);
+        $this->assertNotNull(Voucher::first()->emailed_at);
+    }
+
+    public function test_a_voucher_mail_goes_before_the_others_that_waited_longer(): void
+    {
+        for ($i = 1; $i <= 15; $i++) {
+            RequestEvent::record($this->request(dr: 'MADBDR'.str_pad((string) $i, 10, '0', STR_PAD_LEFT))->id, 'filed', 'staff', 1);
+        }
+        $iss = $this->request('issued');
+        $this->voucher($iss);
+        RequestEvent::record($iss->id, 'code_created', 'system');
+
+        $this->run_();
+
+        Mail::assertSent(RequestMail::class, 10);
+        $this->assertNotNull(Voucher::first()->emailed_at);
+    }
+
+    /** The hosting refuses mail above 250 an hour; a refused mail would only be tried again and again. */
+    public function test_at_most_200_mails_leave_in_an_hour(): void
+    {
+        $old = $this->request('issued', dr: 'MADBDR0000000099');
+        DB::table('request_events')->insert(array_fill(0, 195, ['request_id' => $old->id, 'actor_type' => 'system', 'action' => 'emailed', 'created_at' => now()]));
+        DB::table('request_emails')->insert(DB::table('request_events')->pluck('id')->map(fn ($id) => ['event_id' => $id, 'attempts' => 1, 'sent_at' => now()->subMinutes(30), 'created_at' => now(), 'updated_at' => now()])->all());
+        for ($i = 1; $i <= 9; $i++) {
+            RequestEvent::record($this->request(dr: "MADBDR000000000{$i}")->id, 'filed', 'staff', 1);
+        }
+
+        $this->run_();
+        $this->run_();
+        Mail::assertSent(RequestMail::class, 5);
+
+        Carbon::setTestNow(now()->addMinutes(31)); // the 195 are over an hour old now
+        $this->run_();
+        Mail::assertSent(RequestMail::class, 9);
+    }
+
+    public function test_a_mail_that_is_no_longer_true_is_not_sent(): void
+    {
+        $fixed = $this->request('filed'); // was returned, and the customer has fixed it since
+        RequestEvent::record($fixed->id, 'returned', 'staff', 1, 'filed', 'returned', 'Add a photo');
+        $reopened = $this->request('filed', dr: 'MADBDR0000000005');
+        RequestEvent::record($reopened->id, 'rejected', 'staff', 1, 'filed', 'rejected', 'Wrong DR');
+        $used = $this->request('used', dr: 'MADBDR0000000006');
+        DB::table('vouchers')->where('id', $this->voucher($used))->update(['status' => 'used']);
+        RequestEvent::record($used->id, 'code_created', 'system');
+
+        $this->run_();
+
+        Mail::assertNothingSent();
     }
 
     public function test_a_failed_send_that_works_later_is_stamped(): void
@@ -230,8 +322,8 @@ class SendRequestEmailsTest extends TestCase
         $this->voucher($iss);
         RequestEvent::record($iss->id, 'code_created', 'system');
 
-        // 1 find, 1 cold issue-type list (cached afterwards), received: write + event, voucher: write + voucher update + event,
+        // 1 find, 1 count of the last hour, 1 cold issue-type list (cached afterwards), received: write + event, voucher: write + voucher update + event,
         // and 1 api_logs row per mail (slice 24a)
-        $this->assertMaxQueries(9, fn () => $this->run_());
+        $this->assertMaxQueries(10, fn () => $this->run_());
     }
 }

@@ -163,16 +163,29 @@ class Shopify
         return $out;
     }
 
-    /** The name (for example #12345) of the newest order that used the code, null when none is found yet. */
-    public function orderNameByCode(string $code): ?string
+    /**
+     * The name (for example #12345) of the newest order that used each code, for up to 25 codes in one read. A code with no order yet is left out.
+     *
+     * @param  list<string>  $codes
+     * @return array<string, string> code => order name
+     */
+    public function orderNamesByCodes(array $codes): array
     {
-        $nodes = $this->graphql(
-            'query($q: String!) { orders(first: 1, sortKey: CREATED_AT, reverse: true, query: $q) { nodes { name } } }',
-            ['q' => 'discount_code:"'.addcslashes($code, '"\\').'"'],
-            'Find order of a code',
-        )['orders']['nodes'] ?? [];
+        $vars = $asks = [];
+        foreach (array_values($codes) as $i => $code) {
+            $vars["q{$i}"] = 'discount_code:"'.addcslashes($code, '"\\').'"';
+            $asks[] = "o{$i}: orders(first: 1, sortKey: CREATED_AT, reverse: true, query: \$q{$i}) { nodes { name } }";
+        }
+        $data = $this->graphql('query('.implode(', ', array_map(fn ($v) => "\${$v}: String!", array_keys($vars))).') { '.implode(' ', $asks).' }', $vars, 'Find orders of codes');
 
-        return $nodes[0]['name'] ?? null;
+        $out = [];
+        foreach (array_values($codes) as $i => $code) {
+            if ($name = $data["o{$i}"]['nodes'][0]['name'] ?? null) {
+                $out[$code] = $name;
+            }
+        }
+
+        return $out;
     }
 
     /**

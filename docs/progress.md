@@ -541,6 +541,12 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
   Slower: "All" in either log 0.4 to 0.5 s, a search in Audit logs 0.3 s (all time: up to 3 s), a search in API logs 0.9 s. QA-15: sign-in is 0.34 s since
   QA-08; a screen shows its data in 0.45 to 1.1 s on the local one-request-at-a-time server (the first Dashboard after a start 2 s); measure again on
   staging. 815 tests pass, pint passes; of `tests/Qa` only qa10 (QA-20) still fails. Found on the way: QA-30.
+- [x] QA fixes 9a (done 2026-12-24, user's OK on the plan; QA-16, QA-17): the usage sync checks every active code every hour, and a mail outage loses no
+  mail (`docs/rules.md`, Vouchers and Customer emails). The plan's finding: 5 tries 15 minutes apart gave up after an hour, not 2 days. No migration.
+  823 tests pass, pint passes; of `tests/Qa` only qa10 (QA-20) still fails. Sandbox (MySQL, 9 times today's data, Shopify and mail faked): 100 codes cost
+  0.3 s besides Shopify's answer, finding the mails 0.35 s. **Before customers sign in, let the first check finish** (none of the 5,285 old vouchers
+  was ever checked; about 2 to 3 runs): the Dashboard will show them all as used on that day. One old code was read in the live store with the user's OK: `RTV69DED169`
+  is worth ₱29.32 there and is used, so the ₱287,208 is only in Vouchify's copy of the sheet.
 - [x] Privacy policy (done 2026-12-24, user's request between slices and OK on the plan; **Next** unchanged): `/privacy`, a public static page (0 queries, 29 to 100 ms
   in a sandbox) in the sign-in page's look (`docs/design.md`, Privacy policy), linked from the sign-in card and the account menu. Company: Bounty Plus, Inc.; contact: the BIU
   team, biu@bounty.com.ph. `PrivacyPageTest` (3). 812 tests pass, pint passes. Checked in headless Edge, desktop and phone. **Before production:** the Data Protection Officer or a

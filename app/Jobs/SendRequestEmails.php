@@ -16,20 +16,30 @@ use Throwable;
  *   filed -> received, returned -> returned, rejected -> rejected, code_created -> voucher (code and amount),
  *   email_resent -> voucher again (a person asked for it; allowed for imported requests too, only while the voucher is active).
  * One request_emails row per event (unique event_id) means an event is mailed once. A failure keeps the error and is
- * tried again after RETRY_MINUTES, up to MAX_ATTEMPTS. Events older than WINDOW_DAYS are never mailed (old data).
+ * tried again after RETRY_MINUTES, and after MAX_ATTEMPTS every LATER_MINUTES until the event is RETRY_DAYS old, so an outage
+ * loses no mail (QA-17). An event never tried is not mailed once it is WINDOW_DAYS old (old data).
+ * Voucher mails go first, then what was never tried, then the oldest. A mail that came too late to be true is not sent: a returned
+ * or rejected request that has moved on, a voucher already used.
+ * At most PER_HOUR an hour: the hosting refuses mail above 250 (docs/rules.md), and password codes and invites need room too.
  *
- * Queries, per run: 1 to find the work (none = nothing else); then per mail 1 request_emails write, 1 `emailed` event,
- * and for the voucher mail 1 vouchers update.
+ * Queries, per run: 1 to find the work (none = nothing else), 1 to count the last hour; then per mail 1 request_emails write,
+ * 1 `emailed` event, and for the voucher mail 1 vouchers update.
  */
 class SendRequestEmails
 {
     public const PER_RUN = 10;
 
+    public const PER_HOUR = 200;
+
     public const MAX_ATTEMPTS = 5;
 
     public const RETRY_MINUTES = 15;
 
+    public const LATER_MINUTES = 60;
+
     public const WINDOW_DAYS = 2;
+
+    public const RETRY_DAYS = 7;
 
     /** event action => email kind */
     private const KINDS = ['filed' => 'received', 'returned' => 'returned', 'rejected' => 'rejected', 'code_created' => 'voucher', 'email_resent' => 'voucher'];
@@ -44,21 +54,30 @@ class SendRequestEmails
             ->leftJoin('vouchers as v', 'v.request_id', '=', 'r.id')
             ->leftJoin('request_emails as m', 'm.event_id', '=', 'e.id')
             ->whereIn('e.action', array_keys(self::KINDS))
-            ->where('e.created_at', '>=', $now->copy()->subDays(self::WINDOW_DAYS))
+            ->where('e.created_at', '>=', $now->copy()->subDays(self::RETRY_DAYS))
             ->whereNull('r.deleted_at')
             ->where(fn ($q) => $q->where('r.source', '!=', 'import')->orWhere('e.action', 'email_resent')) // the sheet import must never mail anyone, but a person's Resend is asked for
             ->where(fn ($q) => $q->where('e.action', '!=', 'email_resent')->orWhere('v.status', 'active')) // a used code is not sent again
+            ->where(fn ($q) => $q->where('e.action', '!=', 'code_created')->orWhereNull('v.status')->orWhere('v.status', '!=', 'used'))
+            ->where(fn ($q) => $q->whereNotIn('e.action', ['returned', 'rejected'])->orWhereColumn('r.stage', 'e.action')) // the action and the stage have the same name
             ->where(fn ($q) => $q->where('e.action', '!=', 'filed')->orWhere('r.source', 'customer')) // an RA request was not filed by the customer
-            ->where(fn ($q) => $q->whereNull('m.id')
-                ->orWhere(fn ($q) => $q->whereNull('m.sent_at')
-                    ->where('m.attempts', '<', self::MAX_ATTEMPTS)
-                    ->where('m.updated_at', '<=', $now->copy()->subMinutes(self::RETRY_MINUTES))))
+            ->where(fn ($q) => $q
+                ->where(fn ($q) => $q->whereNull('m.id')->where('e.created_at', '>=', $now->copy()->subDays(self::WINDOW_DAYS)))
+                ->orWhere(fn ($q) => $q->whereNull('m.sent_at')->where('m.updated_at', '<=', $now->copy()->subMinutes(self::RETRY_MINUTES))
+                    ->where(fn ($q) => $q->where('m.attempts', '<', self::MAX_ATTEMPTS)->orWhere('m.updated_at', '<=', $now->copy()->subMinutes(self::LATER_MINUTES)))))
+            ->orderByRaw("case when e.action in ('code_created', 'email_resent') then 0 else 1 end")
+            ->orderByRaw('case when m.id is null then 0 else 1 end')
             ->orderBy('e.id')
             ->limit(self::PER_RUN)
             ->get(['e.id as event_id', 'e.request_id', 'e.action', 'e.note', 'r.ticket_no', 'r.dr_no', 'r.pcs_claimed', 'r.issue_type_id',
                 'c.email', 'c.name', 'v.id as voucher_id', 'v.code', 'v.amount', 'm.id as mail_id']);
 
-        foreach ($work as $row) {
+        if ($work->isEmpty()) {
+            return;
+        }
+        $left = self::PER_HOUR - DB::table('request_emails')->where('sent_at', '>', $now->copy()->subHour())->count();
+
+        foreach ($work->take(max(0, $left)) as $row) {
             $kind = self::KINDS[$row->action];
             try {
                 if ($kind === 'voucher' && ($row->code === null || $row->amount === null)) {

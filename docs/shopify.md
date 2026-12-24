@@ -27,6 +27,9 @@ no end date.
 - Always check `userErrors`. A non-empty list is a failure: log it, mark the voucher failed.
 - API 2026-10 takes the customer lock as `context.customers.add` (the old `customerSelection` is gone).
 - Look a code up with `codeDiscountNodeByCode` (exact). The `code:` search filter of `codeDiscountNodes` is ignored.
+- What an existing code is worth and whose it is (one old code read live 2026-12-24): on `... on DiscountCodeBasic`, `asyncUsageCount`,
+  `context { ... on DiscountCustomers { customers { id } } }` and `customerGets { value { ... on DiscountAmount { amount { amount } } } }`. Cost 6 points.
+  The store's bucket holds 2,000 points and gives back 100 a second.
 - Customer IDs: copy them as text. Never retype them. `customers.shopify_customer_id` holds the digits only
   (`9929405431999`); the `gid://shopify/Customer/` prefix is added when calling Shopify.
 
@@ -35,7 +38,7 @@ A used-up code stays `status: ACTIVE`. Decide by `asyncUsageCount`:
 0 = usable, 1 or more = used. It can lag a little, so the hourly sync is fine.
 Read many at once with `nodes(ids: [...])` (up to 100, `... on DiscountCodeNode { codeDiscount { ... on DiscountCodeBasic
 { asyncUsageCount } } }`, checked live 2026-12-21). An unknown id comes back `null`. The order that used a code comes from
-`orders(query: "discount_code:CODE")`; with `read_all_orders` every order is searchable.
+`orders(query: "discount_code:CODE")`, up to 25 codes in one call under aliases (`o0: orders(...)`); with `read_all_orders` every order is searchable.
 
 ## Customers
 Read with `customers(first: 250, sortKey: UPDATED_AT, query: "updated_at:>='...'")` and the `pageInfo` cursor (`Shopify::customersPage`).

@@ -252,7 +252,9 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Customers never see the code in Vouchify until the voucher is `active` (the email, slice 8).
 - Known gaps (user's decision): no dashboard alert for failed vouchers, and no button to retry by hand after 5 attempts.
 - Usage (slice 9, user's decisions 2026-12-21): job `SyncVoucherUsage` (scheduler, every hour, reads only) asks Shopify for the
-  usage of the `active` vouchers, oldest `checked_at` first, 100 codes a call, at most 5 calls a run. A code with
+  usage of **every** `active` voucher, oldest `checked_at` first, 100 codes a call, 2 seconds apart (QA-16, user's OK 2026-12-24). It starts
+  no new call after 5 minutes (45 seconds when an admin pressed Run now: a queue worker stops a job after 60); the rest go first next hour.
+  Orders of used codes are looked up 25 at a time. A code with
   `asyncUsageCount` of 1 or more makes the voucher `used` (`used_at`, and `used_order_name` when the newest order that used
   the code is found; best effort, Shopify only shows recent orders) and the request `issued` -> `used`, with a `code_used`
   event. A code Shopify no longer knows stays `active` with the error saved. A Shopify failure changes nothing; the next hour
@@ -275,8 +277,12 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Job `SendRequestEmails` (scheduler, every minute, at most 10 a run) reads `request_events` and mails the customer: `filed` -> received
   (customer-filed only), `returned` -> returned (the remarks), `rejected` -> rejected (the reason), `code_created` -> voucher (code and
   amount). Approval alone sends nothing: the voucher email follows within a minute. Endorse, send back, fix, reopen send nothing.
-- No controller sends mail. `request_emails` (unique `event_id`) means an event is mailed once. A failure keeps the error, retries after
-  15 minutes, up to 5 attempts. Events older than 2 days and `source = import` requests are never mailed (the sheet import must not mail anyone).
+- No controller sends mail. `request_emails` (unique `event_id`) means an event is mailed once. A failure keeps the error and is tried again after
+  15 minutes, and after 5 tries every hour until the event is 7 days old, so a mail outage loses nothing (QA-17, user's OK 2026-12-24).
+  An event never tried is not mailed after 2 days, and `source = import` requests are never mailed (the sheet import must not mail anyone).
+- Voucher mails go first, then what was never tried. A late mail that is no longer true is not sent: a returned or rejected request that has moved
+  on since, a voucher already used. At most 200 an hour: InMotion's shared plans refuse mail above 250 an hour, and password codes and invites,
+  which this count leaves out, need room too.
   The voucher mail sets `vouchers.emailed_at`; every send writes an `emailed` event.
 - From `MAIL_FROM_ADDRESS` (cPanel mailbox). Short and direct: instructions only where needed (reply to this email). Never says BOS or ERP.
   The hero image per kind (`resources/mail/hero-*.png`, source `hero-source.html`) is embedded in the message, so no public address is needed.

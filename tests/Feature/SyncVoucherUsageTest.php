@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
 /** Tests never reach Shopify: every call is faked, and a stray call fails the test (docs/shopify.md). */
@@ -33,6 +34,7 @@ class SyncVoucherUsageTest extends TestCase
         Carbon::setTestNow('2026-12-21 09:00:00');
         config(['services.shopify' => ['shop' => 'test-shop', 'client_id' => 'id', 'client_secret' => 'secret', 'api_version' => '2026-10']]);
         Http::preventStrayRequests();
+        Sleep::fake();
     }
 
     protected function tearDown(): void
@@ -41,10 +43,13 @@ class SyncVoucherUsageTest extends TestCase
         parent::tearDown();
     }
 
-    /** @param array<string, int> $usage node id => usage count; an id left out is a code Shopify does not know */
-    private function fakeShopify(array $usage, ?string $order = '#9001', bool $fail = false): void
+    /**
+     * @param  array<string, int>  $usage  node id => usage count; an id left out is a code Shopify does not know
+     * @param  string|null  $order  the order that used every code; `{code}` in it becomes the code that was asked for
+     */
+    private function fakeShopify(array $usage, ?string $order = '#9001', bool $fail = false, bool $failOrders = false): void
     {
-        Http::fake(function (Request $req) use ($usage, $order, $fail) {
+        Http::fake(function (Request $req) use ($usage, $order, $fail, $failOrders) {
             if (str_contains($req->url(), 'oauth/access_token')) {
                 return Http::response(['access_token' => 'tok']);
             }
@@ -64,7 +69,17 @@ class SyncVoucherUsageTest extends TestCase
                 return Http::response(['data' => ['nodes' => $nodes]]);
             }
 
-            return Http::response(['data' => ['orders' => ['nodes' => $order ? [['name' => $order]] : []]]]);
+            if ($failOrders) {
+                return Http::response([], 500);
+            }
+
+            // q0, q1... are asked as o0, o1...: `discount_code:"MAD000001"`
+            $answer = [];
+            foreach ($req->data()['variables'] as $k => $v) {
+                $answer['o'.substr($k, 1)] = ['nodes' => $order ? [['name' => str_replace('{code}', substr($v, 15, -1), $order)]] : []];
+            }
+
+            return Http::response(['data' => $answer]);
         });
     }
 
@@ -85,9 +100,9 @@ class SyncVoucherUsageTest extends TestCase
         ]);
     }
 
-    private function sync(): void
+    private function sync(int $seconds = SyncVoucherUsage::SECONDS): void
     {
-        app()->call([new SyncVoucherUsage, 'handle']);
+        app()->call([new SyncVoucherUsage($seconds), 'handle']);
     }
 
     public function test_a_used_code_marks_the_voucher_and_moves_the_request(): void
@@ -208,5 +223,67 @@ class SyncVoucherUsageTest extends TestCase
 
         $this->assertCount(2, $this->calls); // 105 codes: 100 + 5
         $this->assertSame(105, SyncRun::where('type', 'shopify_usage')->first()->counts['checked']);
+        Sleep::assertSleptTimes(1); // a pause between two calls, none before the first
+    }
+
+    /** QA-16: a run used to stop at 500 codes, so with 5,000 a used code showed as Ready for about 10 hours. */
+    public function test_one_run_checks_every_active_code(): void
+    {
+        for ($i = 0; $i < 620; $i++) {
+            $this->issued();
+        }
+        $last = Voucher::orderByDesc('id')->first();
+        $this->fakeShopify([$last->shopify_discount_id => 1]);
+
+        $this->sync();
+
+        $this->assertSame('used', $last->fresh()->status);
+        $this->assertSame(0, Voucher::whereNull('checked_at')->count());
+    }
+
+    public function test_a_run_whose_time_is_up_stops_and_the_next_one_starts_with_the_rest(): void
+    {
+        for ($i = 0; $i < 105; $i++) {
+            $this->issued();
+        }
+        $this->fakeShopify(Voucher::pluck('shopify_discount_id')->mapWithKeys(fn ($id) => [$id => 0])->all());
+
+        $this->sync(seconds: 0); // one call is always made
+
+        $this->assertCount(1, $this->calls);
+        $this->assertSame(range(101, 105), Voucher::whereNull('checked_at')->orderBy('id')->pluck('id')->all());
+        $this->assertSame(['done', 100], [SyncRun::first()->status, SyncRun::first()->counts['checked']]);
+
+        Carbon::setTestNow(now()->addHour());
+        $this->sync(seconds: 0);
+
+        $this->assertSame(0, Voucher::whereNull('checked_at')->count());
+    }
+
+    public function test_the_orders_of_used_codes_are_asked_25_at_a_time_and_each_code_gets_its_own(): void
+    {
+        for ($i = 0; $i < 30; $i++) {
+            $this->issued();
+        }
+        $this->fakeShopify(Voucher::pluck('shopify_discount_id')->mapWithKeys(fn ($id) => [$id => 1])->all(), order: '#{code}');
+
+        $this->sync();
+
+        $this->assertCount(3, $this->calls); // the usage, then 25 + 5
+        foreach (Voucher::all() as $v) {
+            $this->assertSame(['used', '#'.$v->code], [$v->status, $v->used_order_name]);
+        }
+        $this->assertSame(30, RequestEvent::where('action', 'code_used')->count());
+    }
+
+    public function test_a_failed_order_lookup_does_not_hold_back_the_used_mark(): void
+    {
+        $v = $this->issued();
+        $this->fakeShopify([$v->shopify_discount_id => 1], failOrders: true);
+
+        $this->sync();
+
+        $this->assertSame(['used', null], [$v->fresh()->status, $v->fresh()->used_order_name]);
+        $this->assertSame('done', SyncRun::first()->status);
     }
 }

@@ -32,8 +32,13 @@ class RunJobNow implements ShouldQueue
 
     public function handle(): void
     {
-        // a person asked: the order sync and the delivery check skip their waits (never their off switch)
-        $job = in_array($this->key, ['orders', 'drs'], true) ? new (self::JOBS[$this->key])(force: true) : new (self::JOBS[$this->key]);
+        $job = match ($this->key) {
+            // a person asked: the order sync and the delivery check skip their waits (never their off switch)
+            'orders', 'drs' => new (self::JOBS[$this->key])(force: true),
+            // a queue worker stops a job after 60 seconds: this one ends itself before that, and the hourly run does the rest
+            'usage' => new SyncVoucherUsage(seconds: 45),
+            default => new (self::JOBS[$this->key]),
+        };
         app()->call([$job, 'handle']);
     }
 }
