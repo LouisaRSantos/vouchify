@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Http\Controllers\MyFileController;
 use App\Models\CustomerBosCode;
 use App\Models\RequestEvent;
 use App\Models\RequestLine;
@@ -63,7 +64,7 @@ class CheckDrInErp
                         ->whereExists(fn ($e) => $e->select(DB::raw(1))->from('customer_bos_codes as b')
                             ->whereColumn('b.customer_id', 'voucher_requests.customer_id')->whereColumn('b.bos_cust_no', 'voucher_requests.bos_cust_no')
                             ->whereNotNull('b.confirmed_at'))))
-                ->select('id', 'customer_id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'bos_code_status', 'erp_checked_at', 'pcs_erp', 'amount_computed', 'endorsed_by', 'source', 'updated_at')
+                ->select('id', 'customer_id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'bos_code_status', 'erp_checked_at', 'pcs_erp', 'amount_computed', 'endorsed_by', 'source', 'created_at', 'updated_at')
                 ->chunkById(self::CHUNK, function (Collection $chunk) use (&$run, &$counts, $recheck, $cap, $limit, $now) {
                     $run ??= SyncRun::create(['type' => $recheck ? 'erp_recheck' : 'erp_check', 'status' => 'running', 'started_at' => $now]);
                     $this->check($chunk, $cap, $limit, $now, $counts);
@@ -139,8 +140,12 @@ class CheckDrInErp
             $rows = $bos->get(strtoupper($req->dr_no), collect());
 
             // Matches BOS (an RA request never: its AS approves it, docs/rules.md), nobody has endorsed it yet, and it is within the limit: the system approves it.
-            $auto = $r['status'] === 'ok' && $codeStatus === 'confirmed' && $req->source !== 'ra' && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
+            $match = $r['status'] === 'ok' && $codeStatus === 'confirmed' && $req->source !== 'ra' && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
                 && bccomp($r['amount'], $limit, 2) <= 0;
+            // The customer types the date, so the 180 days (QA-24) are held against BOS's here, as they were on the day it was filed: a person looks at an older one.
+            $received = $rows->first()?->dr_received_date;
+            $old = $received !== null && $received < $req->created_at->copy()->subDays(MyFileController::MAX_DAYS)->toDateString();
+            $auto = $match && ! $old;
 
             $write = function (bool $auto, string $held = '') use ($req, $r, $rows, $names, $now, $cap, $codeStatus, &$counts): void {
                 DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap, $auto, $held, $codeStatus, &$counts) {
@@ -193,7 +198,7 @@ class CheckDrInErp
             };
 
             try {
-                $write($auto);
+                $write($auto, $match && $old ? ' Not approved: by BOS this delivery was over '.MyFileController::MAX_DAYS.' days old when it was filed. Held for the AS.' : '');
             } catch (UniqueConstraintViolationException) {
                 $write(false, ' Not approved: another request already claims this delivery. Held for the AS.');
             }

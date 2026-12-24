@@ -124,7 +124,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   and fixes a minute per customer, 30 photo uploads a minute. `/api/me` carries `file` (the page's address, or null without `requests.add`): the
   phone egg and the File a request buttons follow it.
   A delivery is **at most 180 days old** (`MyFileController::MAX_DAYS`, QA-24, user's OK 2026-12-24): "This delivery is over 180 days old. Ask your account
-  specialist."; the list below shows an older one as "Over 180 days old" and it cannot be picked. It goes by the date they give, not BOS's. Staff may file an
+  specialist."; the list below shows an older one as "Over 180 days old" and it cannot be picked. It goes by the date they give; BOS's date is checked before an auto-approval (below). Staff may file an
   older one for them, and a returned request can always be fixed.
   **Which delivery?** (slice 34d, user's decisions 2026-12-23): 0.4 s after the order reference changes, the form asks
   `GET /api/my/orders/{name}/drs` (`requests.form`; a leading # and any letter case are fine). It lists the DRs `SyncOrderDrs` found for **their
@@ -208,7 +208,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Auto-approve (the system, in `CheckDrInErp`): a claim whose pieces match BOS (`erp_status = ok`) is approved with the BOS
   amount and no one needs to act, unless someone has already endorsed it or the amount is over the `auto_approve_limit`
   setting. That setting is an optional cap: 0.00 (the start) means no cap of its own (the highest voucher amount above still counts). The customer's BOS code must also be **confirmed**
-  (slice 15b: `bos_code_status = confirmed`, see Customers); until an admin confirms codes (15c) nothing is auto-approved. A claim over the cap, or at `price_check`, takes the normal path.
+  (slice 15b: `bos_code_status = confirmed`, see Customers); until an admin confirms codes (15c) nothing is auto-approved. Nor is a delivery that was over 180 days old
+  by BOS's date on the day it was filed, whatever date was typed and whoever filed it (QA-24, user's OK 2026-12-24): the history says why. A claim over the cap, or at `price_check`, takes the normal path.
   A person's action wins (QA-02, 2026-12-24): the job writes a claim's BOS result only if the claim is still `filed` and unchanged since
   the job read it. A reject, return or endorse made while BOS is read stays as the person left it, with no BOS result or history line; a
   claim still waiting is read again on the next run.

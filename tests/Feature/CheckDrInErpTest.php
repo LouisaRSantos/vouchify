@@ -334,6 +334,27 @@ class CheckDrInErpTest extends TestCase
         $this->assertSame(['filed', 'ok'], [$again->refresh()->stage, $again->erp_status]);
     }
 
+    /** QA-24: the customer types the date, so BOS's own date decides. The age counts from the filing, however late BOS syncs. */
+    public function test_a_delivery_that_was_over_180_days_old_by_bos_waits_for_a_person(): void
+    {
+        $this->bos('MADBDR1', 'X', '5', '40', '2026-06-23'); // 181 days before today
+        $this->bos('MADBDR2', 'X', '5', '40', '2026-06-24');
+        $old = $this->claim('MADBDR1', 5); // typed as Dec 18
+        $edge = $this->claim('MADBDR2', 5);
+        $late = $this->claim('MADBDR3', 5);
+        $this->run_();
+
+        $this->assertSame(['filed', 'ok', null, null], [$old->refresh()->stage, $old->erp_status, $old->approved_at, $old->amount_approved]);
+        $this->assertStringEndsWith('Not approved: by BOS this delivery was over 180 days old when it was filed. Held for the AS.', RequestEvent::where('request_id', $old->id)->sole()->note);
+        $this->assertSame('approved', $edge->refresh()->stage);
+
+        Carbon::setTestNow('2026-12-23 14:00:00'); // BOS gets it two days later: still 180 days when it was filed
+        $this->bos('MADBDR3', 'X', '5', '40', '2026-06-24');
+        $this->run_();
+        $this->assertSame(['approved', 'filed'], [$late->refresh()->stage, $old->refresh()->stage]);
+        $this->assertSame(1, RequestEvent::where('request_id', $old->id)->count()); // held once, not every minute
+    }
+
     public function test_only_a_confirmed_code_is_auto_approved_the_others_are_flagged(): void
     {
         foreach (['VICBDR1', 'VICBDR2', 'VICBDR3', 'VICBDR4'] as $dr) {

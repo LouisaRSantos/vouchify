@@ -2,6 +2,8 @@
 
 2026-12-24 · branch `dev` at `96fec11` · no app code changed
 
+**Update, same day:** all 30 findings are closed and the re-check is done. Sections 1 to 8 are the first pass, as written. The result now is in section 9.
+
 ## 1. Is it ready to launch?
 
 **Not yet.** Customer data isolation, sign-in basics and the review steps hold up well. But two critical defects can
@@ -312,6 +314,18 @@ Each finding gives the evidence ID or test name.
 - **Evidence:** run on the sandbox for one staff and one customer account, mail captured in memory, CSRF check off in the script.
 - **Fix:** refuse an email that is not plain ASCII on every public form and from Google.
 
+**QA-31 · Low · A hand-edited address gives a server error on the lists** (found by the re-check, open)
+- **Steps:** signed in, open `/api/requests?q[]=1` (the search sent as a list, not as text).
+- **Expected:** the list, or a clear refusal.
+- **Actual:** 500, "Array to string conversion". Same on 13 addresses: `/api/requests` (also `stage`), `/api/requests/find`, `/api/requests/customers`, `/api/vouchers` (also `sort`), `/api/vouchers/customers`, `/api/items` (also `sort`), `/api/ras`, `/api/customers`, `/api/logs` (also `kind`, `who`), `/api/api-logs`, `/api/my/requests`, `/api/my/orders`, `/api/my/vouchers`.
+- **Impact:** only a signed-in person who edits the address sees it. No screen sends this. Nothing leaks: with live settings the answer is only "Server Error".
+- **Fix:** treat a list as empty text in one shared place, not in 13 controllers.
+
+**QA-32 · Low · The customer's File a request page has no title on the phone** (found by the re-check, missed by the first pass, open)
+- **Actual:** the top bar shows only the bell and the avatar. Staff see "File a request" there.
+- **Cause:** the bar looks the title up in the person's menu, and File is not in the customer's menu (it is the egg button).
+- **Fix:** give the bar that title for the File page. It needs your OK, as it changes the look.
+
 ### Suspicions (seen in code or numbers, not proven at runtime)
 
 - **QA-16 · Usage sync lags behind.** The job checks 500 codes an hour. The sandbox at launch volume has 4,867 active codes, so each code is rechecked about every 10 hours. A used code can show as Ready, and the Home wallet overstates, for that long. This grows with every voucher. Suggest more per run, or checking recently issued codes first.
@@ -486,3 +500,49 @@ Each finding gives the evidence ID or test name.
     - test safety (QA-27);
     - the "Stuck" Dashboard chip and failed-voucher visibility (QA-18).
 11. **Close-out:** re-run the whole `tests/Qa` folder, the full suite and this report's HTTP and browser passes.
+
+## 9. Final re-check (2026-12-24)
+
+Run on commit `72114d1` plus the auto-approve hold below, in the same sandbox, with Shopify, BOS and mail faked. The data was the stress volume: about 51,000 requests and 39,000 vouchers, 5 times launch.
+
+**Verdict: ready for a soft launch once the checks under "Before launch" are done.** No Critical, High or Medium finding is open. Two new Low ones are (QA-31, QA-32).
+
+| Check | First pass | Now |
+| --- | --- | --- |
+| Full test suite | 756 passed, `tests/Qa` apart | 859 passed, `tests/Qa` included |
+| `tests/Qa` | 11 of 17 failed | all pass |
+| Flows between roles | 48 checks, bugs QA-01 to QA-11 | 42 of 42 |
+| Security | 45 checks | 28 of 29, the one is QA-31 |
+| Simultaneous actions and outages | 10 checks | 15 of 15; one stopped on my fake Shopify first, and passed once the fake was corrected |
+| Access matrix | no route over 3 queries | the same, and no server error |
+| Browser, phone and desktop | 78 page loads, console errors on 2 screens, clipped names | 80 page loads: no console error, nothing too wide, no planted script ran |
+| Sign-in time, known or unknown email | told them apart | 323 to 329 ms for all, no difference to measure |
+
+**The auto-approve hold.** The 180-day limit (QA-24) went by the date the customer types. Auto-approve now also checks BOS's date, and holds a delivery that was over 180 days old when it was filed. A person can still approve it. The rule is in `docs/rules.md`.
+
+**Speed at the stress volume** (best of three runs, on a computer that was also doing other work):
+
+| Endpoint | First pass | Now |
+| --- | ---: | ---: |
+| Dashboard | 1,299 ms | 146 ms |
+| Vouchers (admin / AS / Logistics) | 1,143 / 1,548 / 1,359 | 225 / 182 / 239 |
+| Vouchers by customer | 1,133 | 300 |
+| Audit logs | 1,298 | 91 |
+| API logs | 696 | 42 |
+| Requests (admin / Logistics) | 460 / 588 | 100 / 97 |
+| Bell (admin) | 327 | 21 |
+| Search in API logs | 734 | 649 |
+
+- **Still over 200 ms at this volume:** 6 of 52 addresses. They are Vouchers for admin and for Logistics, Vouchers by customer, and the searches in Requests (257), Vouchers (271) and API logs (649).
+- **On screen:** data shows in 351 to 715 ms (median by role). 5 of 72 signed-in page loads took over 1 s, the slowest 1.5 s. The first pass was 36 of 72, at one fifth of the data.
+- **Many users at once:** 1 to 64 non-stop users, no error. Capacity is about 70 requests a second, up from about 21 to 25. With 8 users, 95% of answers come within 282 ms (was 1,415).
+
+**Not covered.** The 3D egg change (Speed fix 2) was not committed yet, so it was not part of this. Also not tested: Safari on an iPhone, Google sign-in on the live address, and real mail.
+
+**Before launch**
+
+1. Live settings: `APP_ENV=production`, `APP_DEBUG=false`, HTTPS forced in cPanel.
+2. Look by hand at three old approvals that have no voucher: `RTV004DF4B9` (₱1,050.00), `RTVD9E128DF` (₱1,442.00), `RTV4542212334` (₱324.00).
+3. Look up the old voucher `RTV3573B228` in Shopify and turn it off if it is live at that amount. The old sheet has ₱285,950.00 for 11 pieces: the DR number, typed as the amount. The other one like it, `RTV69DED169` (₱287,208.00 in the sheet), is really ₱29.32 and already used. It was not checked, so it may be a real mistake in Shopify too. Until both amounts are corrected here, the voucher totals read up to ₱573,000 too high.
+4. Let the first used-voucher check finish before customers sign in.
+5. Measure speed again on staging.
