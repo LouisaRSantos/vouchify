@@ -293,6 +293,11 @@ Each finding gives the evidence ID or test name.
 - **Actual:** a customer name with no spaces runs off the right edge (screenshot `as-phone-_requests_9973.png`).
 - **Fix:** `overflow-wrap: anywhere` on the title. This changes the look, so it needs your OK.
 
+**QA-30 · Low · Big totals and counts run into each other on the phone** (found after this report, while fixing QA-14)
+- **Actual:** on a phone (390 px) the three totals of the Vouchers page overlap from seven digits on (₱3,888,645.30 runs about 20 px into the next one, and
+  that is today's real total). The chips of API logs overlap once the counts have four digits. The desktop is fine.
+- **Fix:** a smaller number, or totals without centavos on the phone, and chips that scroll sideways as in Audit logs. Needs your OK on the look.
+
 **QA-23 · Low · DR accepts any characters**
 - **Actual:** `<img src=x onerror=alert(1)>12` was saved as a DR (S33). The only rule is "ends in digits". It is shown safely (no XSS anywhere, UI run), but junk reaches BOS and voucher-code logic.
 - **Fix:** `regex:/^[A-Za-z0-9 ]+$/`.
@@ -476,7 +481,7 @@ Each finding gives the evidence ID or test name.
 10. **Low items:**
     - security headers (QA-20, test `qa10`);
     - the Issue types and Return reasons console error (QA-21);
-    - phone name wrapping (QA-22, needs your OK on the look);
+    - phone name wrapping (QA-22) and overlapping totals and chips (QA-30), both need your OK on the look;
     - DR characters (QA-23);
     - test safety (QA-27);
     - the "Stuck" Dashboard chip and failed-voucher visibility (QA-18).

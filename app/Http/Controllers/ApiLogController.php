@@ -62,8 +62,9 @@ class ApiLogController extends Controller
         $d = $day->toDateTimeString();
 
         // one pass over the period: per system, how many match, how many of those failed, and the last 24 hours' calls, failures and time
+        // (the ticket is joined only for a search, so without one the index alone answers, QA-14)
         $stats = DB::table('api_logs as a')
-            ->leftJoin('voucher_requests as r', 'r.id', '=', 'a.request_id')
+            ->when($q !== '', fn ($b) => $b->leftJoin('voucher_requests as r', 'r.id', '=', 'a.request_id'))
             ->when($floor, fn ($b) => $b->where('a.created_at', '>=', $floor->toDateTimeString()))
             ->selectRaw(
                 "a.system, sum(case when {$where} then 1 else 0 end) as n, sum(case when {$where} and a.ok = 0 then 1 else 0 end) as bad,"

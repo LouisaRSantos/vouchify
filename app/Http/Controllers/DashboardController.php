@@ -73,19 +73,22 @@ class DashboardController extends Controller
         $mine = fn ($r) => ($canVerify && $r->stage === 'filed') || ($canApprove && $r->stage === 'endorsed' && ! $r->mine);
         $needN = (int) $active->filter($mine)->sum('n');
 
-        // 2: the open requests that have waited longest since they last moved (the last stage change, else when filed)
-        $waiting = DB::table('voucher_requests as r')
-            ->join('customers as c', 'c.id', '=', 'r.customer_id')
+        // 2: the open requests that have waited longest since they last moved (the last stage change, else when filed); which 20 first,
+        // then their names (QA-14)
+        $longest = DB::table('voucher_requests as r')
             ->whereNull('r.deleted_at')
             ->whereIn('r.stage', self::OPEN)
             ->where('r.source', '!=', 'import')
             ->orderBy('moved')
             ->orderBy('r.id')
             ->limit(20)
-            ->get([
-                'r.id', 'r.ticket_no', 'r.pcs_claimed', 'r.stage', 'r.endorsed_by', 'c.name as customer',
-                DB::raw('coalesce((select max(e.created_at) from request_events e where e.request_id = r.id and e.to_stage is not null), r.created_at) as moved'),
-            ]);
+            ->select('r.id', DB::raw('coalesce((select max(e.created_at) from request_events e where e.request_id = r.id and e.to_stage is not null), r.created_at) as moved'));
+        $waiting = DB::query()->fromSub($longest, 'w')
+            ->join('voucher_requests as r', 'r.id', '=', 'w.id')
+            ->leftJoin('customers as c', 'c.id', '=', 'r.customer_id')
+            ->orderBy('w.moved')
+            ->orderBy('w.id')
+            ->get(['r.id', 'r.ticket_no', 'r.pcs_claimed', 'r.stage', 'r.endorsed_by', 'c.name as customer', 'w.moved']);
 
         return response()->json([
             'days' => $days,

@@ -127,6 +127,25 @@ class DashboardTest extends TestCase
         $res->assertJsonPath('need.n', 3)->assertJsonPath('need.oldest', $old->id);
     }
 
+    /** QA-14: which requests waited longest is found before their names are read. */
+    public function test_the_waiting_list_takes_the_oldest_and_leaves_out_deleted_closed_and_imported_ones(): void
+    {
+        $this->make('filed', 30, ['deleted_at' => now()]);
+        $this->make('rejected', 29);
+        $this->make('filed', 28, ['source' => 'import']);
+        $tie = [$this->make('returned', 27), $this->make('filed', 27)]; // the same moment: the older request first
+        for ($i = 0; $i < 20; $i++) {
+            $this->make('filed', 1);
+        }
+        $ra = $this->make('filed', 26, ['source' => 'ra']);
+
+        $res = $this->call3('/api/dashboard');
+
+        $this->assertSame([$tie[0]->id, $tie[1]->id, $ra->id], array_column($res->json('waiting'), 'id'));
+        $this->assertSame(Customer::find($tie[0]->customer_id)->name, $res->json('waiting.0.customer'));
+        $res->assertJsonPath('need.oldest', $tie[1]->id);
+    }
+
     public function test_a_request_the_admin_endorsed_does_not_need_the_admin(): void
     {
         $admin = User::factory()->create(['role_id' => Role::where('code', 'admin')->value('id')]);

@@ -296,6 +296,42 @@ class LogListTest extends TestCase
         $this->assertCount(120, $this->list('?per=9999')->json('rows')); // the cap is 500 rows, whatever is asked
     }
 
+    /** QA-14: a page takes its rows from each log before they are put together. Mixed times, ties and filters must still cut it in the right place. */
+    public function test_a_page_is_cut_in_the_same_place_with_and_without_the_shortcut(): void
+    {
+        $admin = $this->admin();
+        $req = $this->request();
+        $at = fn (int $i) => Carbon::parse('2026-12-22 08:00:00')->addSeconds($i)->toDateTimeString();
+        for ($i = 0; $i < 40; $i++) { // the two logs take turns; every 5th second both have an entry
+            $i % 2 ? $this->log($i % 3 ? 'setting.changed' : 'login', $at($i), $i % 7 ? 'user' : 'system', $i % 7 ? $admin->id : null)
+                : $this->event($req, $i % 3 ? 'filed' : 'code_used', $at($i), $i % 7 ? 'staff' : 'system', $i % 7 ? $admin->id : null);
+            if ($i % 5 === 0) {
+                $this->log('role.updated', $at($i), 'user', $admin->id);
+                $this->event($req, 'approved', $at($i), 'staff', $admin->id);
+            }
+        }
+        $this->log('role.updated', '2026-12-01 08:00:00', 'user', $admin->id); // a new row with an old time
+
+        $all = collect($this->list('?per=500')->json('rows'));
+        $this->assertCount(57, $all);
+        $this->assertSame($all->sortByDesc(fn ($e) => [$e['at'], $e['entry'][0] === 'A', (int) substr($e['entry'], 2)])->pluck('entry')->all(), $all->pluck('entry')->all());
+
+        foreach (['', '&who=people', '&who=system', "&who={$admin->id}", '&kind=requests', '&kind=vouchers', '&kind=roles', '&kind=users', '&kind=settings&who=people', '&period=today'] as $filter) {
+            $full = $this->list("?per=500{$filter}")->json();
+            $this->assertNotEmpty($full['rows'], $filter);
+            $this->assertSame(count($full['rows']), $full['total'], $filter);
+            foreach ([1, 4, 11] as $per) {
+                $cut = $this->list("?per={$per}{$filter}")->json();
+                $this->assertSame(array_slice($full['rows'], 0, $per), $cut['rows'], "{$filter} {$per}");
+                $this->assertSame(count($full['rows']) > $per, $cut['more'], "{$filter} {$per}");
+                $this->assertSame([$full['counts'], $full['totals']], [$cut['counts'], $cut['totals']], $filter);
+            }
+        }
+        // a search reads both logs joined; one that every entry of this person matches counts the same as the filter
+        $this->assertSame($this->list("?who={$admin->id}")->json('counts'), $this->list("?who={$admin->id}&q=Ada")->json('counts'));
+        $this->assertSame($this->list("?who={$admin->id}&per=9")->json('rows'), $this->list("?who={$admin->id}&q=Ada&per=9")->json('rows'));
+    }
+
     public function test_the_who_list_is_two_queries_and_has_everyone_with_an_account(): void
     {
         $admin = $this->admin();

@@ -67,7 +67,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | Fix page shell (`/requests/{id}/fix`) | 1 | 0 (the form reads `/api/requests/options` and `/api/requests/{id}`) | 1 |
 | `GET /api/requests/reasons` | 1 | the ready-made remarks (cache) 0 warm, 1 cold | 1 (2 cold) |
 | Home shell (the Dashboard for admins) | 1 | 0 (who sees it is decided in the browser from `/api/me`) | 1 |
-| `GET /api/dashboard` (`dashboard.view`) | 1 | requests grouped by period, stage, issue, imported or not 1, the 20 open ones that waited longest 1 | 3 |
+| `GET /api/dashboard` (`dashboard.view`) | 1 | requests grouped by period, stage, issue, imported or not 1, the 20 open ones that waited longest (which ones first, then their names) 1 | 3 |
 | `GET /api/dashboard/eggs` | 1 | pcs per item (BOS lines) 1 | 2 |
 | `GET /api/dashboard/vouchers` | 1 | approvals grouped by day 1 | 2 |
 | `/users` shell, `GET /api/users` (`users.view`) | 1 | shell 0; list: people joined to roles 1, roles with their code 1 (`me` and `can` come from the cached permissions, 0) | 1, 3 |
@@ -107,8 +107,10 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 | `GET /api/notifications` (staff and customers, slices 27a and 35; `requests.view` checked inside, none = an empty list and no events query; polled on `notifications_poll_seconds`, default 30 s) | 1 | the newest 20 events of the person's list joined to request, customer and issue type, scoped like the list 1 (a customer: their own requests, the voucher left-joined; the read marker is on the user or customer row; the interval from the settings cache: 0 warm, 1 cold) | 2 (3 cold) |
 | `POST /api/notifications/read` | 1 | one update of the read marker on the user or customer row | 2 |
+| `/logs` shell; `GET /api/logs/people` (`logs.view`; slice 23a) | 1 | shell 0; the people for the Who list 1 | 1; 2 |
+| `GET /api/logs` (`logs.view`; slice 23a) | 1 | the chips (the period) and the totals (7 days) as one `UNION ALL` of aggregates, each log from its index 1, the newest 50 of each log put together, then joined to person, role and ticket, and last to its own note and details 1. A search joins both logs first, for the counts and for the page | 3 |
 | `/api-logs` shell | 1 | 0 | 1 |
-| `GET /api/api-logs` (`api.view`; slice 24b) | 1 | one aggregate over the period (per system: matches, failures, the last 24 hours' calls and time; indexed on `created_at`) 1, one page of 100 or more joined to the ticket 1 | 3 |
+| `GET /api/api-logs` (`api.view`; slice 24b) | 1 | one aggregate over the period (per system: matches, failures, the last 24 hours' calls and time; answered from an index, the ticket joined only for a search) 1, one page of 100 or more joined to the ticket 1 | 3 |
 | `GET /api/api-logs/{id}` (`api.view`) | 1 | the call with its ticket 1 (404 for an unknown id: still 2) | 2 |
 
 - Auth is 1 query: the user row, by session id.
@@ -166,11 +168,15 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - Lists that stay fast as the data grows (QA-14, measured on MariaDB with 9 times today's requests):
   - Find the page's ids first (`fromSub`, with the filters, the order and the limit), then join names for those rows only, in the same order.
   - `leftJoin` customers even though every request has one. With an inner join MariaDB may start from every customer.
-  - A count joins a table only when a search needs its column.
+  - A count joins a table only when a search needs its column. Its index then holds every column it reads, so the rows are never opened.
+  - Two tables shown as one list: take the page from each (order and limit inside the `UNION ALL`), then put them together. Long columns (JSON, notes)
+    are joined last: inside the `UNION ALL` every row is copied whole.
   - A filter that most rows match is written so no index fits (`request_id + 0`, a `case` on the status): one pass over the table beats
     fetching thousands of rows one by one.
   - A new index and the query written for it ship together: an index alone can make MariaDB pick a slower plan. Look at `EXPLAIN` on MySQL,
     not on SQLite, and time the lists in a mix, because one list alone keeps the whole cache to itself.
+  - An index that replaces the one of a foreign key: MySQL may or may not have dropped the old one by itself, so the migration asks
+    (`Schema::hasIndex`), and puts it back before it drops the new one. Run the migration back and forward on MySQL.
 - Never run external HTTP (Shopify, BOS) in a request path. Use a job.
 - ERP queries use the `erp` connection and count toward the same budget.
 - Jobs are outside the 3-query budget but still batch: one BOS read per 200 claims (`whereIn` on the indexed `dr_no`), never

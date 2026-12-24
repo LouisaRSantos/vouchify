@@ -29,36 +29,43 @@ class LogController extends Controller
     }
 
     /**
-     * The two logs as one table `l` (src a = activity_logs, r = request_events) with its kind worked out in SQL. Only rows from $floor on
-     * are read, so the created_at indexes are used; null reads everything.
+     * The two logs (a = activity_logs, r = request_events), each read as `l` from $floor on (null reads everything), with the SQL and the
+     * bindings that work out the kind of an entry.
+     *
+     * @return array<string, array{Builder, string, list<string>}>
      */
-    private function union(?Carbon $floor): Builder
+    private function logs(?Carbon $floor): array
     {
         $kind = 'case';
         $binds = [];
         foreach (config('audit.activity_kinds') as $prefix => $k) {
-            $kind .= " when action like ? escape '!' then '{$k}'";
+            $kind .= " when l.action like ? escape '!' then '{$k}'";
             $binds[] = $this->like($prefix, '', '%');
         }
         $kind .= " else 'system' end";
 
         $events = config('audit.voucher_events');
-        $reqKind = 'case when action in ('.implode(',', array_fill(0, count($events), '?')).") then 'vouchers' else 'requests' end";
+        $reqKind = 'case when l.action in ('.implode(',', array_fill(0, count($events), '?')).") then 'vouchers' else 'requests' end";
 
-        $a = DB::table('activity_logs')
-            ->selectRaw("'a' as src, id, created_at as at, actor_type, actor_id, action, null as request_id, null as note, null as from_stage, null as to_stage, meta, {$kind} as kind", $binds)
-            ->when($floor, fn ($b) => $b->where('created_at', '>=', $floor->toDateTimeString()));
-        $r = DB::table('request_events')
-            ->selectRaw("'r' as src, id, created_at as at, actor_type, actor_id, action, request_id, note, from_stage, to_stage, meta, {$reqKind} as kind", $events)
-            ->when($floor, fn ($b) => $b->where('created_at', '>=', $floor->toDateTimeString()));
+        $from = fn (string $table) => DB::table("{$table} as l")->when($floor, fn ($b) => $b->where('l.created_at', '>=', $floor->toDateTimeString()));
 
-        return $a->unionAll($r);
+        return ['a' => [$from('activity_logs'), $kind, $binds], 'r' => [$from('request_events'), $reqKind, $events]];
     }
 
-    /** The union with the person, the role and the request joined on. */
-    private function joined(?Carbon $floor): Builder
+    /**
+     * Both logs as one table `l`, with the person, the role and the request joined on. $newest, given each log and its kind, narrows it
+     * before the two are put together and joined, so a page reads its own rows and not the whole period (QA-14).
+     */
+    private function joined(?Carbon $floor, ?\Closure $newest = null): Builder
     {
-        return DB::query()->fromSub($this->union($floor), 'l')
+        $logs = [];
+        foreach ($this->logs($floor) as $src => [$log, $kind, $binds]) {
+            $request = $src === 'r' ? 'l.request_id' : 'null as request_id';
+            $log->selectRaw("'{$src}' as src, l.id, l.created_at, l.actor_type, l.actor_id, l.action, {$request}, {$kind} as kind", $binds);
+            $logs[] = $newest ? $newest($log, $kind, $binds) : $log;
+        }
+
+        return DB::query()->fromSub($logs[0]->unionAll($logs[1]), 'l')
             ->leftJoin('users as u', fn ($j) => $j->on('u.id', '=', 'l.actor_id')->whereIn('l.actor_type', ['user', 'staff']))
             ->leftJoin('customers as c', fn ($j) => $j->on('c.id', '=', 'l.actor_id')->where('l.actor_type', 'customer'))
             ->leftJoin('roles as ro', 'ro.id', '=', 'u.role_id')
@@ -91,7 +98,7 @@ class LogController extends Controller
 
         [$where, $binds] = ['1 = 1', []];
         if ($start) {
-            $where .= ' and l.at >= ?';
+            $where .= ' and l.created_at >= ?';
             $binds[] = $start->toDateTimeString();
         }
         if ($who === 'people') {
@@ -114,37 +121,56 @@ class LogController extends Controller
             $where .= ')';
         }
 
-        $stats = $this->joined($floor)
-            ->selectRaw(
-                'l.kind, sum(case when '.$where.' then 1 else 0 end) as n,'
-                .' sum(case when l.at >= ? and l.action not in '.self::SIGN_INS.' then 1 else 0 end) as today,'
-                .' sum(case when l.at >= ? and l.action not in '.self::SIGN_INS." and l.actor_type <> 'system' then 1 else 0 end) as today_people,"
-                .' sum(case when l.at >= ? and l.action not in '.self::SIGN_INS." and l.kind in ('users', 'roles', 'settings') then 1 else 0 end) as week",
-                [...$binds, $today->toDateTimeString(), $today->toDateTimeString(), $week->toDateTimeString()],
-            )->groupBy('l.kind')->get()->keyBy('kind');
+        $totals = 'sum(case when l.created_at >= ? and l.action not in '.self::SIGN_INS.' then 1 else 0 end) as today,'
+            .' sum(case when l.created_at >= ? and l.action not in '.self::SIGN_INS." and l.actor_type <> 'system' then 1 else 0 end) as today_people,"
+            .' sum(case when l.created_at >= ? and l.action not in '.self::SIGN_INS.' then 1 else 0 end) as week';
+        $totalBinds = [$today->toDateTimeString(), $today->toDateTimeString(), $week->toDateTimeString()];
+        if ($q === '') {
+            // no name to look for: the chips count the period and the totals only 7 days, each log by itself, from its index alone (QA-14)
+            $parts = [];
+            foreach ($this->logs($start) as [$log, $kindSql, $kindBinds]) {
+                $parts[] = $log->whereRaw($where, $binds)->selectRaw("{$kindSql} as kind, count(*) as n, 0 as today, 0 as today_people, 0 as week", $kindBinds);
+            }
+            foreach ($this->logs($week) as [$log, $kindSql, $kindBinds]) {
+                $parts[] = $log->selectRaw("{$kindSql} as kind, 0 as n, {$totals}", [...$kindBinds, ...$totalBinds]);
+            }
+            $stats = collect($parts)->map(fn ($p) => $p->groupByRaw('1'))->reduce(fn ($all, $p) => $all ? $all->unionAll($p) : $p)->get();
+        } else {
+            $stats = $this->joined($floor)
+                ->selectRaw("l.kind, sum(case when {$where} then 1 else 0 end) as n, {$totals}", [...$binds, ...$totalBinds])->groupBy('l.kind')->get();
+        }
 
         $counts = [];
         foreach (array_keys(config('audit.kinds')) as $k) {
-            $counts[$k] = (int) ($stats[$k]->n ?? 0);
+            $counts[$k] = (int) $stats->where('kind', $k)->sum('n');
         }
         $todayN = (int) $stats->sum('today');
         $todayPeople = (int) $stats->sum('today_people');
         $total = $kind ? $counts[$kind] : array_sum($counts);
 
-        $rows = $this->joined($floor)
+        $newest = fn (Builder $log, string $kindSql, array $kindBinds) => $log
+            ->whereRaw($where, $binds)
+            ->when($kind, fn ($b) => $b->whereRaw("{$kindSql} = ?", [...$kindBinds, $kind]))
+            ->orderByDesc('l.created_at')->orderByDesc('l.id')->limit($per + 1);
+        $page = $this->joined($floor, $q === '' ? $newest : null)
             ->whereRaw($where, $binds)
             ->when($kind, fn ($b) => $b->where('l.kind', $kind))
-            ->orderByDesc('l.at')->orderBy('l.src')->orderByDesc('l.id')
+            ->orderByDesc('l.created_at')->orderBy('l.src')->orderByDesc('l.id')
             ->limit($per + 1)
-            ->get(['l.src', 'l.id', 'l.at', 'l.actor_type', 'l.actor_id', 'l.action', 'l.request_id', 'l.note', 'l.from_stage', 'l.to_stage', 'l.meta', 'l.kind',
-                'u.name as uname', 'u.email as uemail', 'ro.name as role', 'c.name as cname', 'r.ticket_no']);
+            ->select(['l.*', 'u.name as uname', 'u.email as uemail', 'ro.name as role', 'c.name as cname', 'r.ticket_no']);
+        // the long columns come last, for the rows on the page only: with them in `joined`, a search copied every entry whole (QA-14)
+        $rows = DB::query()->fromSub($page, 'p')
+            ->leftJoin('activity_logs as al', fn ($j) => $j->on('al.id', '=', 'p.id')->where('p.src', 'a'))
+            ->leftJoin('request_events as re', fn ($j) => $j->on('re.id', '=', 'p.id')->where('p.src', 'r'))
+            ->orderByDesc('p.created_at')->orderBy('p.src')->orderByDesc('p.id')
+            ->get(['p.*', 're.note', 're.from_stage', 're.to_stage', DB::raw('coalesce(al.meta, re.meta) as meta')]);
 
         return response()->json([
             'rows' => $rows->take($per)->map(fn ($e) => $this->row($e))->values(),
             'more' => $rows->count() > $per,
             'total' => $total,
             'counts' => $counts,
-            'totals' => ['today' => $todayN, 'people' => $todayPeople, 'system' => $todayN - $todayPeople, 'week' => (int) $stats->sum('week')],
+            'totals' => ['today' => $todayN, 'people' => $todayPeople, 'system' => $todayN - $todayPeople, 'week' => (int) $stats->whereIn('kind', ['users', 'roles', 'settings'])->sum('week')],
         ]);
     }
 
@@ -163,7 +189,7 @@ class LogController extends Controller
 
         return [
             'entry' => strtoupper($e->src).'-'.$e->id,
-            'at' => Carbon::parse($e->at)->toIso8601String(),
+            'at' => Carbon::parse($e->created_at)->toIso8601String(),
             'who' => [
                 'type' => $e->actor_type === 'system' ? 'system' : ($isUser || $e->actor_type === 'customer' ? 'person' : 'guest'),
                 'name' => $isUser ? $e->uname : ($e->actor_type === 'customer' ? $e->cname : null),

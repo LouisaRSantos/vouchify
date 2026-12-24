@@ -78,8 +78,8 @@ class Notifications
 
         $rows = $user instanceof Customer ? self::customerRows($user, $cutoff) : DB::table('request_events as e')
             ->join('voucher_requests as r', 'r.id', '=', 'e.request_id')
-            ->join('customers as c', 'c.id', '=', 'r.customer_id')
-            ->join('issue_types as it', 'it.id', '=', 'r.issue_type_id')
+            ->leftJoin('customers as c', 'c.id', '=', 'r.customer_id')
+            ->leftJoin('issue_types as it', 'it.id', '=', 'r.issue_type_id')
             ->whereNull('r.deleted_at')
             ->where('e.created_at', '>=', $cutoff)
             ->whereIn('e.action', $kinds)
