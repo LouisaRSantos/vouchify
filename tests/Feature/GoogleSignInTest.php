@@ -120,6 +120,17 @@ class GoogleSignInTest extends TestCase
         $this->assertGuest();
     }
 
+    /** QA-29: MySQL would match this to as@example.com, so only the log row is written: no account is looked up. */
+    public function test_an_accented_email_from_google_is_refused_without_looking_for_an_account(): void
+    {
+        $this->staff();
+        $this->google($this->account('as@exâmple.com'));
+
+        $this->assertMaxQueries(1, fn () => $this->get('/auth/google/callback'))->assertRedirect('/login?e=google_denied');
+        $this->assertGuest();
+        $this->assertSame('login.failed', ActivityLog::sole()->action);
+    }
+
     public function test_a_cancel_at_google_costs_no_queries(): void
     {
         $response = $this->assertMaxQueries(0, fn () => $this->get('/auth/google/callback?error=access_denied'));

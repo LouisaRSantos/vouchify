@@ -484,3 +484,7 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
   sandbox (64 moved, 1,492 returned customer claims untouched). 777 tests pass, pint passes; `tests/Qa` qa06 passes. Sandbox (MySQL): the refusals
   3 queries, 34 to 62 ms; the request screen checked in headless Edge for the AS and the customer, desktop and phone. Not covered: an RA request a
   customer already rewrote before this keeps the new values (`source = 'ra'` with a `customer_dr`).
+- [x] QA fixes 4a (done 2026-12-24, user's OK on the plan; QA-29, found while planning QA-08): an accented look-alike of an email no longer reaches
+  an account. The `ascii` rule on sign-in, Forgot password and Set up your account (send and reset), and Google treats such an email as unknown. No
+  migration. 779 tests pass, pint passes. Sandbox (MySQL): the takeover is refused on every form, 0 queries, 16 to 69 ms; the plain emails still get a
+  code and sign in. Not run against Google itself. Left: emails staff type (new customer, RA, invites) may still be accented; they send no code.

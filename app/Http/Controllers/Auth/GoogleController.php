@@ -50,7 +50,8 @@ class GoogleController extends Controller
         }
 
         $email = Str::lower((string) $google->getEmail());
-        $verified = filter_var($google->user['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        // plain letters only: MySQL would match an accented look-alike to somebody else's account (QA-29)
+        $verified = filter_var($google->user['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN) && Str::isAscii($email);
 
         // Only an existing, active staff member whose email Google has verified. Nobody is created here.
         $user = $verified && $email !== ''

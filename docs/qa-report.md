@@ -300,6 +300,13 @@ Each finding gives the evidence ID or test name.
 **QA-24 · Low · Delivery dates years in the past are accepted**
 - **Actual:** 1999-01-01 was accepted (S31). Question Q7.
 
+**QA-29 · Critical · A look-alike email takes over an account** (found after this report, while planning QA-08)
+- **Steps:** on Forgot password (staff) or Set up your account (customers), type `as4@qâ.test`, an accented look-alike of the real `as4@qa.test`. Use the code that is mailed.
+- **Expected:** no such account, no mail.
+- **Actual:** MySQL compares emails without accents, so the look-alike finds the real account. The code goes to the address typed, and the reset sets the real account's password. Needs a look-alike domain that can receive mail. Google sign-in looks emails up the same way (read in code, not run).
+- **Evidence:** run on the sandbox for one staff and one customer account, mail captured in memory, CSRF check off in the script.
+- **Fix:** refuse an email that is not plain ASCII on every public form and from Google.
+
 ### Suspicions (seen in code or numbers, not proven at runtime)
 
 - **QA-16 · Usage sync lags behind.** The job checks 500 codes an hour. The sandbox at launch volume has 4,867 active codes, so each code is rechecked about every 10 hours. A used code can show as Ready, and the Home wallet overstates, for that long. This grows with every voucher. Suggest more per run, or checking recently issued codes first.
@@ -458,7 +465,7 @@ Each finding gives the evidence ID or test name.
 2. **QA-01:** voucher job: record and skip unvoucherable requests, failed run status, no starvation. Then clean up the stuck rows (`qa01` ×2).
 3. **QA-03, QA-04, QA-05:** one delivery, one claim: refuse a vouchered DR at filing; canonical DR; approve guard on a sibling approval (`qa03`, `qa04`, `qa05`).
 4. **QA-06:** no return or fix of RA requests (`qa06`, after Q4).
-5. **QA-08:** per-IP sign-in limit and equal timing (`qa09`).
+5. **QA-29:** plain-letter emails only (tests in `SignInTest`, `GoogleSignInTest`). Then **QA-08:** per-IP sign-in limit and equal timing (`qa09`).
 6. **QA-07:** DR ownership check (after Q1).
 7. **QA-09, QA-10, QA-11:** imported fix block, staff and RA AS checks (`qa07`, `qa08`).
 8. **QA-13:** amount and piece limits (after Q3).

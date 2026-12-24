@@ -21,6 +21,7 @@ use Throwable;
  * nobody is created. Same shape as ForgotPasswordController, so the same four settings (reset_code_minutes, reset_code_tries,
  * reset_resend_seconds, reset_codes_per_hour) and the same no-signal answers: the answer to "send a code" is identical for a known,
  * an unknown, an inactive and a no-Shopify-ID email. The mail goes out after the response (`defer`). A reset does not sign anyone in.
+ * Plain letters only (`ascii`), for the reason in ForgotPasswordController (QA-29).
  * Queries (each +1 when the settings cache is cold): send 2 (update, log; unknown email 1), reset 2 (guarded update, log), wrong code 2.
  * 600 ms like sign-in: the reset hashes the password even for a wrong code (docs/optimization.md).
  */
@@ -32,7 +33,7 @@ class WelcomeController extends Controller
 
     public function send(Request $request): JsonResponse
     {
-        $data = $request->validate(['email' => 'required|email|max:190'], ['email.required' => 'Enter your email.', 'email.email' => 'Enter a valid email.']);
+        $data = $request->validate(['email' => 'required|email|ascii|max:190'], ['email.required' => 'Enter your email.', 'email.email' => 'Enter a valid email.', 'email.ascii' => 'Enter a valid email.']);
         $email = Str::lower(trim($data['email']));
         $s = SettingRules::all();
         $answer = response()->json(['ok' => true, 'wait' => (int) $s['reset_resend_seconds'], 'minutes' => (int) $s['reset_code_minutes']]);
@@ -74,11 +75,11 @@ class WelcomeController extends Controller
         $request->attributes->set(QueryBudget::SLOW_MS_ATTRIBUTE, self::SLOW_MS);
 
         $data = $request->validate([
-            'email' => 'required|email|max:190',
+            'email' => 'required|email|ascii|max:190',
             'code' => 'required|digits:6',
             'password' => 'required|string|min:'.self::MIN_PASSWORD.'|max:255|confirmed',
         ], [
-            'email.required' => 'Enter your email.', 'email.email' => 'Enter a valid email.',
+            'email.required' => 'Enter your email.', 'email.email' => 'Enter a valid email.', 'email.ascii' => 'Enter a valid email.',
             'code.required' => 'Enter the 6-digit code.', 'code.digits' => 'The code has 6 digits.',
             'password.required' => 'Enter a password.', 'password.min' => 'The password needs at least '.self::MIN_PASSWORD.' characters.',
             'password.confirmed' => 'The two passwords do not match.',

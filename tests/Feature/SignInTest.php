@@ -6,6 +6,8 @@ use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Mail;
 use LogicException;
 use Tests\TestCase;
 
@@ -83,6 +85,22 @@ class SignInTest extends TestCase
         $response = $this->assertMaxQueries(0, fn () => $this->postJson('/login', ['email' => 'not-an-email']));
 
         $response->assertStatus(422)->assertJsonValidationErrors(['email', 'password']);
+    }
+
+    /** QA-29: MySQL finds as@example.com by an accented spelling (SQLite does not), so it must never reach a query. */
+    public function test_an_accented_email_is_refused_before_any_query_on_every_form(): void
+    {
+        Mail::fake();
+        $this->withoutMiddleware(ThrottleRequests::class); // 12 asks in a row, all from one IP
+        $new = ['code' => '123456', 'password' => 'brand-new-pass', 'password_confirmation' => 'brand-new-pass'];
+
+        foreach (['as@exâmple.com', 'ás@example.com', 'AS@EXÂMPLE.COM'] as $email) {
+            foreach (['/login' => ['password' => 'password'], '/api/forgot' => [], '/api/forgot/reset' => $new, '/api/welcome' => [], '/api/welcome/reset' => $new] as $url => $body) {
+                $this->assertMaxQueries(0, fn () => $this->postJson($url, ['email' => $email, ...$body]))
+                    ->assertStatus(422)->assertJsonPath('errors.email', ['Enter a valid email.']);
+            }
+        }
+        Mail::assertNothingSent();
     }
 
     public function test_sign_out_costs_two_queries_ends_the_session_and_is_logged(): void

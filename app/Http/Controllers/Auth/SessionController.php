@@ -32,9 +32,9 @@ class SessionController extends Controller
         $request->attributes->set(QueryBudget::SLOW_MS_ATTRIBUTE, self::SLOW_MS);
 
         $data = $request->validate([
-            'email' => ['required', 'string', 'email', 'max:190'],
+            'email' => ['required', 'string', 'email', 'ascii', 'max:190'], // ascii: MySQL matches accented look-alikes (QA-29)
             'password' => ['required', 'string', 'max:255'],
-        ]);
+        ], ['email.ascii' => 'Enter a valid email.']);
 
         $key = Str::lower($data['email']).'|'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, self::MAX_TRIES)) {
