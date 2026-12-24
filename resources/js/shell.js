@@ -138,8 +138,9 @@ Alpine.data('shell', () => ({
         return this.pages.find((p) => p.key === 'home')?.icon === 'dash';
     },
 
+    // File is not in a customer's menu (it is the egg), so its name is given here (QA-32)
     get title() {
-        return this.pages.find((p) => p.key === this.key)?.label ?? '';
+        return this.pages.find((p) => p.key === this.key)?.label ?? (this.key === 'file' ? 'File a request' : '');
     },
 
     // phone tabs, never more than 4 (the egg takes the middle): up to 3 pages show as they are, plus Me. More pages:

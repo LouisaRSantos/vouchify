@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\NoStore;
+use App\Http\Middleware\PlainQuery;
 use App\Http\Middleware\QueryBudget;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -16,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->append([SecurityHeaders::class, QueryBudget::class]);
+        $middleware->append([SecurityHeaders::class, QueryBudget::class, PlainQuery::class]);
         $middleware->alias(['active' => EnsureUserIsActive::class, 'no-store' => NoStore::class]);
         $middleware->redirectGuestsTo('/login');
         $middleware->redirectUsersTo('/home');

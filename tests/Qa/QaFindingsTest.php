@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -288,6 +289,20 @@ class QaFindingsTest extends TestCase
     }
 
     // ---------------------------------------------------------------- guards: these pass today
+
+    public function test_qa31_a_value_sent_as_a_list_in_the_address_is_ignored(): void
+    {
+        $junk = '?'.implode('&', array_map(fn ($k) => $k.'[]=1', ['q', 'stage', 'sort', 'dir', 'page', 'per', 'days', 'view', 'customers', 'kind', 'who', 'period', 'system', 'status', 'codes', 'show', 'ready', 'used']));
+        $uris = collect(Route::getRoutes())->filter(fn ($r) => in_array('GET', $r->methods(), true) && str_starts_with($r->uri(), 'api/') && ! str_contains($r->uri(), '{'))->map(fn ($r) => $r->uri());
+        [$mine, $staff] = $uris->partition(fn ($u) => str_starts_with($u, 'api/my/'));
+        $this->assertGreaterThan(10, $staff->count());
+        $this->assertGreaterThan(3, $mine->count());
+
+        $this->actingStaff($this->staff('admin'));
+        $staff->each(fn ($uri) => $this->assertSame(200, $this->getJson('/'.$uri.$junk)->status(), $uri));
+        $this->actingCustomer($this->customer());
+        $mine->each(fn ($uri) => $this->assertSame(200, $this->getJson('/'.$uri.$junk)->status(), $uri));
+    }
 
     public function test_guard_the_endorser_cannot_approve(): void
     {

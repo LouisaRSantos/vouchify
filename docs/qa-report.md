@@ -2,7 +2,7 @@
 
 2026-12-24 · branch `dev` at `96fec11` · no app code changed
 
-**Update, same day:** all 30 findings are closed and the re-check is done. Sections 1 to 8 are the first pass, as written. The result now is in section 9.
+**Update, same day:** all 32 findings are closed (30 here, 2 found by the re-check) and the re-check is done. Sections 1 to 8 are the first pass, as written. The result now is in section 9.
 
 ## 1. Is it ready to launch?
 
@@ -314,17 +314,17 @@ Each finding gives the evidence ID or test name.
 - **Evidence:** run on the sandbox for one staff and one customer account, mail captured in memory, CSRF check off in the script.
 - **Fix:** refuse an email that is not plain ASCII on every public form and from Google.
 
-**QA-31 · Low · A hand-edited address gives a server error on the lists** (found by the re-check, open)
+**QA-31 · Low · A hand-edited address gives a server error on the lists** (found by the re-check, fixed 2026-12-24)
 - **Steps:** signed in, open `/api/requests?q[]=1` (the search sent as a list, not as text).
 - **Expected:** the list, or a clear refusal.
 - **Actual:** 500, "Array to string conversion". Same on 13 addresses: `/api/requests` (also `stage`), `/api/requests/find`, `/api/requests/customers`, `/api/vouchers` (also `sort`), `/api/vouchers/customers`, `/api/items` (also `sort`), `/api/ras`, `/api/customers`, `/api/logs` (also `kind`, `who`), `/api/api-logs`, `/api/my/requests`, `/api/my/orders`, `/api/my/vouchers`.
 - **Impact:** only a signed-in person who edits the address sees it. No screen sends this. Nothing leaks: with live settings the answer is only "Server Error".
-- **Fix:** treat a list as empty text in one shared place, not in 13 controllers.
+- **Fix:** a value sent as a list is ignored, in one shared place (`PlainQuery`; test `qa31`, on every list address).
 
-**QA-32 · Low · The customer's File a request page has no title on the phone** (found by the re-check, missed by the first pass, open)
+**QA-32 · Low · The customer's File a request page has no title on the phone** (found by the re-check, missed by the first pass, fixed 2026-12-24)
 - **Actual:** the top bar shows only the bell and the avatar. Staff see "File a request" there.
 - **Cause:** the bar looks the title up in the person's menu, and File is not in the customer's menu (it is the egg button).
-- **Fix:** give the bar that title for the File page. It needs your OK, as it changes the look.
+- **Fix:** the bar now says "File a request" there (`shell.js`). Home keeps the logo.
 
 ### Suspicions (seen in code or numbers, not proven at runtime)
 
@@ -505,14 +505,14 @@ Each finding gives the evidence ID or test name.
 
 Run on commit `72114d1` plus the auto-approve hold below, in the same sandbox, with Shopify, BOS and mail faked. The data was the stress volume: about 51,000 requests and 39,000 vouchers, 5 times launch.
 
-**Verdict: ready for a soft launch once the checks under "Before launch" are done.** No Critical, High or Medium finding is open. Two new Low ones are (QA-31, QA-32).
+**Verdict: ready for a soft launch once the checks under "Before launch" are done.** No finding is open. The re-check found two new Low ones (QA-31, QA-32), and both are fixed.
 
 | Check | First pass | Now |
 | --- | --- | --- |
-| Full test suite | 756 passed, `tests/Qa` apart | 859 passed, `tests/Qa` included |
+| Full test suite | 756 passed, `tests/Qa` apart | 860 passed, `tests/Qa` included |
 | `tests/Qa` | 11 of 17 failed | all pass |
 | Flows between roles | 48 checks, bugs QA-01 to QA-11 | 42 of 42 |
-| Security | 45 checks | 28 of 29, the one is QA-31 |
+| Security | 45 checks | 29 of 29, after the QA-31 fix |
 | Simultaneous actions and outages | 10 checks | 15 of 15; one stopped on my fake Shopify first, and passed once the fake was corrected |
 | Access matrix | no route over 3 queries | the same, and no server error |
 | Browser, phone and desktop | 78 page loads, console errors on 2 screens, clipped names | 80 page loads: no console error, nothing too wide, no planted script ran |
@@ -537,7 +537,9 @@ Run on commit `72114d1` plus the auto-approve hold below, in the same sandbox, w
 - **On screen:** data shows in 351 to 715 ms (median by role). 5 of 72 signed-in page loads took over 1 s, the slowest 1.5 s. The first pass was 36 of 72, at one fifth of the data.
 - **Many users at once:** 1 to 64 non-stop users, no error. Capacity is about 70 requests a second, up from about 21 to 25. With 8 users, 95% of answers come within 282 ms (was 1,415).
 
-**Not covered.** The 3D egg change (Speed fix 2) was not committed yet, so it was not part of this. Also not tested: Safari on an iPhone, Google sign-in on the live address, and real mail.
+**After the two fixes** the tests, the security checks and every screen were run again, this time with the 3D egg change (Speed fix 2) in. The speed figures above are from before it.
+
+**Not tested:** Safari on an iPhone, Google sign-in on the live address, and real mail.
 
 **Before launch**
 

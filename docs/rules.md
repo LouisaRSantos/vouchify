@@ -78,6 +78,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   type, never tell another site which page a person came from. On the live site over HTTPS it also says "HTTPS only" for a year, for this address alone.
 - The sign-in cookie goes over HTTPS only on the live site (`APP_ENV=production`), with nothing to set (QA-25, user's OK 2026-12-24); `SESSION_SECURE_COOKIE`
   still overrides it. So the live site must be HTTPS: over plain HTTP nobody can sign in.
+- Every value in an address is plain text: one sent as a list (`?q[]=1`) is ignored (`PlainQuery`, QA-31, user's OK 2026-12-24).
 - Not done: a full content policy (CSP). Alpine needs `unsafe-eval`, so it would protect little.
 
 ## Requests
