@@ -25,6 +25,14 @@ use Illuminate\Support\Facades\DB;
  */
 class MyFileController extends Controller
 {
+    /** A customer files a delivery at most this old (QA-24). Staff may file an older one, and a returned request can always be fixed. */
+    public const MAX_DAYS = 180;
+
+    private static function oldest(): string
+    {
+        return now()->subDays(self::MAX_DAYS)->toDateString();
+    }
+
     public function options(Request $request): JsonResponse
     {
         $me = $request->user();
@@ -46,6 +54,7 @@ class MyFileController extends Controller
             'email' => $me->email,
             'max_pcs' => SettingRules::cached('max_claim_pcs'),
             'today' => now()->toDateString(),
+            'oldest' => self::oldest(),
         ]);
     }
 
@@ -67,6 +76,9 @@ class MyFileController extends Controller
         $d = $this->check($request);
         if ($d instanceof JsonResponse) {
             return $d;
+        }
+        if ($d['dr_date'] < self::oldest()) {
+            return $this->refuse('This delivery is over '.self::MAX_DAYS.' days old. Ask your account specialist.');
         }
         $me = $request->user();
         $row = RequestController::insertRequest($d, $me->id, self::holds($me, $d), User::ENDORSERS.' and u.id = ?', [$d['account_specialist_id']], ['customer', $me->id]);

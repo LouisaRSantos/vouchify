@@ -110,6 +110,11 @@ Alpine.data('filing', (opt = {}) => ({
         return this.mine && this.phone && !!this.opts && !this.locked;
     },
 
+    // the oldest delivery a customer may file (QA-24); '' for staff and on a fix: no limit
+    get oldest() {
+        return (!this.fix && this.opts?.oldest) || '';
+    },
+
     // the files already sent that stay (not marked to remove)
     get left() {
         return this.kept.filter((p) => !p.gone).length;
@@ -149,9 +154,9 @@ Alpine.data('filing', (opt = {}) => ({
         this.drTimer = setTimeout(async () => {
             const r = await call('GET', `/api/my/orders/${encodeURIComponent(name)}/drs`);
             if (!r?.ok || String(this.f.order ?? '').trim().replace(/^#/, '').toUpperCase() !== name) return;
-            this.drs = r.data.drs.map((d) => ({ ...d, filed: d.filed && d.dr !== this.ownDr }));
+            this.drs = r.data.drs.map((d) => ({ ...d, filed: d.filed && d.dr !== this.ownDr, old: !!d.received && d.received < this.oldest }));
             this.other = !!this.f.dr && !this.drs.some((d) => d.dr === this.f.dr);
-            const free = this.drs.filter((d) => !d.filed);
+            const free = this.drs.filter((d) => !d.filed && !d.old);
             if (!this.f.dr && free.length === 1) this.pickDr(free[0]);
         }, 400);
     },
@@ -169,7 +174,7 @@ Alpine.data('filing', (opt = {}) => ({
         this.$nextTick(() => document.getElementById('f-dr')?.focus());
     },
 
-    drLine: (d) => (d.filed ? 'Already filed' : d.received ? 'Received ' + new Date(d.received + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date not in BOS yet'),
+    drLine: (d) => (d.filed ? 'Already filed' : d.old ? 'Over 180 days old' : d.received ? 'Received ' + new Date(d.received + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date not in BOS yet'),
 
     reset() {
         const as = this.f.as;
@@ -385,6 +390,7 @@ Alpine.data('filing', (opt = {}) => ({
             [1, this.drs.length && !this.other ? 'f-drs' : 'f-dr', this.drs.length && !this.other ? 'Pick the delivery, or type its DR number.' : 'Enter the DR number from your delivery receipt.', !t(f.dr)],
             [1, 'f-date', 'Pick the delivery date.', !f.date],
             [1, 'f-date', 'The delivery date cannot be in the future.', f.date > (this.opts?.today ?? '')],
+            [1, 'f-date', 'This delivery is over 180 days old. Ask your account specialist.', f.date < this.oldest],
             [2, 'f-pcs', 'Enter how many pcs, as a whole number.', !(Number.isInteger(+f.pcs) && +f.pcs > 0)],
             [2, 'f-pcs', this.tooMany, this.tooMany],
             [2, 'f-notes', 'Describe the issue in the notes.', this.needsNotes && !t(f.notes)],

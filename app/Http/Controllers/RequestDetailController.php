@@ -154,7 +154,7 @@ class RequestDetailController extends Controller
                 && $user->hasPermission(RequestReviewController::ACTIONS[$a][0])
                 && ($a !== 'approve' || $r->endorsed_by !== $user->id)
                 && (! in_array($a, ['endorse', 'return'], true) || $r->source !== 'ra')
-                && ($a !== 'approve' || $r->stage !== 'filed' || $r->source === 'ra')
+                && ($a !== 'approve' || $r->stage !== 'filed' || ($r->source === 'ra' && $user->hasPermission('requests.endorse')))
                 && ($a !== 'reject' || $r->stage !== 'approved' || $r->voucher_status === 'failed'),
         ));
 

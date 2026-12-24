@@ -60,7 +60,7 @@
                         <legend class="lab">Which delivery?</legend>
                         <div class="seg drs">
                             <template x-for="d in drs" :key="d.dr">
-                                <label><input type="radio" name="dr-pick" :value="d.dr" :checked="!other && f.dr === d.dr" :disabled="d.filed" @change="pickDr(d)"><span><b x-text="d.dr"></b><small x-text="drLine(d)"></small></span></label>
+                                <label><input type="radio" name="dr-pick" :value="d.dr" :checked="!other && f.dr === d.dr" :disabled="d.filed || d.old" @change="pickDr(d)"><span><b x-text="d.dr"></b><small x-text="drLine(d)"></small></span></label>
                             </template>
                             <label><input type="radio" name="dr-pick" :checked="other" @change="typeDr()"><span><b>Another DR</b><small>Type it below</small></span></label>
                         </div>
@@ -72,7 +72,7 @@
                         @if ($mine)<small x-show="drs.length">Not on your order yet? Your account specialist will check it.</small>@endif
                     </label>
                     <label class="s1" for="f-date">Delivery date
-                        <input id="f-date" type="date" x-model="f.date" :max="opts?.today" required>
+                        <input id="f-date" type="date" x-model="f.date" :min="oldest" :max="opts?.today" required>
                     </label>
                     @unless ($mine) @include('partials.file-pcs') @endunless
                     @unless ($mine)

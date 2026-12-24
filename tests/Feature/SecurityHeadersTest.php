@@ -29,6 +29,21 @@ class SecurityHeadersTest extends TestCase
         $this->assertSame([true, false], [$said('https://localhost/login'), $said('http://localhost/login')]);
     }
 
+    public function test_the_live_site_sends_the_sign_in_cookie_over_https_only(): void
+    {
+        $was = $_SERVER['APP_ENV'] ?? null;
+        $secure = function (?string $env) {
+            $_SERVER['APP_ENV'] = $env;
+
+            return (require config_path('session.php'))['secure'];
+        };
+        try {
+            $this->assertSame([true, false, false], [$secure('production'), $secure('local'), $secure('testing')]);
+        } finally {
+            $_SERVER['APP_ENV'] = $was;
+        }
+    }
+
     public function test_a_test_that_forgets_to_fake_a_call_fails_and_holds_no_live_key(): void
     {
         $this->assertSame(['', '', '', '', ''], array_map(fn ($k) => (string) config($k),

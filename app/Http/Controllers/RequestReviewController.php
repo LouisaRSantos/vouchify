@@ -38,7 +38,8 @@ class RequestReviewController extends Controller
     public const ACTIONS = [
         'endorse' => ['requests.endorse', ['filed'], 'endorsed', 'endorsed'],
         'return' => ['requests.endorse', ['filed'], 'returned', 'returned'],
-        // an RA request skips Logistics: its account specialist approves it from `filed` (and never endorses it)
+        // an RA request skips Logistics: its account specialist or an admin approves it from `filed` (and never endorses it), so that also
+        // needs `requests.endorse`, which Logistics does not have (QA-12)
         'approve' => ['requests.approve', ['endorsed', 'filed'], 'approved', 'approved'],
         'send_back' => ['requests.approve', ['endorsed'], 'filed', 'sent_back'],
         'reject' => ['requests.close', ['filed', 'returned', 'endorsed', 'approved'], 'rejected', 'rejected'],
@@ -47,6 +48,8 @@ class RequestReviewController extends Controller
 
     /** The customer never filed an RA request, so it is never sent to them to fix, and nobody rewrites it (QA-06). */
     public const RA_NOT_RETURNED = 'An RA request is not returned to the customer. Approve it, or ask an admin to reject it.';
+
+    public const RA_NOT_YOURS = 'An RA request is approved by its account specialist or an admin.';
 
     /** The old sheet says where an imported request stands: nothing here moves, fixes or adds to it; only its voucher email is resent (QA-09). */
     public const IMPORT_VIEW_ONLY = 'This request came from the old sheet, so it is view only here.';
@@ -119,7 +122,7 @@ class RequestReviewController extends Controller
                     ->where('source', '!=', 'import') // view only (QA-09)
                     ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                     ->when(in_array($action, ['endorse', 'return'], true), fn ($q) => $q->where('source', '!=', 'ra'))
-                    ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->where('source', 'ra'))
+                    ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->whereRaw($user->hasPermission('requests.endorse') ? "source = 'ra'" : '0 = 1'))
                     ->when($from === 'approved', fn ($q) => $q->whereExists(fn ($q) => $q->from('vouchers as v')->whereColumn('v.request_id', 'voucher_requests.id')->where('v.status', 'failed')))
                     ->when($action === 'approve', fn ($q) => $q->where(fn ($q) => $q->whereNull('endorsed_by')->orWhere('endorsed_by', '!=', $user->id))
                         ->whereRaw('not exists (select 1 from vouchers vx where '.self::OTHER_VOUCHER.')'))
@@ -198,8 +201,8 @@ class RequestReviewController extends Controller
     }
 
     /**
-     * Nothing changed: not visible or gone (404), an imported request or no longer at that step (409), an RA request returned (422), the approver
-     * endorsed it (403), its delivery already has another request's voucher (409), or the amount is unusual and must be confirmed (422 with
+     * Nothing changed: not visible or gone (404), an imported request or no longer at that step (409), an RA request returned (422) or approved by
+     * Logistics (403), the approver endorsed it (403), its delivery already has another request's voucher (409), or the amount is unusual and must be confirmed (422 with
      * `confirm`: the same call with `confirmed` goes through). One read.
      */
     private function why(int $id, User $user, string $from, string $action, ?string $amount = null): JsonResponse
@@ -225,6 +228,9 @@ class RequestReviewController extends Controller
         }
         if ($action === 'return' && $r->source === 'ra') {
             return response()->json(['message' => self::RA_NOT_RETURNED], 422);
+        }
+        if ($action === 'approve' && $from === 'filed' && $r->source === 'ra' && ! $user->hasPermission('requests.endorse')) {
+            return response()->json(['message' => self::RA_NOT_YOURS], 403);
         }
 
         if ($r->endorsed_by === $user->id) {

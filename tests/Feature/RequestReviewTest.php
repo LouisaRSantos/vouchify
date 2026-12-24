@@ -219,6 +219,24 @@ class RequestReviewTest extends TestCase
         $this->assertSame('filed', $ra->refresh()->stage);
     }
 
+    public function test_an_ra_request_is_approved_by_its_specialist_or_an_admin_never_by_logistics(): void
+    {
+        $as = $this->staff('account_specialist');
+        $lg = $this->staff('logistics');
+        $body = ['action' => 'approve', 'from' => 'filed', 'amount' => '5'];
+        $may = fn (User $u, VoucherRequest $r) => in_array('approve', $this->acting($u)->getJson("/api/requests/{$r->id}")->assertOk()->json('request.actions'), true);
+
+        foreach ([$as, $this->staff('admin')] as $user) {
+            $ra = $this->make('filed', $as, ['source' => 'ra', 'customer_dr' => null]);
+            foreach ([$body, [...$body, 'amount' => '9000'], [...$body, 'confirmed' => true]] as $try) { // never asked to confirm first
+                $this->review($lg, $ra, $try)->assertForbidden()->assertJsonPath('message', 'An RA request is approved by its account specialist or an admin.');
+            }
+            $this->assertSame(['filed', false, true], [$ra->refresh()->stage, $may($lg, $ra), $may($user, $ra)]);
+            $this->review($user, $ra, $body)->assertOk();
+        }
+        $this->review($this->staff('account_specialist'), $this->make('filed', $as, ['source' => 'ra', 'customer_dr' => null]), $body)->assertNotFound(); // another one's
+    }
+
     public function test_an_ra_request_is_never_returned_to_the_customer(): void
     {
         $as = $this->staff('account_specialist');

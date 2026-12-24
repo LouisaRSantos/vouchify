@@ -351,6 +351,12 @@ class FilingTest extends TestCase
         $this->assertSame($this->specialist()->id, VoucherRequest::sole()->account_specialist_id);
     }
 
+    /** QA-24: the 180 days are for customers (MyFilingTest). */
+    public function test_staff_file_a_delivery_of_any_age(): void
+    {
+        $this->as('account_specialist')->postJson('/api/requests', $this->body(['dr_date' => now()->subYears(2)->toDateString()]))->assertCreated();
+    }
+
     public function test_others_with_notes_is_filed(): void
     {
         $this->as('admin')->postJson('/api/requests', $this->body(['issue_type_id' => IssueType::where('code', 'others')->value('id'), 'notes' => 'Wrong size sent']))->assertCreated();

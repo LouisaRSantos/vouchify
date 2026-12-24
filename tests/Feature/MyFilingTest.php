@@ -35,6 +35,7 @@ class MyFilingTest extends TestCase
     {
         parent::setUp();
 
+        $this->travelTo('2026-12-24 10:00:00'); // a customer files at most 180 days back (QA-24), and the dates here are fixed
         $this->withoutVite();
         Storage::fake('local');
         $this->seed([RoleAndPermissionSeeder::class, IssueTypeSeeder::class, SettingSeeder::class]);
@@ -169,6 +170,22 @@ class MyFilingTest extends TestCase
             ->assertStatus(422)->assertJsonPath('errors.pcs_claimed.0', 'One request can have at most 3,000 pcs.'); // QA-13
         $this->acting($c)->getJson('/api/my/file/options')->assertJsonPath('max_pcs', 3000);
         $this->assertSame(0, VoucherRequest::count());
+    }
+
+    public function test_a_customer_files_a_delivery_at_most_180_days_old(): void
+    {
+        $c = $this->customer();
+        $this->assertSame('2026-06-27', $this->acting($c)->getJson('/api/my/file/options')->json('oldest'));
+
+        foreach (['2026-06-26', '1999-01-01'] as $old) {
+            $this->assertMaxQueries(1, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form(['dr_date' => $old]))->assertStatus(422)
+                ->assertJsonPath('message', 'This delivery is over 180 days old. Ask your account specialist.'));
+        }
+        $this->assertSame(0, VoucherRequest::count());
+        $this->acting($c)->postJson('/api/my/requests', $this->form(['dr_date' => '2026-06-27']))->assertCreated(); // the 180th day
+
+        $old = $this->req($c, ['dr_date' => '2026-06-01']); // filed in time, returned late: it can still be fixed
+        $this->acting($c)->postJson("/api/my/requests/{$old->id}/fix", $this->form(['dr_no' => 'MADBDR0000037692', 'dr_date' => '2026-06-01']))->assertOk();
     }
 
     public function test_the_specialist_must_be_an_active_person_who_can_endorse(): void

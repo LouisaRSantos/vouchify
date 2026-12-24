@@ -76,6 +76,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
 ## Browser safety (QA-20, user's OK 2026-12-24)
 - Every answer (`SecurityHeaders`) tells the browser: never show Vouchify inside another site's page (`X-Frame-Options: DENY`), never guess a file's
   type, never tell another site which page a person came from. On the live site over HTTPS it also says "HTTPS only" for a year, for this address alone.
+- The sign-in cookie goes over HTTPS only on the live site (`APP_ENV=production`), with nothing to set (QA-25, user's OK 2026-12-24); `SESSION_SECURE_COOKIE`
+  still overrides it. So the live site must be HTTPS: over plain HTTP nobody can sign in.
 - Not done: a full content policy (CSP). Alpine needs `unsafe-eval`, so it would protect little.
 
 ## Requests
@@ -121,6 +123,9 @@ Business rules, one place each. Tables, columns, the stage table, background job
   filed before, answers "This delivery was already filed. See your Requests, or ask your account specialist." without the ticket (it may be another customer's). 10 filings
   and fixes a minute per customer, 30 photo uploads a minute. `/api/me` carries `file` (the page's address, or null without `requests.add`): the
   phone egg and the File a request buttons follow it.
+  A delivery is **at most 180 days old** (`MyFileController::MAX_DAYS`, QA-24, user's OK 2026-12-24): "This delivery is over 180 days old. Ask your account
+  specialist."; the list below shows an older one as "Over 180 days old" and it cannot be picked. It goes by the date they give, not BOS's. Staff may file an
+  older one for them, and a returned request can always be fixed.
   **Which delivery?** (slice 34d, user's decisions 2026-12-23): 0.4 s after the order reference changes, the form asks
   `GET /api/my/orders/{name}/drs` (`requests.form`; a leading # and any letter case are fine). It lists the DRs `SyncOrderDrs` found for **their
   own** order (another customer's or an unknown order is an empty list, never a 404), dated first, oldest first, each marked **already filed** when
@@ -168,8 +173,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
   refresh. The email of somebody who may be the account specialist (above) assigns it; none or any other leaves it unassigned and every AS sees it. `customer_no` is only kept in the
   event until slice 15 maps BOS codes. Stage `filed`, `source = ra`, ticket `RTV-<order>-<DR>-RA` (so a customer's claim on the same DR keeps
   its own ticket). The same `ra_no`, or the same order and DR, again changes nothing and answers 200 with the ticket. 3 queries, no session.
-  BOS checks it, but it is **never auto-approved**: the AS approves it alone (`requests.approve`, from `filed`, amount prefilled from BOS)
-  and never endorses it; Logistics is skipped. Everything after approval is the same (voucher, email).
+  BOS checks it, but it is **never auto-approved**: its AS or an admin approves it alone (from `filed`, amount prefilled from BOS; needs `requests.approve`
+  and `requests.endorse`, so never Logistics: 403, no button; QA-12, user's OK 2026-12-24) and never endorses it; Logistics is skipped. Everything after approval is the same (voucher, email).
   An RA request is **never returned to the customer** and never changed by Fix and resend, by the customer or staff (QA-06, user's OK
   2026-12-24): the customer did not file it. A wrong one is approved with a corrected amount, covered, or rejected by an admin.
 - Covered (slice 10b): one delivery gets one voucher. Job `CoverRaRequests` (scheduler, every minute) pairs an RA request with a customer
