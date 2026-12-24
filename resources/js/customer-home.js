@@ -30,12 +30,13 @@ Alpine.data('customerHome', () => ({
             this.crack();
         }
         addEventListener('crack', this.crack);
-        // the 3D egg for the reveal, when the browser is idle (building it takes a moment): nothing to crack, nothing to load
+        // the 3D egg for the reveal, when the browser is idle: nothing to crack, nothing to load
         if (this.ready) (window.requestIdleCallback ?? ((f) => setTimeout(f, 800)))(() => this.$store.reveal.warm(), { timeout: 2500 });
     },
 
     destroy() {
         removeEventListener('crack', this.crack); // an in-place page swap leaves Home
+        this.$store.reveal.closed();
     },
 
     // the counts, 0 while loading or when the Customer role may not see vouchers

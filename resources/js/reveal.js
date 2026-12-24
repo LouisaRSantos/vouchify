@@ -6,9 +6,9 @@ import { call } from './http.js';
  *
  * The Home hero shows plain pictures of the egg (public/img/egg-*.webp, drawn once from the 3D scene), so the page needs no 3D.
  * The 3D egg is for the reveal only, and follows "Heavy visuals" in docs/design.md:
- *  1. warm(): once the Home page has its data and there is a voucher to crack, load three.js (self-hosted, low priority) and the egg
- *     (reveal3d.js), so a tap finds them ready.
- *  2. open(): the dialog opens at once; the codes are asked for then (GET /api/my/vouchers), and the egg shakes, bursts and lets the
+ *  1. warm(): once the Home page has its data and there is a voucher to crack, load three.js (self-hosted, low priority), the egg
+ *     (reveal3d.js) and its shape (built in a worker), so a tap finds them ready. Home itself never holds a 3D scene.
+ *  2. open(): the dialog opens at once; the scene is made while the codes are asked for (GET /api/my/vouchers), and the egg shakes, bursts and lets the
  *     coupons rise. The codes slide in when the burst is done (or on a tap, or after 6 s). Without 3D (no WebGL, a failed load, or not
  *     ready in 4 s) the flat egg shows and the codes just slide in.
  *  3. Reduced motion: the egg is drawn once, already burst, and the codes are shown at once.
@@ -103,9 +103,14 @@ const sfx = (i) => {
     } catch {} // no audio in this browser: the reveal is enough
 };
 
+const noEgg = (error) => {
+    console.warn('3D egg unavailable, showing the flat egg.', error);
+    return null;
+};
+
 // the egg and its load stay out of Alpine's reactive store: a proxy around a three.js scene would only slow it down
-let egg = null;
-let loading = null; // resolves to the egg, or to null when 3D is not available
+let egg = null; // resolves to the scene, or to null; only while the dialog is open
+let loading = null; // resolves to a function that makes the scene, or to null when 3D is not available
 
 Alpine.store('reveal', {
     flat: false, // this open has no 3D egg: show the flat one
@@ -134,19 +139,18 @@ Alpine.store('reveal', {
     },
 
     warm() {
-        if (loading || egg) return;
+        if (loading) return;
         if (!hasWebGL()) return;
         loading = (async () => {
             try {
-                // three must run first (reveal3d uses its global), but both download in parallel
+                // three must run first (reveal3d uses its global), but all of it loads in parallel
                 const chunk = import('./reveal3d.js');
+                const shape = import('./shell3d.js').then((m) => m.eggShape());
                 await loadScript(document.querySelector('[data-three]').dataset.three);
-                const { createEgg } = await chunk;
-                egg = createEgg(document.createElement('canvas'));
-                return egg;
+                const [{ createEgg }, shell] = [await chunk, await shape];
+                return () => createEgg(document.createElement('canvas'), shell);
             } catch (error) {
-                console.warn('3D egg unavailable, showing the flat egg.', error);
-                return null;
+                return noEgg(error);
             }
         })();
     },
@@ -164,16 +168,19 @@ Alpine.store('reveal', {
         document.documentElement.style.setProperty('--sb', innerWidth - document.documentElement.clientWidth + 'px');
         dlg.showModal();
         this.warm();
-        // still inside the tap: a browser lets audio start only then (from /home#crack there is no tap, so no sound)
-        const bell = Alpine.store('bell');
-        try {
-            if (bell?.sound) (bell.ctx ??= new AudioContext()).resume?.();
-        } catch {}
-        sfx('tap'); // the tap itself gets a sound
+        // the tap itself gets a sound. A browser lets audio start only as part of a tap (from /home#crack there is none, so no sound), and a timer
+        // under a second still counts. The first start stops the page for up to 0.4 s on a phone, so then the dialog is drawn first.
+        if (Alpine.store('bell')?.ctx) sfx('tap');
+        else setTimeout(sfx, 50, 'tap');
 
+        // the scene, a moment after the dialog so that one is on screen first
+        const scene = loading?.then(async (make) => {
+            await new Promise((done) => setTimeout(done, 50));
+            return make && seq === this.seq && dlg.open ? (egg ??= make().catch(noEgg)) : null;
+        });
         const [r, three] = await Promise.all([
             call('GET', '/api/my/vouchers?ready=50&used=1'),
-            loading ? Promise.race([loading, new Promise((done) => setTimeout(done, SLOW, null))]) : null,
+            scene ? Promise.race([scene, new Promise((done) => setTimeout(done, SLOW, null))]) : null,
         ]);
         if (seq !== this.seq || !dlg.open || !r) return;
         const ready = r.data.counts?.ready;
@@ -214,11 +221,13 @@ Alpine.store('reveal', {
         step();
     },
 
-    // the dialog closed: the egg goes back together once the fade is over
+    // the dialog closed, or Home is left under it: the scene goes once the fade is over
     closed() {
         this.seq++;
         setTimeout(() => {
-            if (!document.getElementById('reveal')?.open) egg?.home();
+            if (document.getElementById('reveal')?.open) return;
+            egg?.then((e) => e?.free());
+            egg = null;
         }, 350);
     },
 

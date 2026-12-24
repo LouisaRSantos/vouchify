@@ -38,12 +38,13 @@ Alpine.data('eggLoader', (threeUrl) => ({
 
         const slow = setTimeout(() => (this.flat = !this.ready), 4000);
         try {
-            // three must run first (egg3d uses its global), but both download in parallel
+            // three must run first (egg3d uses its global), but all of it loads in parallel; the shape is built in a worker
             const chunk = import('./egg3d.js');
+            const shape = import('./shell3d.js').then((m) => m.eggShape());
             await loadScript(threeUrl);
             const { startLoginEgg } = await chunk;
             const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-            this.egg = startLoginEgg(this.$refs.gl, this.$root, document.getElementById('stub'), still);
+            this.egg = await startLoginEgg(this.$refs.gl, this.$root, document.getElementById('stub'), still, await shape);
             requestAnimationFrame(() => (this.ready = true));
         } catch (error) {
             console.warn('3D egg unavailable, showing the flat egg.', error);

@@ -1,17 +1,16 @@
+import { prepare, rendererOn, shardsOf } from './shell3d.js';
+
 /*
  * The "crack the egg" reveal (slice 32c): shake three times, burst the top off, let the coupons rise out of the shell.
- * Ported from docs/design/prototype-v2.html (eggScene: the reveal(), fit() and snap() parts). The shell is the same one as the
- * login egg's (egg3d.js); it is repeated here and not imported because egg3d.js draws the login scene. When the login work is
- * committed, both can build it from one shared module.
+ * Ported from docs/design/prototype-v2.html (eggScene: the reveal(), fit() and snap() parts). The shell is the login egg's (shell3d.js).
  *
  * This file is a lazy chunk. It uses the THREE global from the self-hosted public/vendor/three-r128/three.min.js, which reveal.js
  * loads at low priority once the Home page has its data (and there is a voucher to crack). Never import it statically: see "Heavy visuals" in docs/design.md.
+ * The scene lives only while the dialog is open: reveal.js makes it as the dialog opens and calls free() after it closes.
  */
-export function createEgg(cv) {
+export async function createEgg(cv, shape) {
     const T = window.THREE;
-    const ren = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
-    ren.setPixelRatio(Math.min(devicePixelRatio, 2));
-    ren.outputEncoding = T.sRGBEncoding;
+    const ren = rendererOn(T, cv);
 
     const sc = new T.Scene();
     const cam = new T.PerspectiveCamera(32, 1, 0.1, 50);
@@ -26,147 +25,9 @@ export function createEgg(cv) {
     root.add(body);
     sc.add(root);
 
-    // a fixed seed, so the egg breaks the same way every time
-    let sd = 7;
-    const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-
-    const K = 1.32;
-    const w = (y) => 1 - 0.17 * y;
-    const P = (p, s) => [p.x * w(p.y) * s, p.y * K * s, p.z * w(p.y) * s];
-    const N = (p) => {
-        const y = p.y;
-        const W = w(y);
-        const g = 2 * W * -0.17 * (1 - y * y) - 2 * y * W * W;
-        return new T.Vector3(2 * p.x * W, -g / K, 2 * p.z * W).normalize();
-    };
-
-    const n = 22;
-    const seeds = Array.from({ length: n }, (_, i) => {
-        const y = 1 - (2 * (i + 0.5)) / n;
-        const a = i * 2.39996 + rnd() * 0.7;
-        const r = Math.sqrt(1 - y * y);
-        return new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r).normalize();
-    });
-
-    // cells are cut along wobbly lines through the triangles, so broken edges look like eggshell and not like pixels
-    const wob = (v) => {
-        const { x, y, z } = v;
-        return new T.Vector3(
-            x + 0.075 * Math.sin(5.3 * y + 2.1 * z) + 0.034 * Math.sin(13 * z + 4 * x) + 0.015 * Math.sin(31 * y + 17 * x),
-            y + 0.075 * Math.sin(4.7 * z + 1.7) + 0.034 * Math.sin(12 * x + 3 * y) + 0.015 * Math.sin(29 * z + 11 * y),
-            z + 0.075 * Math.sin(5.9 * x + 0.6) + 0.034 * Math.sin(14 * y + 5 * z) + 0.015 * Math.sin(27 * x + 19 * z),
-        );
-    };
-
-    const geo = new T.IcosahedronGeometry(1, 36);
-    const pa = geo.attributes.position;
-    const vert = new Map();
-    const at = (i) => {
-        const v = new T.Vector3().fromBufferAttribute(pa, i).normalize();
-        const k = `${Math.round(v.x * 1e4)},${Math.round(v.y * 1e4)},${Math.round(v.z * 1e4)}`;
-        let o = vert.get(k);
-        if (!o) {
-            const q = wob(v);
-            const g = seeds.map((s) => q.dot(s));
-            let id = 0;
-            g.forEach((d, j) => {
-                if (d > g[id]) id = j;
-            });
-            o = { v, g, id, c: null };
-            vert.set(k, o);
-        }
-        return o;
-    };
-
-    // keep the part of a polygon where cell i beats cell j; 'cut' marks edges that became a broken edge
-    const clip = (poly, i, j) => {
-        const out = [];
-        poly.forEach((a, m) => {
-            const b = poly[(m + 1) % poly.length];
-            const A = a.g[i] - a.g[j];
-            const B = b.g[i] - b.g[j];
-            if (A >= 0) out.push(a);
-            if (A >= 0 !== B >= 0) {
-                const t = A / (A - B);
-                out.push({
-                    v: a.v.clone().lerp(b.v, t).normalize(),
-                    g: a.g.map((x, q) => x + (b.g[q] - x) * t),
-                    cut: A >= 0 ? true : a.cut,
-                });
-            }
-        });
-        return out;
-    };
-
-    const bufs = seeds.map(() => ({ p: [], n: [], c: [] }));
-    const A0 = new T.Color(0xfae6cc).convertSRGBToLinear();
-    const A1 = new T.Color(0xc9925a).convertSRGBToLinear();
-    const IN = new T.Color(0xffdcae).convertSRGBToLinear();
-    const spots = Array.from({ length: 210 }, () => ({
-        d: new T.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(),
-        r: 1 - Math.pow(rnd(), 4) * 0.0009 - 0.00012,
-    }));
-    const col = (v) => {
-        let wt = 0;
-        for (const s of spots) {
-            const d = (s.d.dot(v) - s.r) / (1 - s.r);
-            if (d > 0) wt = Math.max(wt, Math.min(1, d * 1.8));
-        }
-        return wt ? A0.clone().lerp(A1, wt) : A0;
-    };
-    const push = (b, p, nn, c) => {
-        b.p.push(...p);
-        b.n.push(nn.x, nn.y, nn.z);
-        b.c.push(c.r, c.g, c.b);
-    };
-
-    for (let i = 0; i < pa.count; i += 3) {
-        const t = [at(i), at(i + 1), at(i + 2)];
-        for (const id of new Set(t.map((o) => o.id))) {
-            let Q = t.map((o) => ({ v: o.v, g: o.g, o }));
-            for (const j of new Set(t.map((o) => o.id))) if (j !== id) Q = clip(Q, id, j);
-            if (Q.length < 3) continue;
-            const b = bufs[id];
-            const R = Q.map((q) => ({
-                o: P(q.v, 1),
-                i: P(q.v, 0.945),
-                n: N(q.v),
-                c: q.o ? q.o.c || (q.o.c = col(q.v)) : col(q.v),
-            }));
-            const M = R.map((q) => q.n.clone().negate());
-            for (let k = 1; k < Q.length - 1; k++) {
-                for (const m of [0, k, k + 1]) push(b, R[m].o, R[m].n, R[m].c);
-                for (const m of [k + 1, k, 0]) push(b, R[m].i, M[m], IN);
-            }
-            Q.forEach((q, m) => {
-                if (!q.cut) return;
-                const u = (m + 1) % Q.length;
-                const nn = q.v.clone().cross(Q[u].v).normalize().negate();
-                for (const x of [R[m].o, R[m].i, R[u].o, R[u].o, R[m].i, R[u].i]) push(b, x, nn, IN);
-            });
-        }
-    }
-
-    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: T.DoubleSide });
-    const shards = bufs.map((b, i) => {
-        const g = new T.BufferGeometry();
-        for (const [k, a] of [['position', b.p], ['normal', b.n], ['color', b.c]]) {
-            g.setAttribute(k, new T.Float32BufferAttribute(a, 3));
-        }
-        const c = new T.Vector3(...P(seeds[i], 1));
-        g.translate(-c.x, -c.y, -c.z);
-        const m = new T.Mesh(g, mat);
-        m.position.copy(c);
-        body.add(m);
-        return {
-            m,
-            c,
-            far: 0.45 + rnd() * 0.5,
-            ax: new T.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(),
-            an: 0.5 + rnd() * 1.3,
-            ph: rnd() * 6,
-        };
-    });
+    const shell = new T.Group();
+    body.add(shell);
+    const shards = shardsOf(T, shape, shell);
 
     // reveal parts: a glowing core seen through the cracks, a light inside the shell, a halo, and curled coupons
     const glowTex = (() => {
@@ -185,7 +46,7 @@ export function createEgg(cv) {
     const lamp = new T.PointLight(0xff9440, 0, 7);
     const core = new T.Mesh(new T.SphereGeometry(0.9, 32, 24), new T.MeshBasicMaterial({ color: new T.Color(0xffc25a).convertSRGBToLinear() }));
     const loot = new T.Group();
-    core.scale.y = K;
+    core.scale.y = 1.32; // as tall as the egg (K in eggshell.js)
     halo.position.z = -1.6;
     lamp.position.set(0, 0.25, 0.2);
     root.add(halo, lamp, loot);
@@ -363,12 +224,14 @@ export function createEgg(cv) {
     };
 
     // amts: the amounts to curl out of the egg (the newest three); out(): called once the codes may slide in; sfx(i): crack i (0-2), burst 3
-    function play(host, amts, out, reduce, sfx) {
+    async function play(host, amts, out, reduce, sfx) {
         home();
         still = reduce;
-        show = { host, out, t: 0, sfx };
-        host.append(cv);
+        const mine = (show = { host, out, t: 0, sfx });
         amts.forEach((a) => loot.add(coupon(a)));
+        await prepare(ren, sc, cam, [...loot.children]); // now, or they stop the page at the burst
+        if (show !== mine) return; // closed meanwhile
+        host.append(cv);
         rx = ry = 0;
         cv.addEventListener('pointerup', tap);
         document.addEventListener('pointermove', onMove);
@@ -401,6 +264,18 @@ export function createEgg(cv) {
         cv.remove();
     }
 
+    // the scene is done with: give the memory and the graphics card back
+    function free() {
+        home();
+        sc.traverse((o) => {
+            o.geometry?.dispose();
+            o.material?.map?.dispose();
+            o.material?.dispose();
+        });
+        ren.dispose();
+        ren.forceContextLoss();
+    }
+
     // One still of the same egg: whole and cracked, whole, and empty. NOT used by the app: public/img/egg-cracked.webp, egg-whole.webp
     // and egg-empty.webp were drawn once from this (the prototype's snap(): 520 x 620, saved as WebP 0.92), so the Home page needs no 3D.
     // Call it again, from a console on a page that loaded this chunk, only if the egg itself changes.
@@ -431,5 +306,6 @@ export function createEgg(cv) {
         return out;
     }
 
-    return { play, home, stills };
+    await prepare(ren, sc, cam, [shell, core, halo]);
+    return { play, free, stills };
 }
