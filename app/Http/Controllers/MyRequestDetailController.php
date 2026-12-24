@@ -107,7 +107,7 @@ class MyRequestDetailController extends Controller
             // what the Fix form fills from (slice 33): the ids of the picked issue type and account specialist
             'issue_id' => $r->issue_type_id,
             'specialist_id' => $r->account_specialist_id,
-            'actions' => ! $preview && $r->stage === 'returned' && $request->user()->hasPermission('requests.edit') ? ['fix'] : [], // never as the previewed customer
+            'actions' => ! $preview && $r->stage === 'returned' && $r->source !== 'ra' && $request->user()->hasPermission('requests.edit') ? ['fix'] : [], // never as the previewed customer
             'filed_at' => $r->created_at ? Carbon::parse($r->created_at)->toIso8601String() : null,
         ], 'nav' => ['newer' => $r->newer, 'older' => $r->older, 'pos' => (int) $r->pos, 'total' => (int) $r->total]]);
     }

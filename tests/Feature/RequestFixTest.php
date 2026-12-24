@@ -143,6 +143,16 @@ class RequestFixTest extends TestCase
             ->assertJsonPath('message', "Already filed, see {$other->ticket_no}.");
     }
 
+    public function test_an_ra_request_is_never_fixed(): void
+    {
+        $as = $this->staff('account_specialist');
+        $ra = $this->returned($as, ['source' => 'ra', 'customer_dr' => null]); // returned before the rule (QA-06)
+
+        $this->fix($as, $ra, $this->body($ra))->assertStatus(409)
+            ->assertJsonPath('message', 'An RA request is not returned to the customer. Approve it, or ask an admin to reject it.');
+        $this->assertSame(['returned', 10, 0], [$ra->refresh()->stage, $ra->pcs_claimed, RequestEvent::count()]);
+    }
+
     public function test_only_a_returned_request_the_person_may_see_can_be_fixed(): void
     {
         $as = $this->staff('account_specialist');

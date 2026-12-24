@@ -42,6 +42,9 @@ class RequestReviewController extends Controller
         'reopen' => ['requests.close', ['rejected'], 'filed', 'reopened'],
     ];
 
+    /** The customer never filed an RA request, so it is never sent to them to fix, and nobody rewrites it (QA-06). */
+    public const RA_NOT_RETURNED = 'An RA request is not returned to the customer. Approve it, or ask an admin to reject it.';
+
     /** A voucher `vx` of another request for this request's delivery. The update reads only `vouchers` (MySQL refuses its own table there). */
     private const OTHER_VOUCHER = 'vx.request_id <> voucher_requests.id and (vx.dr_no = voucher_requests.dr_no or vx.code = voucher_requests.customer_dr)';
 
@@ -84,7 +87,7 @@ class RequestReviewController extends Controller
             $done = VoucherRequest::whereKey($id)
                 ->where('stage', $from)
                 ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
-                ->when($action === 'endorse', fn ($q) => $q->where('source', '!=', 'ra'))
+                ->when(in_array($action, ['endorse', 'return'], true), fn ($q) => $q->where('source', '!=', 'ra'))
                 ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->where('source', 'ra'))
                 ->when($action === 'approve', fn ($q) => $q->where(fn ($q) => $q->whereNull('endorsed_by')->orWhere('endorsed_by', '!=', $user->id))
                     ->whereRaw('not exists (select 1 from vouchers vx where '.self::OTHER_VOUCHER.')'))
@@ -153,8 +156,8 @@ class RequestReviewController extends Controller
     }
 
     /**
-     * Nothing changed: not visible or gone (404), no longer at that step (409), the approver endorsed it (403), or its delivery
-     * already has another request's voucher (409). One read.
+     * Nothing changed: not visible or gone (404), no longer at that step (409), an RA request returned (422), the approver
+     * endorsed it (403), or its delivery already has another request's voucher (409). One read.
      */
     private function why(int $id, User $user, string $from, string $action): JsonResponse
     {
@@ -170,6 +173,9 @@ class RequestReviewController extends Controller
         }
         if ($r->stage !== $from) {
             return response()->json(['message' => 'This request has already moved on. Reload to see where it is now.'], 409);
+        }
+        if ($action === 'return' && $r->source === 'ra') {
+            return response()->json(['message' => self::RA_NOT_RETURNED], 422);
         }
 
         if ($r->endorsed_by === $user->id) {

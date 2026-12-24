@@ -152,6 +152,36 @@ class RequestReviewTest extends TestCase
         $this->assertSame('filed', $ra->refresh()->stage);
     }
 
+    public function test_an_ra_request_is_never_returned_to_the_customer(): void
+    {
+        $as = $this->staff('account_specialist');
+        $ra = $this->make('filed', $as, ['source' => 'ra', 'customer_dr' => null]);
+
+        foreach ([$as, $this->staff('admin')] as $user) {
+            $this->review($user, $ra, ['action' => 'return', 'remarks' => 'Wrong pieces.'])->assertStatus(422)
+                ->assertJsonPath('message', 'An RA request is not returned to the customer. Approve it, or ask an admin to reject it.');
+        }
+        $this->assertSame(['filed', null, 0], [$ra->refresh()->stage, $ra->remarks, RequestEvent::count()]);
+
+        $this->assertSame(['approve'], $this->acting($as)->getJson("/api/requests/{$ra->id}")->assertOk()->json('request.actions'));
+        $ra->forceFill(['stage' => 'returned'])->save(); // one returned before the rule: no Fix either
+        $this->assertSame([], $this->acting($as)->getJson("/api/requests/{$ra->id}")->assertOk()->json('request.actions'));
+    }
+
+    public function test_the_migration_puts_returned_ra_requests_back_to_filed_and_leaves_claims_alone(): void
+    {
+        $ra = $this->make('returned', null, ['source' => 'ra', 'customer_dr' => null, 'remarks' => 'Wrong pieces.']);
+        $approved = $this->make('approved', null, ['source' => 'ra', 'customer_dr' => null]);
+        $claim = $this->make('returned', null, ['remarks' => 'Add a photo.']);
+
+        (require database_path('migrations/2026_12_24_000002_put_returned_ra_requests_back_to_filed.php'))->up();
+
+        $this->assertSame(['filed', null], [$ra->refresh()->stage, $ra->remarks]);
+        $this->assertSame(['approved', 'returned', 'Add a photo.'], [$approved->refresh()->stage, $claim->refresh()->stage, $claim->remarks]);
+        $e = RequestEvent::sole();
+        $this->assertSame([$ra->id, 'reopened', 'system', 'returned', 'filed'], [$e->request_id, $e->action, $e->actor_type, $e->from_stage, $e->to_stage]);
+    }
+
     public function test_the_amount_must_be_pesos_above_zero(): void
     {
         $lg = $this->staff('logistics');

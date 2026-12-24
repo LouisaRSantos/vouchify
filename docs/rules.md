@@ -140,6 +140,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
   its own ticket). The same `ra_no`, or the same order and DR, again changes nothing and answers 200 with the ticket. 3 queries, no session.
   BOS checks it, but it is **never auto-approved**: the AS approves it alone (`requests.approve`, from `filed`, amount prefilled from BOS)
   and never endorses it; Logistics is skipped. Everything after approval is the same (voucher, email).
+  An RA request is **never returned to the customer** and never changed by Fix and resend, by the customer or staff (QA-06, user's OK
+  2026-12-24): the customer did not file it. A wrong one is approved with a corrected amount, covered, or rejected by an admin.
 - Covered (slice 10b): one delivery gets one voucher. Job `CoverRaRequests` (scheduler, every minute) pairs an RA request with a customer
   claim on the same DR: the RA request is covered when the claim has the same pieces or already has its voucher (approved or later); the
   claim is covered when the RA request is already approved or later. Open on both sides with different pieces: nothing happens and the AS

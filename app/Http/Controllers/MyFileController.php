@@ -123,7 +123,7 @@ class MyFileController extends Controller
             $moved = DB::transaction(function () use ($id, $me, $fields, $d) {
                 $done = DB::table('voucher_requests')
                     ->where('id', $id)->where('customer_id', $me)->where('stage', 'returned')->whereNull('deleted_at')
-                    ->where('source', '<>', 'import')
+                    ->whereNotIn('source', ['import', 'ra']) // only what the customer filed (QA-06)
                     ->whereRaw('exists (select 1 '.self::ENDORSER.')', [$fields['account_specialist_id']])
                     ->whereRaw('not '.RequestController::VOUCHERED, [$d['dr'], $d['key']])
                     ->update([...$fields, 'stage' => 'filed', 'remarks' => null, 'endorsed_by' => null, 'endorsed_at' => null,
@@ -140,7 +140,7 @@ class MyFileController extends Controller
 
         if (! $moved) {
             $row = DB::table('voucher_requests')->where('id', $id)->where('customer_id', $me)->whereNull('deleted_at')
-                ->where('source', '<>', 'import')->selectRaw('stage, '.RequestController::VOUCHERED.' as v', [$d['dr'], $d['key']])->first();
+                ->whereNotIn('source', ['import', 'ra'])->selectRaw('stage, '.RequestController::VOUCHERED.' as v', [$d['dr'], $d['key']])->first();
 
             return match ($row?->stage) {
                 null => response()->json(['message' => 'That request was not found.'], 404),

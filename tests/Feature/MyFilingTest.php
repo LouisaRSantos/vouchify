@@ -271,6 +271,16 @@ class MyFilingTest extends TestCase
         $this->assertSame('returned', $imported->fresh()->stage);
     }
 
+    public function test_a_customer_never_rewrites_an_ra_request(): void
+    {
+        $c = $this->customer();
+        $ra = $this->req($c, ['source' => 'ra', 'customer_dr' => null]); // returned before the rule (QA-06)
+
+        $this->assertMaxQueries(3, fn () => $this->acting($c)->postJson("/api/my/requests/{$ra->id}/fix", $this->form(['pcs_claimed' => 60]))->assertNotFound());
+        $this->assertSame(['returned', 5, null], [$ra->fresh()->stage, $ra->fresh()->pcs_claimed, $ra->fresh()->customer_dr]);
+        $this->acting($c)->getJson("/api/my/requests/{$ra->id}")->assertOk()->assertJsonPath('request.actions', []);
+    }
+
     public function test_a_fix_with_a_specialist_who_cannot_endorse_is_refused(): void
     {
         $c = $this->customer();
