@@ -55,8 +55,8 @@ dl.kv dd.code { overflow-wrap: anywhere; }
     .mt.ap tr.none td { display: block; padding: 1.2rem 1rem; }
 }
 
-/* five chips must all show on a phone (Errors is the one people come for), so they sit tighter than the scrolling row of Requests */
+/* tighter than the chips of Requests, so more of them show before the row scrolls sideways (QA-30) */
 @media (max-width: 520px) {
     #app.side .mod:has(.mt.ap) .cap .sg { gap: 0.1rem; }
-    #app.side .mod:has(.mt.ap) .cap .sg button { flex: 1 1 auto; padding-inline: 0.45rem; font-size: 0.8125rem; }
+    #app.side .mod:has(.mt.ap) .cap .sg button { padding-inline: 0.45rem; font-size: 0.8125rem; }
 }

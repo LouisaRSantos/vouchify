@@ -13,7 +13,7 @@ Alpine.data('ref', () => ({
     f: '', // '' all, 'on', 'off'
     sorted: false,
     dir: 1,
-    form: null, // the drawer: { id, name }; id null = a new one
+    form: { id: null, name: '' }, // the drawer; id null = a new one. Never null: its input reads form.name from the first load (QA-21)
     err: '',
     busy: false,
     msg: '',

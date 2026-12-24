@@ -237,7 +237,7 @@ stage chip, shown only when the item has claims.
 ## Vouchers
 `vouchers.blade.php` + `vouchers.js` + `vouchers.css` (the prototype-v2 `vouchDesk()`, slice 26a), a shell with no data: `GET /api/vouchers` fills it
 (`vouchers.view`). Title, a card of three status buttons (All issued, Ready to use, Used; each the peso total over "N vouchers", an orange tab under the
-one that is on; they filter the list and follow the search), a search box (code, name or order) and a card with sortable headers (Voucher, Customer, Order,
+one that is on; they filter the list and follow the search; on a phone they are three rows, the label and count left, the total right and the tab on the left edge, QA-30), a search box (code, name or order) and a card with sortable headers (Voucher, Customer, Order,
 Issued, Amount; Status is not sortable). A row is the code in monospace, the customer's name and email, the order that used it ("Not used yet" otherwise)
 with the date, the issued date, a Ready (green) or Used chip and the amount; 10 a page, Ready first and newest first at the start. "Showing 1–10 of 34"
 and a pager. Under 1100 px the Customer and Order columns go (the code cell then names the customer); on a phone a row is two lines (code and amount, then
@@ -295,7 +295,7 @@ Time ("Today" or "Yesterday" or the date, and the time, in Manila), System (an i
 and email have no HTTP code, so just `OK` or `Error`; a Shopify 200 that failed is `Error`), Took (ms) and the request number (a link that opens the request popup). A failed row has a red edge. 100 rows, then **Show 50 more**
 under "Showing 100 of N calls." (500 at most; the same as Audit logs). A row opens a drawer (a bottom sheet on a phone): the system and time, "Succeeded or Failed in N ms", Endpoint, Result, Request, the note
 "Shopify answered 200 but sent back userErrors, so Vouchify counts it as failed." when it applies, **Sent** and **Received** as pretty JSON, and "Keys, secrets and full customer IDs are masked (•••) before a call is
-logged." No Edit, Delete or Retry (no Retry, removed by the user 2026-12-23: the screen is a log only). On a phone a row is two lines (the call and the result, then the time and how long it took) and the chips sit tighter so all five show.
+logged." No Edit, Delete or Retry (no Retry, removed by the user 2026-12-23: the screen is a log only). On a phone a row is two lines (the call and the result, then the time and how long it took) and the chips scroll sideways like those of Audit logs (QA-30).
 
 ## The staff Home
 Home for staff without `dashboard.view` (Account Specialist, Logistics; the prototype's `staff()`, slice 25). `home.blade.php` with the same `reqs` component as
@@ -319,7 +319,7 @@ See them" (opens Requests on No voucher) and "3 emails could not be sent / Tryin
 over 650 ms, each with a change against the period before; who holds the open requests (bars; a click opens `/requests?stage=review|logistics|returned`) and
 the 3 that waited longest (open the popup), both without imported requests (QA-09); why customers claimed and which eggs (bars that regrow on a period change); the running-totals money chart
 (stepped Issued and Used lines, wipe-in, hover and left/right keys, "See as a table"). Three endpoints load it at the same time (`/api/dashboard`,
-`/eggs`, `/vouchers`), each card fills as its answer arrives. Phone: period first, cards two by two, then holders, money, why, eggs.
+`/eggs`, `/vouchers`), each card fills as its answer arrives. Phone: period first, cards two by two (a total in the millions stays on one line, QA-30), then holders, money, why, eggs.
 Differences from the prototype: no bell (no notifications yet); "Which eggs" counts BOS's returned lines per item and a claim BOS does not know yet under
 "DR not on record"; "Vouchers used" counts vouchers the hourly usage sync saw used (`vouchers.used_at`), and the Used line of the chart follows them (`/api/dashboard/vouchers` is 3 queries); an empty chart says "No vouchers approved yet"; "needs you" counts what
 the person can act on (filed ones for a verifier, endorsed ones for an approver who did not endorse them).

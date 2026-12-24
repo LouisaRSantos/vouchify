@@ -71,10 +71,10 @@
             </div>
 
             <dialog class="drawer" x-ref="drawer" aria-labelledby="ref-h" @click="$event.target === $el && $el.close()">
-                <form novalidate @submit.prevent="save()" x-show="form">
+                <form novalidate @submit.prevent="save()">
                     <div class="dh">
                         <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ $icon }}"/></svg></span>
-                        <h2 id="ref-h" x-text="(form?.id ? 'Edit ' : 'Add ') + '{{ $one }}'"></h2>
+                        <h2 id="ref-h" x-text="(form.id ? 'Edit ' : 'Add ') + '{{ $one }}'"></h2>
                         <button type="button" @click="$refs.drawer.close()" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
                     </div>
                     <div class="fields">

@@ -22,7 +22,7 @@
 
             <template x-if="r">
                 <div>
-                    <h1 x-text="headline"></h1>
+                    <h1 class="brk" x-text="headline"></h1>
                     <p class="row"><span class="st" :class="chip(r.stage)" x-text="r.status"></span><span x-text="r.ticket + ', filed ' + when(r.filed_at)"></span></p>
                     <div class="prg" :class="{ go: at > start }" x-show="at > 0" :style="{ '--from': start, '--to': at, '--ms': (at - start) * 0.55 + 's' }">
                         <div class="trk"><i></i><b x-show="working"></b></div>

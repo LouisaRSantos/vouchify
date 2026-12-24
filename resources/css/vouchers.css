@@ -108,11 +108,13 @@
 
 /* phone: code and amount on the first line, the customer and the status on the second (the prototype's two-line rows) */
 @media (max-width: 820px) {
-    .vst button { grid-template-columns: minmax(0, 1fr); padding: 0.7rem 0.8rem; }
-    .vst b { font-size: 1.1rem; }
-    .vst small { grid-row: 3; }
-    .vst button::after { inset-inline: 0.8rem; }
+    /* the totals one under the other, the amount on the right: three beside each other run together from a million pesos on (QA-30) */
+    .vst { grid-template-columns: minmax(0, 1fr); }
+    .vst button { align-items: center; padding: 0.6rem 1rem; }
+    .vst button + button { border-left: 0; border-top: 1px solid var(--line); }
+    .vst b { grid-area: 1 / 2 / 3 / 3; font-size: 1.25rem; }
     .vst span { font-size: 0.875rem; }
+    .vst button::after { inset: 0.6rem auto 0.6rem 0; width: 0.25rem; height: auto; border-radius: 0 0.25rem 0.25rem 0; transform: scaleY(0); }
 
     .mt.vl thead { display: none; }
 

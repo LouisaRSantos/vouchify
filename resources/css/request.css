@@ -61,6 +61,7 @@
 .stp > span { padding-inline: 0.4rem; }
 
 /* ---------- loading and not found ---------- */
+.brk { overflow-wrap: anywhere; } /* a customer's name with no spaces (QA-22) */
 .rq-sk { display: grid; gap: 0.8rem; }
 .rq-sk i { display: block; border-radius: 0.5rem; background: var(--soft); animation: rq-pulse 1.4s ease-in-out infinite; }
 .rq-sk .h { height: 2rem; width: min(26rem, 80%); }
