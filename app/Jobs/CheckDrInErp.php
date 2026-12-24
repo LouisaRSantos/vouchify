@@ -43,7 +43,7 @@ class CheckDrInErp
         $limit = bcadd((string) $s['auto_approve_limit'], '0', 2); // an optional cap on auto-approval; 0.00 = no cap
 
         $run = null;
-        $counts = ['checked' => 0, 'ok' => 0, 'no_match' => 0, 'no_data' => 0, 'price_check' => 0, 'unchanged' => 0, 'approved' => 0];
+        $counts = ['checked' => 0, 'ok' => 0, 'no_match' => 0, 'no_data' => 0, 'price_check' => 0, 'unchanged' => 0, 'approved' => 0, 'changed' => 0];
 
         try {
             VoucherRequest::query()
@@ -59,7 +59,7 @@ class CheckDrInErp
                         ->whereExists(fn ($e) => $e->select(DB::raw(1))->from('customer_bos_codes as b')
                             ->whereColumn('b.customer_id', 'voucher_requests.customer_id')->whereColumn('b.bos_cust_no', 'voucher_requests.bos_cust_no')
                             ->whereNotNull('b.confirmed_at'))))
-                ->select('id', 'customer_id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'bos_code_status', 'erp_checked_at', 'pcs_erp', 'amount_computed', 'endorsed_by', 'source')
+                ->select('id', 'customer_id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'bos_code_status', 'erp_checked_at', 'pcs_erp', 'amount_computed', 'endorsed_by', 'source', 'updated_at')
                 ->chunkById(self::CHUNK, function (Collection $chunk) use (&$run, &$counts, $recheck, $cap, $limit, $now) {
                     $run ??= SyncRun::create(['type' => $recheck ? 'erp_recheck' : 'erp_check', 'status' => 'running', 'started_at' => $now]);
                     $this->check($chunk, $cap, $limit, $now, $counts);
@@ -133,22 +133,15 @@ class CheckDrInErp
             }
 
             $rows = $bos->get(strtoupper($req->dr_no), collect());
-            $counts[$r['status']]++;
 
             // Matches BOS (an RA request never: its AS approves it, docs/rules.md), nobody has endorsed it yet, and it is under the cap (if there is one): the system approves it.
             $auto = $r['status'] === 'ok' && $codeStatus === 'confirmed' && $req->source !== 'ra' && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
                 && (bccomp($limit, '0', 2) === 0 || bccomp($r['amount'], $limit, 2) <= 0);
-            $counts['approved'] += $auto ? 1 : 0;
 
-            DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap, $auto, $codeStatus) {
-                if ($req->erp_checked_at !== null) {
-                    RequestLine::where('request_id', $req->id)->delete(); // a recheck replaces the old lines
-                }
-                if ($r['lines']) {
-                    RequestLine::insert(array_map(fn ($l) => [...$l, 'request_id' => $req->id, 'item_desc' => $names[$l['item_code']] ?? null], $r['lines']));
-                }
-
-                VoucherRequest::whereKey($req->id)->update([
+            DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap, $auto, $codeStatus, &$counts) {
+                // Written only if nobody changed the request since it was read (QA-02): a reject, return or endorse made
+                // during the BOS read wins, and a claim still waiting is read again on the next run.
+                $written = VoucherRequest::whereKey($req->id)->where('stage', 'filed')->where('updated_at', $req->updated_at)->update([
                     'erp_status' => $r['status'],
                     'erp_checked_at' => $now,
                     'pcs_erp' => $r['pcs_erp'],
@@ -159,6 +152,20 @@ class CheckDrInErp
                     'bos_code_status' => $codeStatus,
                     ...($auto ? ['stage' => 'approved', 'approved_at' => $now, 'amount_approved' => $r['amount']] : []),
                 ]);
+                if (! $written) {
+                    $counts['changed']++;
+
+                    return;
+                }
+                $counts[$r['status']]++;
+                $counts['approved'] += $auto ? 1 : 0;
+
+                if ($req->erp_checked_at !== null) {
+                    RequestLine::where('request_id', $req->id)->delete(); // a recheck replaces the old lines
+                }
+                if ($r['lines']) {
+                    RequestLine::insert(array_map(fn ($l) => [...$l, 'request_id' => $req->id, 'item_desc' => $names[$l['item_code']] ?? null], $r['lines']));
+                }
 
                 RequestEvent::record($req->id, 'erp_checked', 'system', null, null, null, $this->note($req->pcs_claimed, $r, $cap), [
                     'status' => $r['status'],

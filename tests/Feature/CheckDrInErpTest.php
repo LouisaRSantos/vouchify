@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\VoucherRequest;
 use Database\Seeders\IssueTypeSeeder;
 use Database\Seeders\SettingSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -219,6 +220,66 @@ class CheckDrInErpTest extends TestCase
 
         $this->assertSame(['no_data', 'no_match'], [$old->refresh()->erp_status, $moved->refresh()->erp_status]);
         $this->assertSame(0, SyncRun::count());
+    }
+
+    /** Runs $act once, the moment the job reads BOS (its slowest step), as a person acting while the job runs. */
+    private function duringBosRead(callable $act): void
+    {
+        $done = false;
+        DB::connection('erp')->listen(function (QueryExecuted $q) use ($act, &$done) {
+            if (! $done && str_contains($q->sql, 'net_delivered')) {
+                $done = true;
+                $act();
+            }
+        });
+    }
+
+    public function test_a_reject_made_while_bos_is_read_wins_and_the_job_writes_nothing(): void
+    {
+        $this->bos('VICBDR1', '14000084', '71', '615.33');
+        $req = $this->claim('VICBDR1', 71);
+        Carbon::setTestNow('2026-12-21 07:00:00');
+        $this->duringBosRead(function () use ($req) {
+            Carbon::setTestNow('2026-12-21 07:00:01');
+            $req->fresh()->forceFill(['stage' => 'rejected', 'remarks' => 'Spam'])->save();
+        });
+
+        $this->run_();
+
+        $req->refresh();
+        $this->assertSame(['rejected', 'pending', null], [$req->stage, $req->erp_status, $req->amount_approved]);
+        $this->assertSame(0, RequestEvent::count());
+        $this->assertSame(0, RequestLine::count());
+        $counts = SyncRun::sole()->counts;
+        $this->assertSame([1, 1, 0], [$counts['checked'], $counts['changed'], $counts['approved']]);
+    }
+
+    public function test_a_claim_endorsed_while_bos_is_read_is_not_auto_approved_and_one_still_filed_is_checked_next_run(): void
+    {
+        $this->bos('VICBDR1', '14000084', '71', '615.33');
+        $this->bos('VICBDR2', '14000084', '10', '86.67');
+        $endorsed = $this->claim('VICBDR1', 71);
+        $edited = $this->claim('VICBDR2', 10);
+        Carbon::setTestNow('2026-12-21 07:00:00');
+        $as = User::factory()->create();
+        $this->duringBosRead(function () use ($endorsed, $edited, $as) {
+            Carbon::setTestNow('2026-12-21 07:00:01');
+            $endorsed->fresh()->forceFill(['stage' => 'endorsed', 'endorsed_by' => $as->id, 'endorsed_at' => now()])->save();
+            $edited->fresh()->forceFill(['notes' => 'Box 2 too'])->save(); // still filed, but changed since the read
+        });
+
+        $this->run_();
+
+        $this->assertSame(['endorsed', 'pending'], [$endorsed->fresh()->stage, $endorsed->fresh()->erp_status]);
+        $this->assertSame(['filed', 'pending'], [$edited->fresh()->stage, $edited->fresh()->erp_status]);
+        $this->assertSame(0, RequestEvent::count());
+
+        Carbon::setTestNow('2026-12-21 07:01:00');
+        $this->run_(); // the next minute: the edited claim is read again and approved; the endorsed one is left to Logistics
+
+        $this->assertSame(['approved', 'ok'], [$edited->fresh()->stage, $edited->fresh()->erp_status]);
+        $this->assertSame('endorsed', $endorsed->fresh()->stage);
+        $this->assertSame([$edited->id], RequestEvent::where('action', 'approved')->pluck('request_id')->all());
     }
 
     public function test_one_claim_costs_a_handful_of_queries_and_bos_is_only_read(): void

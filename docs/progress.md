@@ -1,6 +1,6 @@
 # Progress
 
-**Next:** none queued; the user sets it. 34c (Delivered from BOS) and 34d (Which delivery? on the filing form) are done. (slice 35, the customer bell, and slice 33, customer filing, are done; slice 37, a crack egg in the customer's phone bar, was dropped by the user on 2026-12-23: the bar's egg stays File, as in the prototype) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Export CSV (23b) and Retry on API calls (24c) were removed by the user (2026-12-23). Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
+**Next:** QA fixes 2, step 3 of the fix plan in `docs/qa-report.md` (QA-03 to QA-05), once the user says; QA fixes 1 (QA-02, QA-01) is done. 34c (Delivered from BOS) and 34d (Which delivery? on the filing form) are done. (slice 35, the customer bell, and slice 33, customer filing, are done; slice 37, a crack egg in the customer's phone bar, was dropped by the user on 2026-12-23: the bar's egg stays File, as in the prototype) (the system modules, slices 18 to 24, are done; slice 36, install on the phone, is done). Export CSV (23b) and Retry on API calls (24c) were removed by the user (2026-12-23). Of the role views (slices 25 to 36) 25, 26, 28 and 29 are done and 27 (the bell: Account Specialist, Logistics and Admin) is done, 30 (customer sign-in, 30a) is done and 31 (the customer's Requests list and request screen, 31a and 31b) is done; 32 (the customer Vouchers page, Home and the crack reveal, 32a to 32c) is done; the customer bell is slice 35.
 Slices 18 to 24 are the system modules of `docs/design/prototype-v2.html`, to be done in that order (19 to 24 need 18's permission
 codes). Post the plan and wait for the user's OK, as always. Before planning a slice, ask the user the matching questions in
 `docs/rules.md`, Open (System modules). When a slice is done, set **Next** to the following number (19 -> 20 ... 24 -> nothing queued).
@@ -459,3 +459,8 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     slice if wanted), offline filing, a store listing.
   - Check: Lighthouse installable, then a real Android phone and a real iPhone (headless Chromium cannot test the iPhone). Budget watch: no
     route is added except the static files; the install button adds no query.
+- [x] QA fixes 1 (done 2026-12-24, user's OK on the plan; from `docs/qa-report.md`): QA-02, the BOS auto-approval writes only if the claim is still
+  `filed` and unchanged since read (`CheckDrInErp`, run count `changed`); QA-01, a request whose DR or code is another request's voucher gets one
+  `code_failed` naming that ticket and is skipped from then on, and a voucher run is `failed` only when nothing in it succeeded
+  (`CreateShopifyVoucher`). 6 new tests in `CheckDrInErpTest` and `CreateShopifyVoucherTest`; `tests/Qa` qa01 and qa02 pass. No routes changed.
+  Left: the stuck requests stay `approved` until staff reject them; QA-03 to QA-05 stop new ones.

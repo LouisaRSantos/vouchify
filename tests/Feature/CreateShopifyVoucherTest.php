@@ -10,6 +10,7 @@ use App\Models\SyncRun;
 use App\Models\Voucher;
 use App\Models\VoucherRequest;
 use App\Support\Shopify;
+use App\Support\VoucherCode;
 use Database\Seeders\IssueTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -292,6 +293,82 @@ class CreateShopifyVoucherTest extends TestCase
         $this->assertNull($v->code);
         $this->assertSame(5, $v->attempts);
         $this->assertSame([], $this->calls);
+    }
+
+    /** An issued request (the old sheet's, or an RA one) that already holds the voucher of $dr. */
+    private function vouchered(string $dr, string $ticket): VoucherRequest
+    {
+        $old = $this->approved($dr, over: ['stage' => 'issued', 'source' => 'import', 'customer_dr' => null, 'ticket_no' => $ticket]);
+        Voucher::create(['request_id' => $old->id, 'customer_id' => $old->customer_id, 'dr_no' => $dr, 'code' => VoucherCode::forDr($dr), 'amount' => '5.00', 'status' => 'active']);
+
+        return $old;
+    }
+
+    public function test_a_dr_that_already_has_a_voucher_fails_once_naming_the_ticket_and_is_never_picked_again(): void
+    {
+        $this->fakeShopify();
+        $this->vouchered('MADBDR0000004902', 'RTV-9-4902');
+        $dup = $this->approved('MADBDR0000004902', over: ['customer_dr' => 'MADBDR0000004902X']);
+
+        $this->run_();
+
+        $this->assertSame('approved', $dup->fresh()->stage);
+        $this->assertSame(1, Voucher::count());
+        $event = RequestEvent::where('request_id', $dup->id)->where('action', 'code_failed')->sole();
+        $this->assertStringContainsString('RTV-9-4902', $event->note);
+        $this->assertStringNotContainsString('MAD004902', $event->note); // the other customer's code is not shown
+        $this->assertSame([], $this->calls);
+        $run = SyncRun::sole();
+        $this->assertSame(['failed', 1], [$run->status, $run->counts['failed']]); // nothing in the run succeeded
+
+        $this->assertMaxQueries(1, fn () => $this->run_()); // skipped from now on: an idle run
+
+        $this->assertSame(1, RequestEvent::where('request_id', $dup->id)->where('action', 'code_failed')->count());
+        $this->assertSame(1, SyncRun::count());
+    }
+
+    public function test_the_same_code_from_other_zero_padding_is_also_a_taken_dr(): void
+    {
+        $this->fakeShopify();
+        $this->vouchered('MADBDR0000037690', 'RTV-9-37690');
+        $dup = $this->approved('MADBDR37690', over: ['customer_dr' => 'MADBDR37690']);
+
+        $this->run_();
+
+        $this->assertStringContainsString('RTV-9-37690', RequestEvent::where('request_id', $dup->id)->where('action', 'code_failed')->sole()->note);
+        $this->assertSame(1, Voucher::count());
+    }
+
+    public function test_ten_requests_that_can_never_get_a_voucher_do_not_hold_up_the_next_one(): void
+    {
+        $this->fakeShopify();
+        foreach (range(1, CreateShopifyVoucher::PER_RUN) as $n) {
+            $dr = 'MADBDR'.str_pad((string) (3000 + $n), 10, '0', STR_PAD_LEFT);
+            $this->vouchered($dr, "RTV-9-{$n}");
+            $this->approved($dr, over: ['customer_dr' => $dr.'X'])->forceFill(['approved_at' => now()->subHour()])->save();
+        }
+        $fresh = $this->approved('MADBDR0000004000');
+
+        $this->run_();
+        $this->run_();
+
+        $this->assertSame('issued', $fresh->fresh()->stage);
+        $this->assertSame(CreateShopifyVoucher::PER_RUN, RequestEvent::where('action', 'code_failed')->count());
+        $this->assertSame(['failed', 'done'], SyncRun::orderBy('id')->pluck('status')->all());
+    }
+
+    public function test_a_run_where_one_failed_and_one_succeeded_is_done(): void
+    {
+        $this->fakeShopify();
+        $this->vouchered('MADBDR0000004902', 'RTV-9-4902');
+        $this->approved('MADBDR0000004902', over: ['customer_dr' => 'MADBDR0000004902X']);
+        $this->approved('MADBDR0000004903');
+
+        $this->run_();
+
+        $run = SyncRun::sole();
+        $this->assertSame(['done', 1, 1], [$run->status, $run->counts['created'], $run->counts['failed']]);
+        $this->assertNull($run->error);
     }
 
     public function test_an_expired_token_is_renewed_once_and_the_call_retried(): void

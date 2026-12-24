@@ -151,6 +151,9 @@ Business rules, one place each. Tables, columns, the stage table, background job
   amount and no one needs to act, unless someone has already endorsed it or the amount is over the `auto_approve_limit`
   setting. That setting is an optional cap: 0.00 (the start) means no cap. The customer's BOS code must also be **confirmed**
   (slice 15b: `bos_code_status = confirmed`, see Customers); until an admin confirms codes (15c) nothing is auto-approved. A claim over the cap, or at `price_check`, takes the normal path.
+  A person's action wins (QA-02, 2026-12-24): the job writes a claim's BOS result only if the claim is still `filed` and unchanged since
+  the job read it. A reject, return or endorse made while BOS is read stays as the person left it, with no BOS result or history line; a
+  claim still waiting is read again on the next run.
 
 ## Proof photos (slice 4d-1, user's decisions 2026-12-22)
 - A new request needs at least one photo or PDF as proof. Only the filing form checks it: each file is its own call after the request is
@@ -194,6 +197,9 @@ Business rules, one place each. Tables, columns, the stage table, background job
   the voucher fails with "not found in Shopify" and is retried, so adding them in Shopify fixes it.
 - Failure (Shopify refuses, times out, customer missing): voucher `failed` with the error, request stays `approved`,
   event `code_failed`. Retried after 15 minutes, up to 5 attempts, then it waits for staff.
+- A DR or code that is already another request's voucher (QA-01, 2026-12-24): the voucher cannot be saved, so the request gets one
+  `code_failed` naming the other ticket (not its code) and is never picked again; it stays `approved` and waits for staff, and
+  never holds up the requests behind it. A run is `failed` only when nothing in it succeeded (user's choice); otherwise `done`.
 - Looped Shopify writes are allowed here only up to 10 codes a run (user's OK, 2026-12-21). Nothing else is bulk.
 - Customers never see the code in Vouchify until the voucher is `active` (the email, slice 8).
 - Known gaps (user's decision): no dashboard alert for failed vouchers, and no button to retry by hand after 5 attempts.
