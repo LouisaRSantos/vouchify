@@ -83,6 +83,10 @@ Business rules, one place each. Tables, columns, the stage table, background job
   customers and staff, check `vouchers` by its DR or its code inside the write (old-sheet vouchers keep their own code, e.g. a DR
   `273638` with `SDQ273638`). Customers read "This delivery already has a voucher. See your Vouchers, or ask your account specialist."
   (no ticket); staff "This DR already has a voucher, see RTV-...".
+- Approve is refused when the delivery already has another request's voucher (QA-05, 2026-12-24): 409 "This delivery already has a
+  voucher, on RTV-...". Checked inside the guarded update against `vouchers` only (by the DR, or by `customer_dr` as the code), since MySQL
+  refuses an UPDATE that reads its own table. An RA request has no `customer_dr`, so for it only the DR as written counts; the voucher job
+  settles the rest (Vouchers).
 - Staff file requests for a customer with `requests.add` (Admin and Account Specialist by default; code checks the permission, never the role).
 - **A customer files their own** (slice 33, user's decisions 2026-12-23): `/file` (the Customer role's `requests.add`) posts to `POST /api/my/requests`.
   The customer is always the signed-in one (a `customer_id` in the body is ignored); name and email are shown, not typed. Required: order reference,
@@ -140,7 +144,9 @@ Business rules, one place each. Tables, columns, the stage table, background job
   claim on the same DR: the RA request is covered when the claim has the same pieces or already has its voucher (approved or later); the
   claim is covered when the RA request is already approved or later. Open on both sides with different pieces: nothing happens and the AS
   chooses with "Keep this, cover the other" (`POST /api/requests/{id}/cover {other}`, `requests.endorse`): `other` closes as covered by this
-  request. Only an open request (filed, returned, endorsed) is closed; both events say who or what covered it. The claim is not marked
+  request. Only an open request (filed, returned, endorsed) is closed here; both events say who or what covered it. One more cover, in the
+  voucher job (QA-05, user's OK 2026-12-24): an `approved` request whose delivery already has another request's voucher is covered by that
+  request (see Vouchers). The claim is not marked
   auto-validated by a match with RA (the BOS check does that). The customer is not emailed.
 - RA records screen (slice 28, `ras.view`, read only; user's decision 2026-12-22): `/ras` lists the requests with `source = ra`, one row per request, so it has
   no table of its own. A return the RA app sent for a DR that already had a request is answered 200 and **not stored**, so it is not listed (no "Already
@@ -203,9 +209,11 @@ Business rules, one place each. Tables, columns, the stage table, background job
   the voucher fails with "not found in Shopify" and is retried, so adding them in Shopify fixes it.
 - Failure (Shopify refuses, times out, customer missing): voucher `failed` with the error, request stays `approved`,
   event `code_failed`. Retried after 15 minutes, up to 5 attempts, then it waits for staff.
-- A DR or code that is already another request's voucher (QA-01, 2026-12-24): the voucher cannot be saved, so the request gets one
-  `code_failed` naming the other ticket (not its code) and is never picked again; it stays `approved` and waits for staff, and
-  never holds up the requests behind it. A run is `failed` only when nothing in it succeeded (user's choice); otherwise `done`.
+- A DR or code that is already another request's voucher (QA-01, QA-05, user's OK 2026-12-24): the voucher cannot be saved, so the
+  request is **covered** by the request holding it (`approved` -> `covered`, event `covered` by the system: "Covered by RTV-...: this
+  delivery already has its voucher.", the ticket, never the code). Two approvals of one delivery in the same minute end this way: the
+  earlier approval (`approved_at`, then id) gets the voucher. It never holds up the requests behind it. A run is `failed` only when nothing
+  in it succeeded (user's choice); otherwise `done`. Its counts: created, adopted, covered, failed.
 - Looped Shopify writes are allowed here only up to 10 codes a run (user's OK, 2026-12-21). Nothing else is bulk.
 - Customers never see the code in Vouchify until the voucher is `active` (the email, slice 8).
 - Known gaps (user's decision): no dashboard alert for failed vouchers, and no button to retry by hand after 5 attempts.

@@ -21,8 +21,9 @@ use Throwable;
  *  4. sets the voucher active and the request issued, and writes a code_created event.
  * Any failure marks the voucher failed with the error and writes code_failed; the request stays approved. A failed
  * voucher is tried again after RETRY_MINUTES, up to MAX_ATTEMPTS times; after that it waits for staff.
- * A request whose DR or code already belongs to another request's voucher gets one code_failed naming that ticket and is
- * never picked again (QA-01): it waits for staff, and never holds up the requests behind it.
+ * A request whose DR or code already belongs to another request's voucher is covered by that request (QA-01, QA-05; the user's
+ * OK, 2026-12-24): one delivery, one voucher, and it never holds up the requests behind it. Two approvals of one delivery in the
+ * same minute end here: the earlier approval gets the voucher, the other is covered.
  * A run is failed only when nothing in it succeeded (the user's choice, 2026-12-24): one customer's problem stays on its request.
  *
  * Shopify writes are looped here, so a run makes at most PER_RUN of them (the user's OK, 2026-12-21).
@@ -46,14 +47,11 @@ class CreateShopifyVoucher
             ->where('r.stage', 'approved')
             ->where('r.source', '!=', 'import') // imported requests never get a new code (slice 12b)
             ->whereNull('r.deleted_at')
-            ->where(fn ($q) => $q->where(fn ($q) => $q->whereNull('v.id')
-                // no voucher row and a code_failed: it could not be saved, the DR or code is another request's
-                ->whereNotExists(fn ($e) => $e->select(DB::raw(1))->from('request_events as e')
-                    ->whereColumn('e.request_id', 'r.id')->where('e.action', 'code_failed')))
+            ->where(fn ($q) => $q->whereNull('v.id')
                 ->orWhere(fn ($q) => $q->whereIn('v.status', ['pending', 'failed'])
                     ->where('v.attempts', '<', self::MAX_ATTEMPTS)
                     ->where('v.updated_at', '<=', $now->copy()->subMinutes(self::RETRY_MINUTES))))
-            ->orderBy('r.approved_at')
+            ->orderBy('r.approved_at')->orderBy('r.id')
             ->limit(self::PER_RUN)
             ->get(['r.id as request_id', 'r.dr_no', 'r.amount_approved', 'r.customer_id', 'c.email', 'c.shopify_customer_id', 'v.id as voucher_id']);
 
@@ -62,7 +60,7 @@ class CreateShopifyVoucher
         }
 
         $run = SyncRun::create(['type' => 'shopify_voucher', 'status' => 'running', 'started_at' => $now]);
-        $counts = ['created' => 0, 'adopted' => 0, 'failed' => 0];
+        $counts = ['created' => 0, 'adopted' => 0, 'covered' => 0, 'failed' => 0];
 
         foreach ($work as $row) {
             $voucherId = $row->voucher_id;
@@ -77,8 +75,8 @@ class CreateShopifyVoucher
                         'code' => $code, 'amount' => $amount, 'status' => 'pending',
                     ])->id;
                 } catch (UniqueConstraintViolationException) {
-                    // another request's DR or code fails it once; else a run at the same moment saved this one's: nothing to report
-                    $counts['failed'] += $this->taken($row, $code) ? 1 : 0;
+                    // another request's DR or code: covered by it; else a run at the same moment saved this one's: nothing to do
+                    $counts['covered'] += $this->coverIfTaken($row, $code) ? 1 : 0;
 
                     continue;
                 }
@@ -106,20 +104,25 @@ class CreateShopifyVoucher
             ...($failed ? ['error' => 'No code was made; each request\'s history says why.'] : [])]);
     }
 
-    /** The DR or code is another request's voucher: one code_failed naming its ticket, and the work query skips it from now on. */
-    private function taken(object $row, ?string $code): bool
+    /** The DR or code is another request's voucher: this request is covered by that one. False when the voucher is this request's own. */
+    private function coverIfTaken(object $row, ?string $code): bool
     {
         $other = DB::table('vouchers as v')->join('voucher_requests as r', 'r.id', '=', 'v.request_id')
             ->where('v.request_id', '!=', $row->request_id)
             ->where(fn ($q) => $q->where('v.dr_no', $row->dr_no)->when($code !== null, fn ($q) => $q->orWhere('v.code', $code)))
-            ->value('r.ticket_no'); // the ticket only: the other customer's code may be one this request's AS cannot see
+            ->first(['r.id', 'r.ticket_no']);
         if ($other === null) {
             return false;
         }
 
-        RequestEvent::record($row->request_id, 'code_failed', 'system', null, null, null,
-            "This DR already has a voucher, on {$other}. No second code is made: reject this request or ask an admin.",
-            ['ticket_no' => $other]);
+        DB::transaction(function () use ($row, $other) {
+            $done = DB::table('voucher_requests')->where('id', $row->request_id)->where('stage', 'approved')
+                ->update(['stage' => 'covered', 'covered_by_id' => $other->id, 'remarks' => null, 'updated_at' => now()]);
+            if ($done) {
+                RequestEvent::record($row->request_id, 'covered', 'system', null, 'approved', 'covered',
+                    "Covered by {$other->ticket_no}: this delivery already has its voucher.", ['covered_by' => $other->id]);
+            }
+        });
 
         return true;
     }

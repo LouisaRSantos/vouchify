@@ -113,7 +113,7 @@ class CreateShopifyVoucherTest extends TestCase
 
         $e = RequestEvent::where('request_id', $req->id)->where('action', 'code_created')->first();
         $this->assertSame(['system', 'approved', 'issued'], [$e->actor_type, $e->from_stage, $e->to_stage]);
-        $this->assertSame(['created' => 1, 'adopted' => 0, 'failed' => 0], SyncRun::where('type', 'shopify_voucher')->first()->counts);
+        $this->assertSame(['created' => 1, 'adopted' => 0, 'covered' => 0, 'failed' => 0], SyncRun::where('type', 'shopify_voucher')->first()->counts);
     }
 
     public function test_the_code_is_made_like_the_existing_vouchers(): void
@@ -188,7 +188,7 @@ class CreateShopifyVoucherTest extends TestCase
         $this->assertNull($v->shopify_discount_id);
         $this->assertStringContainsString('Code must be unique.', $v->error);
         $this->assertSame('approved', $req->fresh()->stage);
-        $this->assertSame(['created' => 0, 'adopted' => 0, 'failed' => 1], SyncRun::first()->counts);
+        $this->assertSame(['created' => 0, 'adopted' => 0, 'covered' => 0, 'failed' => 1], SyncRun::first()->counts);
     }
 
     public function test_a_failed_voucher_waits_15_minutes_then_retries_and_succeeds(): void
@@ -304,39 +304,54 @@ class CreateShopifyVoucherTest extends TestCase
         return $old;
     }
 
-    public function test_a_dr_that_already_has_a_voucher_fails_once_naming_the_ticket_and_is_never_picked_again(): void
+    public function test_a_request_whose_delivery_already_has_a_voucher_is_covered_by_the_request_holding_it(): void
     {
         $this->fakeShopify();
-        $this->vouchered('MADBDR0000004902', 'RTV-9-4902');
+        $old = $this->vouchered('MADBDR0000004902', 'RTV-9-4902');
         $dup = $this->approved('MADBDR0000004902', over: ['customer_dr' => 'MADBDR0000004902X']);
 
         $this->run_();
 
-        $this->assertSame('approved', $dup->fresh()->stage);
+        $this->assertSame(['covered', $old->id], [$dup->fresh()->stage, $dup->fresh()->covered_by_id]);
         $this->assertSame(1, Voucher::count());
-        $event = RequestEvent::where('request_id', $dup->id)->where('action', 'code_failed')->sole();
+        $event = RequestEvent::where('request_id', $dup->id)->sole();
+        $this->assertSame(['covered', 'system', 'approved', 'covered'], [$event->action, $event->actor_type, $event->from_stage, $event->to_stage]);
         $this->assertStringContainsString('RTV-9-4902', $event->note);
         $this->assertStringNotContainsString('MAD004902', $event->note); // the other customer's code is not shown
         $this->assertSame([], $this->calls);
         $run = SyncRun::sole();
-        $this->assertSame(['failed', 1], [$run->status, $run->counts['failed']]); // nothing in the run succeeded
+        $this->assertSame(['done', 1, 0], [$run->status, $run->counts['covered'], $run->counts['failed']]);
 
-        $this->assertMaxQueries(1, fn () => $this->run_()); // skipped from now on: an idle run
-
-        $this->assertSame(1, RequestEvent::where('request_id', $dup->id)->where('action', 'code_failed')->count());
+        $this->assertMaxQueries(1, fn () => $this->run_()); // no longer approved: an idle run
         $this->assertSame(1, SyncRun::count());
     }
 
-    public function test_the_same_code_from_other_zero_padding_is_also_a_taken_dr(): void
+    public function test_the_same_code_from_other_zero_padding_is_the_same_delivery(): void
     {
         $this->fakeShopify();
-        $this->vouchered('MADBDR0000037690', 'RTV-9-37690');
+        $old = $this->vouchered('MADBDR0000037690', 'RTV-9-37690');
         $dup = $this->approved('MADBDR37690', over: ['customer_dr' => 'MADBDR37690']);
 
         $this->run_();
 
-        $this->assertStringContainsString('RTV-9-37690', RequestEvent::where('request_id', $dup->id)->where('action', 'code_failed')->sole()->note);
+        $this->assertSame(['covered', $old->id], [$dup->fresh()->stage, $dup->fresh()->covered_by_id]);
         $this->assertSame(1, Voucher::count());
+    }
+
+    public function test_two_approvals_of_one_delivery_in_the_same_minute_end_with_one_voucher_and_the_later_covered(): void
+    {
+        $this->fakeShopify();
+        $ra = $this->approved('MADBDR0000004902', over: ['source' => 'ra', 'customer_dr' => null, 'ticket_no' => 'RTV-1-4902-RA']);
+        $ra->forceFill(['approved_at' => now()->subSeconds(20)])->save();
+        $claim = $this->approved('MADBDR4902', over: ['customer_dr' => 'MAD004902']);
+
+        $this->run_();
+
+        $this->assertSame('issued', $ra->fresh()->stage);
+        $this->assertSame(['covered', $ra->id], [$claim->fresh()->stage, $claim->fresh()->covered_by_id]);
+        $this->assertCount(1, $this->calls('discountCodeBasicCreate'));
+        $this->assertSame(1, Voucher::count());
+        $this->assertSame(0, RequestEvent::where('action', 'code_failed')->count());
     }
 
     public function test_ten_requests_that_can_never_get_a_voucher_do_not_hold_up_the_next_one(): void
@@ -353,15 +368,14 @@ class CreateShopifyVoucherTest extends TestCase
         $this->run_();
 
         $this->assertSame('issued', $fresh->fresh()->stage);
-        $this->assertSame(CreateShopifyVoucher::PER_RUN, RequestEvent::where('action', 'code_failed')->count());
-        $this->assertSame(['failed', 'done'], SyncRun::orderBy('id')->pluck('status')->all());
+        $this->assertSame(CreateShopifyVoucher::PER_RUN, VoucherRequest::where('stage', 'covered')->count());
+        $this->assertSame(['done', 'done'], SyncRun::orderBy('id')->pluck('status')->all());
     }
 
-    public function test_a_run_where_one_failed_and_one_succeeded_is_done(): void
+    public function test_a_run_is_failed_only_when_nothing_in_it_succeeded(): void
     {
         $this->fakeShopify();
-        $this->vouchered('MADBDR0000004902', 'RTV-9-4902');
-        $this->approved('MADBDR0000004902', over: ['customer_dr' => 'MADBDR0000004902X']);
+        $this->approved('MADBDR0000004902', '0.00'); // fails: the amount is not above 0
         $this->approved('MADBDR0000004903');
 
         $this->run_();
@@ -369,6 +383,13 @@ class CreateShopifyVoucherTest extends TestCase
         $run = SyncRun::sole();
         $this->assertSame(['done', 1, 1], [$run->status, $run->counts['created'], $run->counts['failed']]);
         $this->assertNull($run->error);
+
+        $this->approved('MADBDR0000004904', '0.00');
+        $this->run_();
+
+        $run = SyncRun::latest('id')->first();
+        $this->assertSame(['failed', 0, 1], [$run->status, $run->counts['created'], $run->counts['failed']]);
+        $this->assertNotNull($run->error);
     }
 
     public function test_an_expired_token_is_renewed_once_and_the_call_retried(): void

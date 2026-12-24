@@ -19,6 +19,9 @@ use Illuminate\Validation\Rule;
  * POST /api/requests/{id}/review {action, from?, remarks?, amount?}: 3 queries (auth, one guarded update, the event). The update
  * names the stage the action starts from, who may see the request, and that the approver is not the endorser, so two
  * people clicking at once cannot both win. When it changes nothing, one read says why (404, 409 or 403): 3 queries as well.
+ * Approve also needs the delivery to have no other request's voucher (QA-05), by the voucher's DR or its code (a customer claim's
+ * `customer_dr` is its delivery's code, VoucherCode::key); the refusal names the ticket holding it. Two approvals in the same minute,
+ * before either voucher exists, are settled by CreateShopifyVoucher: the one that does not get the voucher is covered.
  */
 class RequestReviewController extends Controller
 {
@@ -38,6 +41,9 @@ class RequestReviewController extends Controller
         'reject' => ['requests.close', ['filed', 'returned', 'endorsed'], 'rejected', 'rejected'],
         'reopen' => ['requests.close', ['rejected'], 'filed', 'reopened'],
     ];
+
+    /** A voucher `vx` of another request for this request's delivery. The update reads only `vouchers` (MySQL refuses its own table there). */
+    private const OTHER_VOUCHER = 'vx.request_id <> voucher_requests.id and (vx.dr_no = voucher_requests.dr_no or vx.code = voucher_requests.customer_dr)';
 
     public function store(Request $request, int $id): JsonResponse
     {
@@ -80,7 +86,8 @@ class RequestReviewController extends Controller
                 ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                 ->when($action === 'endorse', fn ($q) => $q->where('source', '!=', 'ra'))
                 ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->where('source', 'ra'))
-                ->when($action === 'approve', fn ($q) => $q->where(fn ($q) => $q->whereNull('endorsed_by')->orWhere('endorsed_by', '!=', $user->id)))
+                ->when($action === 'approve', fn ($q) => $q->where(fn ($q) => $q->whereNull('endorsed_by')->orWhere('endorsed_by', '!=', $user->id))
+                    ->whereRaw('not exists (select 1 from vouchers vx where '.self::OTHER_VOUCHER.')'))
                 ->update(['stage' => $to, ...$changes]);
 
             if ($done) {
@@ -91,7 +98,7 @@ class RequestReviewController extends Controller
         });
 
         if (! $moved) {
-            return $this->why($id, $user, $from);
+            return $this->why($id, $user, $from, $action);
         }
 
         return response()->json(['request' => [
@@ -145,12 +152,18 @@ class RequestReviewController extends Controller
         return response()->json(['reasons' => array_values(array_column(array_filter(ReturnReason::cached(), fn ($r) => $r['is_active']), 'name'))]);
     }
 
-    /** Nothing changed: not visible or gone (404), no longer at that step (409), or the approver endorsed it (403). One read. */
-    private function why(int $id, User $user, string $from): JsonResponse
+    /**
+     * Nothing changed: not visible or gone (404), no longer at that step (409), the approver endorsed it (403), or its delivery
+     * already has another request's voucher (409). One read.
+     */
+    private function why(int $id, User $user, string $from, string $action): JsonResponse
     {
         $r = VoucherRequest::whereKey($id)
             ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
-            ->first(['stage', 'endorsed_by', 'source']);
+            ->select('stage', 'endorsed_by', 'source')
+            ->when($action === 'approve', fn ($q) => $q->selectRaw('(select h.ticket_no from vouchers vx join voucher_requests h on h.id = vx.request_id
+                where '.self::OTHER_VOUCHER.' limit 1) as holder'))
+            ->first();
 
         if (! $r) {
             return response()->json(['message' => 'That request was not found.'], 404);
@@ -161,6 +174,9 @@ class RequestReviewController extends Controller
 
         if ($r->endorsed_by === $user->id) {
             return response()->json(['message' => 'You endorsed this request, so someone else must approve it.'], 403);
+        }
+        if ($r->holder ?? null) {
+            return response()->json(['message' => "This delivery already has a voucher, on {$r->holder}."], 409);
         }
 
         return response()->json(['message' => $r->source === 'ra'

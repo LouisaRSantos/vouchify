@@ -162,7 +162,7 @@ class QaFindingsTest extends TestCase
         $this->assertSame('issued', $fresh->fresh()->stage, 'A normal approval waited behind 10 requests that can never get a voucher.');
     }
 
-    /** QA-01 (Critical): a request that cannot get its voucher is marked (code_failed / failed run), not silently retried forever. */
+    /** QA-01 (Critical): a request that cannot get its voucher is settled (covered by the holder, since 2b; or code_failed / a failed run), not silently retried forever. */
     public function test_qa01_a_request_whose_voucher_cannot_be_saved_is_reported(): void
     {
         $old = $this->request(['stage' => 'issued', 'source' => 'import', 'customer_dr' => null]);
@@ -171,7 +171,7 @@ class QaFindingsTest extends TestCase
 
         app()->call([new CreateShopifyVoucher, 'handle']);
 
-        $visible = DB::table('request_events')->where('request_id', $dup->id)->where('action', 'code_failed')->exists()
+        $visible = DB::table('request_events')->where('request_id', $dup->id)->whereIn('action', ['code_failed', 'covered'])->exists()
             || SyncRun::where('type', 'shopify_voucher')->latest('id')->value('status') === 'failed';
         $this->assertTrue($visible, 'The voucher job reported "done" and wrote nothing on the request.');
     }

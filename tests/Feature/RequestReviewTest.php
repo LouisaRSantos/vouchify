@@ -8,6 +8,7 @@ use App\Models\RequestEvent;
 use App\Models\ReturnReason;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\Voucher;
 use App\Models\VoucherRequest;
 use Database\Seeders\IssueTypeSeeder;
 use Database\Seeders\ReturnReasonSeeder;
@@ -112,6 +113,43 @@ class RequestReviewTest extends TestCase
         $this->assertNotNull($r->approved_at);
         $e = RequestEvent::sole();
         $this->assertSame(['approved', 'endorsed', 'approved', '615.30'], [$e->action, $e->from_stage, $e->to_stage, $e->meta['amount']]);
+    }
+
+    /** A request on $dr that already holds its voucher (issued). */
+    private function holder(string $dr, string $code, array $over = []): VoucherRequest
+    {
+        $r = $this->make('issued', null, ['dr_no' => $dr, 'customer_dr' => null, 'source' => 'ra', ...$over]);
+        Voucher::create(['request_id' => $r->id, 'customer_id' => $r->customer_id, 'dr_no' => $dr, 'code' => $code, 'amount' => '52.80', 'status' => 'active']);
+
+        return $r;
+    }
+
+    public function test_approving_a_delivery_that_already_has_another_requests_voucher_is_a_409_naming_its_ticket(): void
+    {
+        $as = $this->staff('account_specialist');
+        $lg = $this->staff('logistics');
+        $byDr = $this->holder('MADBDR0000004902', 'MAD004902');
+        $byCode = $this->holder('MADBDR0000037690', 'MAD037690');
+        $same = $this->make('endorsed', $as, ['dr_no' => 'MADBDR0000004902', 'customer_dr' => 'MAD004902', 'endorsed_by' => $as->id]);
+        $spelt = $this->make('endorsed', $as, ['dr_no' => 'MADBDR37690', 'customer_dr' => 'MAD037690', 'endorsed_by' => $as->id]); // the code only
+
+        foreach ([[$same, $byDr], [$spelt, $byCode]] as [$r, $holder]) {
+            $this->review($lg, $r, ['action' => 'approve', 'amount' => '79.20'])->assertStatus(409)
+                ->assertJsonPath('message', "This delivery already has a voucher, on {$holder->ticket_no}.");
+            $this->assertSame(['endorsed', null], [$r->refresh()->stage, $r->amount_approved]);
+        }
+        $this->assertSame(0, RequestEvent::count());
+    }
+
+    public function test_an_ra_request_whose_claim_already_has_its_voucher_cannot_be_approved(): void
+    {
+        $as = $this->staff('account_specialist');
+        $claim = $this->holder('MADBDR0000037690', 'MAD037690', ['source' => 'customer', 'customer_dr' => 'MAD037690']);
+        $ra = $this->make('filed', $as, ['dr_no' => 'MADBDR0000037690', 'customer_dr' => null, 'source' => 'ra']);
+
+        $this->review($as, $ra, ['action' => 'approve', 'from' => 'filed', 'amount' => '52.80'])->assertStatus(409)
+            ->assertJsonPath('message', "This delivery already has a voucher, on {$claim->ticket_no}.");
+        $this->assertSame('filed', $ra->refresh()->stage);
     }
 
     public function test_the_amount_must_be_pesos_above_zero(): void
