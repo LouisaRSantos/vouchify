@@ -53,7 +53,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | Reference list (`GET /api/{kind}`) | 1 | 0 warm, +1 when the list cache is cold | 1 (2 cold) |
 | Reference write (`POST`, `PATCH /api/{kind}`) | 1 | write 1, `activity_logs` 1 | 3 |
 | File page and Requests shells | 1 | 0 | 1 |
-| `GET /api/requests/options` | 1 | the staff who can verify 1 (issue types from the cache) | 2 |
+| `GET /api/requests/options` | 1 | the staff who can verify 1 (issue types and the most pieces from the cache; settings cold: the default, no query, also when filing) | 2 |
 | `GET /api/requests/customers?q=` (`requests.form`; the filing form's customer picker, slice 4e) | 1 | up to 8 customers by name, email or store code 1 (an empty list for under 2 characters: no query) | 2 (1) |
 | `POST /api/customers` (only "Add a new customer" on the filing form) | 1 | new: insert + log. Existing: failed insert + select | 3 |
 | `POST /api/requests` | 1 | the same insert as `POST /api/my/requests` (`RequestController::insertRequest`) + event. A DR already filed: failed insert + select its ticket. One with a voucher or a wrong specialist: 0 rows + one read says which | 3 |
@@ -61,7 +61,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/requests/find?q=` (Find, slice 29) | 1 | up to 8 matches with the "needs you" flag and order in one select, scoped as the list is | 2 (3 on a cold role cache) |
 | `GET /api/requests/{id}` | 1 | the request joined with customer and specialist, whose order the DR is on as a scalar subselect 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |
 | `GET /api/requests/{id}/history` | 1 | visibility and Previous / Next position in one query 1, the events 1 | 3 (2 for a hidden id: 404) |
-| `POST /api/requests/{id}/review` | 1 | one guarded update (stage, who may see it, endorser) 1, event 1. Refused: update 0 rows + 1 read; endorsing a delivery another request holds: failed update + 1 read | 3 |
+| `POST /api/requests/{id}/review` | 1 | one guarded update (stage, who may see it, endorser) 1, event 1. Refused, or asked about an unusual amount: update 0 rows + 1 read; approving above the highest voucher amount: 0 (settings from the cache; cold: a 409 that asks for a reload); endorsing a delivery another request holds: failed update + 1 read | 3 |
 | `POST /api/requests/{id}/fix` | 1 | one guarded update (returned, visible to this person, a specialist who can endorse) 1, event 1. DR already filed: failed update + 1 read. Refused: 0 rows + 1 read | 3 |
 | Fix page shell (`/requests/{id}/fix`) | 1 | 0 (the form reads `/api/requests/options` and `/api/requests/{id}`) | 1 |
 | `GET /api/requests/reasons` | 1 | the ready-made remarks (cache) 0 warm, 1 cold | 1 (2 cold) |

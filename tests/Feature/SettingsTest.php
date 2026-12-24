@@ -98,12 +98,12 @@ class SettingsTest extends TestCase
         $this->assertSame(['Every 15 minutes', 'Every 2 hours', 'Every 90 minutes'], array_map(SettingsController::every(...), [15, 120, 90]));
     }
 
-    public function test_the_list_has_the_twenty_two_values_and_costs_3_queries_cold_2_warm(): void
+    public function test_the_list_has_the_twenty_four_values_and_costs_3_queries_cold_2_warm(): void
     {
         $admin = $this->as('admin');
         $r = $this->assertMaxQueries(3, fn () => $admin->getJson('/api/settings')->assertOk());
         $r->assertJsonPath('settings.auto_approve_limit', '0.00')->assertJsonPath('settings.bos_recheck_times', ['08:00', '13:00'])->assertJsonPath('can.edit', true);
-        $this->assertSame(22, count($r->json('settings')));
+        $this->assertSame(24, count($r->json('settings')));
         $this->assertArrayNotHasKey('returned_reminder_days', $r->json('settings'));
 
         $this->assertMaxQueries(2, fn () => $admin->getJson('/api/settings')->assertOk());
@@ -166,7 +166,7 @@ class SettingsTest extends TestCase
         $admin = $this->as('admin');
         $admin->getJson('/api/settings');
 
-        foreach ([['bos_price_check_on', false], ['bos_max_price_per_pc', '75'], ['bos_recheck_times', ['13:00', '06:30']], ['bos_recheck_days', 3], ['sheet_sync_on', true]] as [$key, $value]) {
+        foreach ([['bos_price_check_on', false], ['bos_max_price_per_pc', '75'], ['bos_recheck_times', ['13:00', '06:30']], ['bos_recheck_days', 3], ['sheet_sync_on', true], ['max_voucher_amount', '25000.5'], ['max_claim_pcs', 100000]] as [$key, $value]) {
             $this->assertMaxQueries(3, fn () => $admin->putJson("/api/settings/{$key}", ['value' => $value])->assertOk());
         }
 
@@ -174,7 +174,8 @@ class SettingsTest extends TestCase
             Setting::find('bos_price_check_on')->value, Setting::find('bos_max_price_per_pc')->value,
             Setting::find('bos_recheck_times')->value, Setting::find('bos_recheck_days')->value, Setting::find('sheet_sync_on')->value,
         ]);
-        $this->assertSame(5, ActivityLog::where('action', 'setting.changed')->count());
+        $this->assertSame(['25000.50', 100000], [Setting::find('max_voucher_amount')->value, Setting::find('max_claim_pcs')->value]);
+        $this->assertSame(7, ActivityLog::where('action', 'setting.changed')->count());
     }
 
     public function test_the_same_value_changes_and_logs_nothing(): void
@@ -193,7 +194,7 @@ class SettingsTest extends TestCase
         $admin->getJson('/api/settings');
 
         foreach ([['auto_approve_limit', '-1'], ['auto_approve_limit', 'abc'], ['bos_max_price_per_pc', '0'], ['bos_recheck_times', []], ['bos_recheck_times', ['25:00']],
-            ['bos_recheck_times', ['01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00']], ['bos_recheck_days', 0], ['bos_recheck_days', 61], ['sheet_sync_on', 'maybe']] as [$key, $value]) {
+            ['bos_recheck_times', ['01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00']], ['bos_recheck_days', 0], ['bos_recheck_days', 61], ['max_voucher_amount', '0'], ['max_voucher_amount', '123456789'], ['max_claim_pcs', 0], ['max_claim_pcs', 100001], ['max_claim_pcs', '30.5'], ['sheet_sync_on', 'maybe']] as [$key, $value]) {
             $admin->putJson("/api/settings/{$key}", ['value' => $value])->assertStatus(422)->assertJsonStructure(['message', 'errors' => ['value']]);
         }
         $admin->putJson('/api/settings/returned_reminder_days', ['value' => 3])->assertNotFound();

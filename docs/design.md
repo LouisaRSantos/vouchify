@@ -191,9 +191,10 @@ still opens `/requests/{id}` as a page, which is also what other roles get. The 
 **The side panel (review actions, slice 6c).** What the person may do comes from `actions` in the request JSON (the server decides; no role names).
 Account specialist: "Verify this request" with one **Endorse to Logistics** button, then "Something wrong?": an optional ready-made reason that fills
 the remarks, the remarks (required) and **Return to customer**. Logistics: "Approve the voucher" with the amount (BOS amount prefilled, editable) and
-**Approve ₱X voucher**, then "Doesn't match?" with remarks and **Return to account specialist**. The endorser sees "You endorsed this one, so someone
+**Approve ₱X voucher** (an unusual amount opens the browser's own "Approve it anyway?" question, QA-13), then "Doesn't match?" with remarks and **Return to account specialist**. The endorser sees "You endorsed this one, so someone
 else in Logistics must approve it". No tick boxes and no "Check the DR" box (a page never calls BOS; the check already ran). After an action the
-screen reads again, the progress eggs move on from where they were, and the list and the Dashboard behind it reload. An imported request that is
+screen reads again, the progress eggs move on from where they were, and the list and the Dashboard behind it reload. A refused action's message is
+under the panel and scrolls into view. An imported request that is
 still open has no buttons (QA-09): "From the old sheet / View only here. Its status follows the sheet." A returned or sent-back
 request shows its remarks in a note above the details.
 

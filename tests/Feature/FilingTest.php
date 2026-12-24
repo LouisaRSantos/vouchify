@@ -7,9 +7,11 @@ use App\Models\Customer;
 use App\Models\IssueType;
 use App\Models\RequestEvent;
 use App\Models\Role;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherRequest;
+use App\Support\SettingRules;
 use Database\Seeders\IssueTypeSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Auth\SessionGuard;
@@ -287,6 +289,7 @@ class FilingTest extends TestCase
             'not a date' => [['dr_date' => '21/12/2026'], 'dr_date'],
             'zero pcs' => [['pcs_claimed' => 0], 'pcs_claimed'],
             'fractional pcs' => [['pcs_claimed' => 1.5], 'pcs_claimed'],
+            'too many pcs' => [['pcs_claimed' => 3001], 'pcs_claimed'],
             'unknown issue type' => [['issue_type_id' => 999], 'issue_type_id'],
             'inactive issue type' => [['issue_type_id' => $off->id], 'issue_type_id'],
             'others without notes' => [['issue_type_id' => $others, 'notes' => '  '], null],
@@ -309,6 +312,25 @@ class FilingTest extends TestCase
     }
 
     /** QA-10: with nobody, or somebody who cannot verify, no account specialist would ever see the request. */
+    /** QA-13: the most pieces is a setting; a cold cache uses the default, so filing stays in its 3 queries. */
+    public function test_the_most_pieces_in_one_request_follow_the_setting(): void
+    {
+        $file = function (array $over) {
+            $as = $this->as('admin');
+            $body = $this->body($over);
+
+            return $this->assertMaxQueries(3, fn () => $as->postJson('/api/requests', $body));
+        };
+        $file(['pcs_claimed' => 3001])->assertStatus(422)->assertJsonPath('errors.pcs_claimed.0', 'One request can have at most 3,000 pcs.');
+        $file(['pcs_claimed' => 3000])->assertCreated();
+
+        Setting::updateOrCreate(['key' => 'max_claim_pcs'], ['value' => 60]);
+        SettingRules::forget();
+        SettingRules::all();
+        $file(['pcs_claimed' => 61, 'dr_no' => 'MADBDR0000037691'])->assertStatus(422)->assertJsonPath('errors.pcs_claimed.0', 'One request can have at most 60 pcs.');
+        $this->as('admin')->getJson('/api/requests/options')->assertJsonPath('max_pcs', 60);
+    }
+
     public function test_staff_must_choose_someone_who_can_verify(): void
     {
         $role = fn (string $code) => Role::where('code', $code)->value('id');

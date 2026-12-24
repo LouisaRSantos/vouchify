@@ -315,6 +315,25 @@ class CheckDrInErpTest extends TestCase
         $this->assertSame(1, RequestEvent::where('action', 'approved')->count());
     }
 
+    /** QA-13: the system never approves above the highest voucher amount, with no auto-approve cap or a higher one. */
+    public function test_a_match_over_the_highest_voucher_amount_waits_for_a_person(): void
+    {
+        $this->bos('MAXBDR1', 'X', '500', '20000.01');
+        $this->bos('MAXBDR2', 'X', '500', '20000');
+        $over = $this->claim('MAXBDR1', 500);
+        $at = $this->claim('MAXBDR2', 500, ['ticket_no' => 'RTV-1-2']);
+
+        $this->run_();
+        $this->assertSame(['filed', 'ok'], [$over->refresh()->stage, $over->erp_status]);
+        $this->assertSame(['approved', '20000.00'], [$at->refresh()->stage, $at->amount_approved]);
+
+        Setting::find('auto_approve_limit')->update(['value' => '50000.00']);
+        $this->bos('MAXBDR3', 'X', '500', '20000.01');
+        $again = $this->claim('MAXBDR3', 500, ['ticket_no' => 'RTV-1-3']);
+        $this->run_();
+        $this->assertSame(['filed', 'ok'], [$again->refresh()->stage, $again->erp_status]);
+    }
+
     public function test_only_a_confirmed_code_is_auto_approved_the_others_are_flagged(): void
     {
         foreach (['VICBDR1', 'VICBDR2', 'VICBDR3', 'VICBDR4'] as $dr) {

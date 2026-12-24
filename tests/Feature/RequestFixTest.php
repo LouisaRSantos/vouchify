@@ -106,6 +106,7 @@ class RequestFixTest extends TestCase
         $r = $this->returned($as);
 
         $this->fix($as, $r, $this->body($r, ['pcs_claimed' => 0]), 1)->assertUnprocessable()->assertJsonValidationErrors('pcs_claimed');
+        $this->fix($as, $r, $this->body($r, ['pcs_claimed' => 3001]), 1)->assertUnprocessable()->assertJsonPath('errors.pcs_claimed.0', 'One request can have at most 3,000 pcs.');
         $this->fix($as, $r, $this->body($r, ['dr_no' => 'NODIGITS']), 1)->assertUnprocessable();
         $this->fix($as, $r, $this->body($r, ['issue_type_id' => IssueType::where('code', 'others')->value('id'), 'notes' => '']), 1)->assertUnprocessable();
         $this->assertSame(['returned', 0], [$r->refresh()->stage, RequestEvent::count()]);

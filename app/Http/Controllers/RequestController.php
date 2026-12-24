@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\IssueType;
 use App\Models\User;
 use App\Models\VoucherRequest;
+use App\Support\SettingRules;
 use App\Support\VoucherCode;
 use DomainException;
 use Illuminate\Database\QueryException;
@@ -38,6 +39,7 @@ class RequestController extends Controller
             'issue_types' => self::issueOptions(),
             'specialists' => $staff,
             'me' => $request->user()->id,
+            'max_pcs' => SettingRules::cached('max_claim_pcs'),
             'today' => now()->toDateString(), // Asia/Manila: the latest delivery date that makes sense
         ]);
     }
@@ -59,6 +61,8 @@ class RequestController extends Controller
     /** The checks a filed claim passes, shared by filing and by fixing a returned one. */
     public static function rules(array $types): array
     {
+        $most = SettingRules::cached('max_claim_pcs');
+
         return [
             'customer_id' => 'required|integer|min:1',
             'order_reference' => ['required', 'string', 'regex:/^[A-Za-z]{0,5}\d{1,10}$/'],
@@ -66,7 +70,7 @@ class RequestController extends Controller
             'dr_no' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9 ]+$/D'],
             'dr_date' => 'required|date_format:Y-m-d|before_or_equal:today',
             'issue_type_id' => ['bail', 'required', 'integer', fn ($a, $v, $fail) => ($types[$v]['is_active'] ?? false) || $fail('Pick an issue type from the list.')],
-            'pcs_claimed' => 'required|integer|min:1|max:100000',
+            'pcs_claimed' => ['bail', 'required', 'integer', 'min:1', fn ($a, $v, $fail) => $v <= $most || $fail('One request can have at most '.number_format($most).' pcs.')], // QA-13
             'account_specialist_id' => 'required|integer|min:1', // and one who may be: User::ENDORSERS, inside the write
             'notes' => 'nullable|string|max:2000',
         ];

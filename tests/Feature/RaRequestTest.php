@@ -9,6 +9,7 @@ use App\Models\IssueType;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\VoucherRequest;
+use App\Support\SettingRules;
 use Database\Seeders\IssueTypeSeeder;
 use Database\Seeders\ReturnReasonSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
@@ -38,6 +39,7 @@ class RaRequestTest extends TestCase
         config(['ra.api_key' => 'secret-key']);
         $this->seed([RoleAndPermissionSeeder::class, IssueTypeSeeder::class, ReturnReasonSeeder::class, SettingSeeder::class]);
         IssueType::cached(); // warm, like a real request
+        SettingRules::all();
         Role::cached(Role::where('code', 'account_specialist')->value('id'));
     }
 

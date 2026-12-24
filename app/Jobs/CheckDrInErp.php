@@ -41,7 +41,10 @@ class CheckDrInErp
         $recheck = $this->recheckDue((array) $s['bos_recheck_times'], $now);
         $cutoff = $now->copy()->subDays((int) $s['bos_recheck_days']);
         $cap = $s['bos_price_check_on'] ? bcadd((string) $s['bos_max_price_per_pc'], '0', 2) : null;
-        $limit = bcadd((string) $s['auto_approve_limit'], '0', 2); // an optional cap on auto-approval; 0.00 = no cap
+        // the most the system approves alone: the cap on auto-approval (0.00 = none), and never above the highest voucher amount (QA-13)
+        $limit = bcadd((string) $s['auto_approve_limit'], '0', 2);
+        $most = bcadd((string) $s['max_voucher_amount'], '0', 2);
+        $limit = bccomp($limit, '0', 2) === 0 || bccomp($limit, $most, 2) > 0 ? $most : $limit;
 
         $run = null;
         $counts = ['checked' => 0, 'ok' => 0, 'no_match' => 0, 'no_data' => 0, 'price_check' => 0, 'unchanged' => 0, 'approved' => 0, 'changed' => 0];
@@ -135,9 +138,9 @@ class CheckDrInErp
 
             $rows = $bos->get(strtoupper($req->dr_no), collect());
 
-            // Matches BOS (an RA request never: its AS approves it, docs/rules.md), nobody has endorsed it yet, and it is under the cap (if there is one): the system approves it.
+            // Matches BOS (an RA request never: its AS approves it, docs/rules.md), nobody has endorsed it yet, and it is within the limit: the system approves it.
             $auto = $r['status'] === 'ok' && $codeStatus === 'confirmed' && $req->source !== 'ra' && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
-                && (bccomp($limit, '0', 2) === 0 || bccomp($r['amount'], $limit, 2) <= 0);
+                && bccomp($r['amount'], $limit, 2) <= 0;
 
             $write = function (bool $auto, string $held = '') use ($req, $r, $rows, $names, $now, $cap, $codeStatus, &$counts): void {
                 DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap, $auto, $held, $codeStatus, &$counts) {

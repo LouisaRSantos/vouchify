@@ -6,6 +6,8 @@ use App\Models\RequestEvent;
 use App\Models\ReturnReason;
 use App\Models\User;
 use App\Models\VoucherRequest;
+use App\Support\Peso;
+use App\Support\SettingRules;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,6 +55,12 @@ class RequestReviewController extends Controller
     /** A voucher `vx` of another request for this request's delivery. The update reads only `vouchers` (MySQL refuses its own table there). */
     private const OTHER_VOUCHER = 'vx.request_id <> voucher_requests.id and (vx.dr_no = voucher_requests.dr_no or vx.code = voucher_requests.customer_dr)';
 
+    /**
+     * SQL: the most a voucher of this request usually is (QA-13): twice what BOS says; with no BOS amount, the pieces at the highest price
+     * per piece (`bos_max_price_per_pc`, bound here). Above it the person is asked first (`confirmed`): a DR number was typed as the amount before.
+     */
+    private const USUAL = 'case when amount_computed > 0 then 2 * amount_computed else cast(? as decimal(14, 2)) * pcs_claimed end';
+
     public function store(Request $request, int $id): JsonResponse
     {
         $user = $request->user();
@@ -61,6 +69,7 @@ class RequestReviewController extends Controller
             'from' => ['nullable', 'string'],
             'remarks' => ['required_if:action,return,send_back,reject', 'nullable', 'string', 'max:1000'],
             'amount' => ['required_if:action,approve', 'nullable', 'decimal:0,2', 'gt:0', 'lt:10000000000'],
+            'confirmed' => 'boolean',
         ], [
             'remarks.required_if' => 'Write the reason.',
             'remarks.max' => 'Keep the remarks to 1000 characters or fewer.',
@@ -80,6 +89,18 @@ class RequestReviewController extends Controller
             return response()->json(['message' => 'That request cannot be moved from there.', 'errors' => ['from' => ['That request cannot be moved from there.']]], 422);
         }
 
+        $amount = $action === 'approve' ? bcadd((string) $data['amount'], '0', 2) : null;
+        $asked = $action === 'approve' && ! ($data['confirmed'] ?? false);
+        if ($amount !== null) {
+            if (! SettingRules::warm()) { // the limit is money: never guessed, and a 4th query is over the budget
+                return response()->json(['message' => 'Reload the page and try again.'], 409);
+            }
+            $most = SettingRules::all()['max_voucher_amount'];
+            if (bccomp($amount, $most, 2) > 0) {
+                return response()->json(['message' => 'The most a voucher can be is '.Peso::show($most).'. Ask an admin.'], 422);
+            }
+        }
+
         $remarks = isset($data['remarks']) ? trim($data['remarks']) : null;
         $changes = match ($action) {
             // the specialist confirms the delivery is this customer's, so the claim holds it from here (QA-07); the unique index lets one through
@@ -87,12 +108,12 @@ class RequestReviewController extends Controller
             // a rejected claim lets go of its delivery: another customer may file it, this one still cannot (`dr_key`)
             'reject' => ['remarks' => $remarks, 'customer_dr' => null],
             'reopen' => ['remarks' => null],
-            'approve' => ['approved_by' => $user->id, 'approved_at' => now(), 'amount_approved' => bcadd((string) $data['amount'], '0', 2), 'remarks' => null],
+            'approve' => ['approved_by' => $user->id, 'approved_at' => now(), 'amount_approved' => $amount, 'remarks' => null],
             default => ['remarks' => $remarks],
         };
 
         try {
-            $moved = DB::transaction(function () use ($id, $user, $action, $from, $to, $event, $changes, $remarks) {
+            $moved = DB::transaction(function () use ($id, $user, $action, $from, $to, $event, $changes, $remarks, $amount, $asked) {
                 $done = VoucherRequest::whereKey($id)
                     ->where('stage', $from)
                     ->where('source', '!=', 'import') // view only (QA-09)
@@ -101,10 +122,12 @@ class RequestReviewController extends Controller
                     ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->where('source', 'ra'))
                     ->when($action === 'approve', fn ($q) => $q->where(fn ($q) => $q->whereNull('endorsed_by')->orWhere('endorsed_by', '!=', $user->id))
                         ->whereRaw('not exists (select 1 from vouchers vx where '.self::OTHER_VOUCHER.')'))
+                    ->when($asked, fn ($q) => $q->whereRaw('cast(? as decimal(14, 2)) <= '.self::USUAL, [$amount, SettingRules::all()['bos_max_price_per_pc']]))
                     ->update(['stage' => $to, ...$changes]);
 
                 if ($done) {
-                    RequestEvent::record($id, $event, 'staff', $user->id, $from, $to, $remarks, $action === 'approve' ? ['amount' => $changes['amount_approved']] : null);
+                    RequestEvent::record($id, $event, 'staff', $user->id, $from, $to,
+                        $action === 'approve' && ! $asked ? 'Asked about this amount, and confirmed it.' : $remarks, $amount !== null ? ['amount' => $amount] : null);
                 }
 
                 return $done;
@@ -116,7 +139,7 @@ class RequestReviewController extends Controller
         }
 
         if (! $moved) {
-            return $this->why($id, $user, $from, $action);
+            return $this->why($id, $user, $from, $action, $amount);
         }
 
         return response()->json(['request' => [
@@ -172,15 +195,16 @@ class RequestReviewController extends Controller
 
     /**
      * Nothing changed: not visible or gone (404), an imported request or no longer at that step (409), an RA request returned (422), the approver
-     * endorsed it (403), or its delivery already has another request's voucher (409). One read.
+     * endorsed it (403), its delivery already has another request's voucher (409), or the amount is unusual and must be confirmed (422 with
+     * `confirm`: the same call with `confirmed` goes through). One read.
      */
-    private function why(int $id, User $user, string $from, string $action): JsonResponse
+    private function why(int $id, User $user, string $from, string $action, ?string $amount = null): JsonResponse
     {
         $r = VoucherRequest::whereKey($id)
             ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
-            ->select('stage', 'endorsed_by', 'source')
+            ->select('stage', 'endorsed_by', 'source', 'amount_computed', 'pcs_claimed')
             ->when($action === 'approve', fn ($q) => $q->selectRaw('(select h.ticket_no from vouchers vx join voucher_requests h on h.id = vx.request_id
-                where '.self::OTHER_VOUCHER.' limit 1) as holder'))
+                where '.self::OTHER_VOUCHER.' limit 1) as holder')->selectRaw(self::USUAL.' as usual', [SettingRules::all()['bos_max_price_per_pc']]))
             ->first();
 
         if (! $r) {
@@ -201,6 +225,14 @@ class RequestReviewController extends Controller
         }
         if ($r->holder ?? null) {
             return response()->json(['message' => "This delivery already has a voucher, on {$r->holder}."], 409);
+        }
+
+        if ($amount !== null && ($from !== 'filed' || $r->source === 'ra') && bccomp($amount, (string) $r->usual, 2) > 0) {
+            $why = bccomp((string) $r->amount_computed, '0', 2) > 0
+                ? 'BOS says '.Peso::show($r->amount_computed).' and you typed '.Peso::show($amount).'.'
+                : 'BOS has no amount for this delivery, and '.Peso::show($amount).' is a lot for '.$r->pcs_claimed.($r->pcs_claimed === 1 ? ' pc.' : ' pcs.');
+
+            return response()->json(['message' => $why.' Approve it anyway?', 'confirm' => true], 422);
         }
 
         return response()->json(['message' => $r->source === 'ra'

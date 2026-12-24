@@ -265,21 +265,25 @@ Alpine.data('request', (opt = {}) => ({
         return /^\d{1,10}(\.\d{1,2})?$/.test(this.amount.trim()) && Number(this.amount) > 0;
     },
 
-    async act(action) {
+    async act(action, confirmed = false) {
         if (this.busy) return;
         this.busy = true;
         this.msg = '';
         const body = { action };
-        if (action === 'approve') Object.assign(body, { amount: this.amount.trim(), from: this.r.stage }); // an RA request is approved from `filed`
+        if (action === 'approve') Object.assign(body, { amount: this.amount.trim(), from: this.r.stage, confirmed }); // an RA request is approved from `filed`
         if (action === 'return' || action === 'send_back') body.remarks = this.remarks.trim();
         if (action === 'reject') Object.assign(body, { remarks: this.closeWhy.trim(), from: this.r.stage }); // it can be rejected from several stages
         const r = await call('POST', `/api/requests/${this.id}/review`, body);
         this.busy = false;
         if (!r) return;
         if (!r.ok) {
+            // the server asks first about an unusual amount (QA-13); a yes sends the same amount again
+            if (r.data.confirm) return confirm(r.data.message) ? this.act(action, true) : undefined;
             const msg = say(r);
             if (r.status === 409 || r.status === 404) await this.load(this.at); // someone moved it first: show where it is now
             this.msg = msg;
+            // it is under the whole panel, often off the screen; x-show shows it on the next frame
+            this.$nextTick(() => requestAnimationFrame(() => this.$refs.msg?.scrollIntoView({ block: 'center' })));
             return;
         }
         // the list and the Dashboard behind this screen read again; this screen reads again and the eggs move on

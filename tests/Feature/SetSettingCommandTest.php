@@ -34,7 +34,7 @@ class SetSettingCommandTest extends TestCase
         $this->seed(SettingSeeder::class);
 
         foreach ([['bos_price_check_on', 'maybe'], ['bos_max_price_per_pc', '0'], ['bos_max_price_per_pc', '-5'],
-            ['bos_recheck_times', '25:00'], ['bos_recheck_times', ''], ['bos_recheck_days', '0'], ['bos_recheck_days', '99'], ['shopify_customers_since', 'x'], ['auto_approve_limit', '-1']] as [$key, $value]) {
+            ['bos_recheck_times', '25:00'], ['bos_recheck_times', ''], ['bos_recheck_days', '0'], ['bos_recheck_days', '99'], ['shopify_customers_since', 'x'], ['auto_approve_limit', '-1'], ['max_voucher_amount', '0'], ['max_claim_pcs', '100001']] as [$key, $value]) {
             $this->artisan('vouchify:set-setting', ['key' => $key, 'value' => $value])->assertFailed();
         }
 

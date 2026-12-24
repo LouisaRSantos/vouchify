@@ -198,7 +198,7 @@
                                 <button class="btn alt" type="button" :disabled="busy || sent" @click="resend()">Resend email</button>
                             </div>
                         </template>
-                        <p class="err" role="alert" x-show="msg" x-text="msg"></p>
+                        <p class="err" role="alert" x-ref="msg" x-show="msg" x-text="msg"></p>
                     </aside>
                 </div>
             </div>

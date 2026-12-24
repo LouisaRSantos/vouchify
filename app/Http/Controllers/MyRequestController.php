@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\IssueType;
+use App\Support\Peso;
 use App\Support\Preview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -81,15 +82,12 @@ class MyRequestController extends Controller
     /** What is happening to this request, in the customer's words. */
     private static function line(object $r): string
     {
-        // DECIMAL as a string, the commas put in by hand: no float touches the money
-        $peso = fn () => '₱'.preg_replace('/\B(?=(\d{3})+(?!\d))/', ',', explode('.', bcadd((string) $r->amount_approved, '0', 2))[0]).'.'.explode('.', bcadd((string) $r->amount_approved, '0', 2))[1];
-
         return match ($r->stage) {
             'filed' => ($r->specialist ? explode(' ', trim($r->specialist))[0] : 'We').($r->specialist ? ' is' : '’re').' checking it',
             'returned' => 'Needs a fix from you',
             'endorsed' => 'Logistics is setting the amount',
             'approved' => 'Approved. Your voucher is being made',
-            'issued' => $r->amount_approved === null ? 'Voucher ready' : $peso().' voucher ready',
+            'issued' => $r->amount_approved === null ? 'Voucher ready' : Peso::show($r->amount_approved).' voucher ready',
             'used' => $r->used_order_name ? "Used on order {$r->used_order_name}" : ($r->used_at ? 'Used on '.Carbon::parse($r->used_at)->format('M j') : 'Used'),
             'rejected' => 'Closed',
             default => 'Closed. Another request covers this delivery',

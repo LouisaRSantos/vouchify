@@ -49,7 +49,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   Logged: `password.code_requested`, `password.code_failed`, `password.reset`; never the code or the password.
 - Settings screen (slices 13 and 20, `settings.view` to open, `settings.edit` to change, Admin only by default; user's decisions 2026-12-22): six values
   (`invite_valid_days`, 1 to 60 days, default 7, the four `reset_*` values of Forgot password and `notifications_poll_seconds` (the bell, below) sit in the General section; slices 21b-2, 21c and 27a):
-  `auto_approve_limit` (pesos, 0 = no cap), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
+  `auto_approve_limit` (pesos, 0 = no cap), `max_voucher_amount` and `max_claim_pcs` (QA-13, see Requests, Limits), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
   `bos_recheck_days` (1 to 60), `sheet_sync_on` (turning it on asks to confirm). The screen keeps edits in the page until the save bar's Save,
   which sends one `PUT` per changed value; each change writes `setting.changed` with before and after; the same value writes nothing; a refused
   value stays in the bar with its message and the others are saved. Not on the screen, and not real yet: system or company name, voucher expiry,
@@ -184,9 +184,18 @@ Business rules, one place each. Tables, columns, the stage table, background job
   - An AS acts only on requests assigned to them; the endorser cannot approve. A request an AS approves alone is an RA
     request (slice 10): the AS holds `requests.approve` for those.
   - Remarks are free text; the ready-made return reasons only fill the box, and staff can edit it.
+- **Limits on typed amounts and pieces** (QA-13, user's OK 2026-12-24):
+  - Highest voucher amount (`max_voucher_amount`, pesos above 0, default 20,000.00): nobody approves above it, for a claim or an RA request, also
+    when they confirm, and neither does auto-approve.
+  - Above **double the BOS amount** the person is asked first ("BOS says ₱600.00 and you typed ₱6,000.00. Approve it anyway?"); with no BOS
+    amount, above the pieces × `bos_max_price_per_pc`. The server asks (422 with `confirm: true`) and takes the same call with `confirmed: true`;
+    the approval's history line then says "Asked about this amount, and confirmed it." (staff only). It asks last: a yes skips no other rule.
+  - Most pieces in one request (`max_claim_pcs`, 1 to 100,000, default 3,000 = 100 trays): filing and Fix and resend, customers and staff. The RA
+    app may send any number (its amount is still limited).
+  - A new limit counts from the next action; what is already filed or approved stays.
 - Auto-approve (the system, in `CheckDrInErp`): a claim whose pieces match BOS (`erp_status = ok`) is approved with the BOS
   amount and no one needs to act, unless someone has already endorsed it or the amount is over the `auto_approve_limit`
-  setting. That setting is an optional cap: 0.00 (the start) means no cap. The customer's BOS code must also be **confirmed**
+  setting. That setting is an optional cap: 0.00 (the start) means no cap of its own (the highest voucher amount above still counts). The customer's BOS code must also be **confirmed**
   (slice 15b: `bos_code_status = confirmed`, see Customers); until an admin confirms codes (15c) nothing is auto-approved. A claim over the cap, or at `price_check`, takes the normal path.
   A person's action wins (QA-02, 2026-12-24): the job writes a claim's BOS result only if the claim is still `filed` and unchanged since
   the job read it. A reject, return or endorse made while BOS is read stays as the person left it, with no BOS result or history line; a

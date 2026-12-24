@@ -11,12 +11,12 @@ use Illuminate\Support\Facades\Cache;
  */
 class SettingRules
 {
-    public const KEYS = ['auto_approve_limit', 'bos_price_check_on', 'bos_max_price_per_pc', 'bos_recheck_times', 'bos_recheck_days', 'sheet_sync_on', 'invite_valid_days',
+    public const KEYS = ['auto_approve_limit', 'max_voucher_amount', 'max_claim_pcs', 'bos_price_check_on', 'bos_max_price_per_pc', 'bos_recheck_times', 'bos_recheck_days', 'sheet_sync_on', 'invite_valid_days',
         'reset_code_minutes', 'reset_code_tries', 'reset_resend_seconds', 'reset_codes_per_hour', 'notifications_poll_seconds', 'orders_sync_on', 'orders_sync_minutes', 'orders_history_months', 'orders_history_all', 'drs_sync_on', 'report_window_on', 'report_window_days', 'preview_on', 'preview_tester', 'preview_customer'];
 
     /** The whole-number settings: key => [lowest, highest]. */
     public const RANGES = [
-        'bos_recheck_days' => [1, 60], 'invite_valid_days' => [1, 60],
+        'max_claim_pcs' => [1, 100000], 'bos_recheck_days' => [1, 60], 'invite_valid_days' => [1, 60],
         'reset_code_minutes' => [1, 60], 'reset_code_tries' => [1, 10], 'reset_resend_seconds' => [0, 600], 'reset_codes_per_hour' => [1, 20],
         'notifications_poll_seconds' => [15, 600], 'orders_sync_minutes' => [15, 1440], 'orders_history_months' => [2, 36], 'report_window_days' => [1, 365],
     ];
@@ -31,11 +31,12 @@ class SettingRules
         return match ($key) {
             'bos_price_check_on', 'sheet_sync_on', 'orders_sync_on', 'orders_history_all', 'drs_sync_on', 'report_window_on', 'preview_on' => in_array(strtolower($text), ['on', 'off'], true) ? strtolower($text) === 'on' : null,
             'auto_approve_limit' => preg_match('/^\d{1,8}(\.\d{1,2})?$/', $text) ? bcadd($text, '0', 2) : null,
+            'max_voucher_amount' => preg_match('/^\d{1,8}(\.\d{1,2})?$/', $text) && bccomp($text, '0', 2) > 0 ? bcadd($text, '0', 2) : null,
             'bos_max_price_per_pc' => preg_match('/^\d{1,6}(\.\d{1,2})?$/', $text) && bccomp($text, '0', 2) > 0 ? bcadd($text, '0', 2) : null,
             // an email, or empty (nobody); lower case, as customers.email is matched
             'preview_tester', 'preview_customer' => $text === '' || (strlen($text) <= 190 && filter_var($text, FILTER_VALIDATE_EMAIL)) ? mb_strtolower($text) : null,
             'bos_recheck_times' => self::times(is_array($raw) ? $raw : explode(',', $text)),
-            default => isset(self::RANGES[$key]) && ctype_digit($text) && strlen($text) <= 4 && $text >= self::RANGES[$key][0] && $text <= self::RANGES[$key][1] ? (int) $text : null,
+            default => isset(self::RANGES[$key]) && ctype_digit($text) && strlen($text) <= 6 && $text >= self::RANGES[$key][0] && $text <= self::RANGES[$key][1] ? (int) $text : null,
         };
     }
 
@@ -58,6 +59,14 @@ class SettingRules
         Cache::forever(self::CACHE, $fresh);
 
         return $fresh;
+    }
+
+    /** One value for a page's request: from the cache, else its default, so a cold cache never costs a query. Not for money. */
+    public static function cached(string $key): mixed
+    {
+        $cached = Cache::get(self::CACHE);
+
+        return self::complete($cached) ? $cached[$key] : Setting::DEFAULTS[$key];
     }
 
     /** True when the next all() costs no query. */

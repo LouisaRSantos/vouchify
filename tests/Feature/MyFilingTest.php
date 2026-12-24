@@ -165,6 +165,9 @@ class MyFilingTest extends TestCase
             ->assertStatus(422)->assertJsonPath('message', 'Describe the issue in the notes.');
         $this->acting($c)->postJson('/api/my/requests', $this->form(['issue_type_id' => IssueType::where('code', 'breakages')->value('id')]))
             ->assertStatus(422)->assertJsonValidationErrors('issue_type_id'); // turned off
+        $this->acting($c)->postJson('/api/my/requests', $this->form(['pcs_claimed' => 3001]))
+            ->assertStatus(422)->assertJsonPath('errors.pcs_claimed.0', 'One request can have at most 3,000 pcs.'); // QA-13
+        $this->acting($c)->getJson('/api/my/file/options')->assertJsonPath('max_pcs', 3000);
         $this->assertSame(0, VoucherRequest::count());
     }
 

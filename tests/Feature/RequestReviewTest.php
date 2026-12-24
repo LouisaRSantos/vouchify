@@ -11,6 +11,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherRequest;
+use App\Support\SettingRules;
 use Database\Seeders\IssueTypeSeeder;
 use Database\Seeders\ReturnReasonSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
@@ -36,6 +37,7 @@ class RequestReviewTest extends TestCase
         Cache::flush();
         $this->seed([RoleAndPermissionSeeder::class, IssueTypeSeeder::class, ReturnReasonSeeder::class]);
         IssueType::cached();
+        SettingRules::all(); // warm, like a real request: approving reads the highest voucher amount
     }
 
     private function staff(string $role): User
@@ -169,7 +171,7 @@ class RequestReviewTest extends TestCase
     {
         $as = $this->staff('account_specialist');
         $lg = $this->staff('logistics');
-        $r = $this->make('endorsed', $as, ['endorsed_by' => $as->id]);
+        $r = $this->make('endorsed', $as, ['endorsed_by' => $as->id, 'amount_computed' => '615.33']);
 
         $this->review($lg, $r, ['action' => 'approve', 'amount' => '615.3'])->assertOk()->assertJsonPath('request.stage', 'approved')->assertJsonPath('request.amount_approved', '615.30');
 
@@ -255,6 +257,95 @@ class RequestReviewTest extends TestCase
         foreach ([null, '', '0', '0.00', '-5', 'abc', '10.999', '99999999999'] as $bad) {
             $this->review($lg, $r, ['action' => 'approve', 'amount' => $bad], 1)->assertUnprocessable()->assertJsonValidationErrors('amount');
         }
+        $this->assertSame('endorsed', $r->refresh()->stage);
+    }
+
+    /** QA-13: nobody approves above the highest voucher amount, also when they say yes to the question. */
+    public function test_an_amount_over_the_highest_voucher_is_refused_even_when_confirmed(): void
+    {
+        $lg = $this->staff('logistics');
+        $r = $this->make('endorsed', null, ['amount_computed' => '15000.00']);
+
+        foreach (['20000.01', '287208'] as $amount) {
+            foreach ([false, true] as $confirmed) {
+                $this->review($lg, $r, ['action' => 'approve', 'amount' => $amount, 'confirmed' => $confirmed])->assertUnprocessable()
+                    ->assertJsonPath('message', 'The most a voucher can be is ₱20,000.00. Ask an admin.')->assertJsonMissingPath('confirm');
+            }
+        }
+        $this->assertSame(['endorsed', 0], [$r->refresh()->stage, RequestEvent::count()]);
+
+        $this->review($lg, $r, ['action' => 'approve', 'amount' => '20000'])->assertOk();
+        $this->assertSame('20000.00', $r->refresh()->amount_approved);
+    }
+
+    /** QA-13: more than double what BOS says is asked about first; the same call with `confirmed` goes through, and the history says so. */
+    public function test_an_amount_over_double_what_bos_says_is_asked_about_then_goes_through_once_confirmed(): void
+    {
+        $lg = $this->staff('logistics');
+        $r = $this->make('endorsed', null, ['amount_computed' => '600.00', 'ticket_no' => 'RTV-A']);
+
+        foreach (['1200.01' => '₱1,200.01', '6000' => '₱6,000.00'] as $amount => $shown) {
+            $this->review($lg, $r, ['action' => 'approve', 'amount' => (string) $amount])->assertUnprocessable()->assertJsonPath('confirm', true)
+                ->assertJsonPath('message', "BOS says ₱600.00 and you typed {$shown}. Approve it anyway?");
+        }
+        $this->assertSame(['endorsed', null, 0], [$r->refresh()->stage, $r->amount_approved, RequestEvent::count()]);
+
+        $this->review($lg, $r, ['action' => 'approve', 'amount' => '6000', 'confirmed' => true])->assertOk();
+        $this->assertSame(['approved', '6000.00'], [$r->refresh()->stage, $r->amount_approved]);
+        $e = RequestEvent::sole();
+        $this->assertSame(['approved', 'Asked about this amount, and confirmed it.', '6000.00'], [$e->action, $e->note, $e->meta['amount']]);
+
+        $double = $this->make('endorsed', null, ['amount_computed' => '600.00', 'ticket_no' => 'RTV-B']);
+        $this->review($lg, $double, ['action' => 'approve', 'amount' => '1200'])->assertOk(); // exactly double: not asked
+        $this->assertNull(RequestEvent::where('request_id', $double->id)->sole()->note);
+    }
+
+    /** QA-13: with no BOS amount, the pieces at the highest price per piece (₱50.00) is what is usual. An RA request is asked about too. */
+    public function test_with_no_bos_amount_the_pieces_decide_what_is_asked_about(): void
+    {
+        $as = $this->staff('account_specialist');
+        $lg = $this->staff('logistics');
+
+        $r = $this->make('endorsed'); // 10 pcs; amount_computed is 0.00 until BOS has one
+        $this->review($lg, $r, ['action' => 'approve', 'amount' => '500.01'])->assertUnprocessable()->assertJsonPath('confirm', true)
+            ->assertJsonPath('message', 'BOS has no amount for this delivery, and ₱500.01 is a lot for 10 pcs. Approve it anyway?');
+        $this->review($lg, $r, ['action' => 'approve', 'amount' => '500'])->assertOk();
+
+        $ra = $this->make('filed', $as, ['source' => 'ra', 'customer_dr' => null, 'pcs_claimed' => 1]);
+        $this->review($as, $ra, ['action' => 'approve', 'from' => 'filed', 'amount' => '60'])->assertUnprocessable()->assertJsonPath('confirm', true)
+            ->assertJsonPath('message', 'BOS has no amount for this delivery, and ₱60.00 is a lot for 1 pc. Approve it anyway?');
+        $this->review($as, $ra, ['action' => 'approve', 'from' => 'filed', 'amount' => '60', 'confirmed' => true])->assertOk();
+    }
+
+    /** QA-13: the question comes last. Saying yes gets nobody past a rule, and it is not asked about a request they cannot approve. */
+    public function test_confirming_skips_only_the_question(): void
+    {
+        $as = $this->staff('account_specialist');
+        $lg = $this->staff('logistics');
+        $admin = $this->staff('admin');
+        $this->holder('MADBDR0000004902', 'MAD004902');
+        $own = $this->make('endorsed', null, ['endorsed_by' => $admin->id]);
+        $vouchered = $this->make('endorsed', null, ['dr_no' => 'MADBDR0000004902', 'customer_dr' => 'MAD004902']);
+        $claim = $this->make('filed', $as);
+        $import = $this->make('endorsed', null, ['source' => 'import', 'customer_dr' => null]);
+
+        foreach ([false, true] as $yes) {
+            $body = ['action' => 'approve', 'amount' => '9000', 'confirmed' => $yes];
+            $this->review($admin, $own, $body)->assertForbidden()->assertJsonMissingPath('confirm');
+            $this->review($lg, $vouchered, $body)->assertStatus(409)->assertJsonMissingPath('confirm');
+            $this->review($lg, $import, $body)->assertStatus(409)->assertJsonMissingPath('confirm');
+            $this->review($as, $claim, [...$body, 'from' => 'filed'])->assertUnprocessable()->assertJsonMissingPath('confirm');
+        }
+        $this->assertSame(0, RequestEvent::count());
+    }
+
+    public function test_approving_on_a_cold_settings_cache_asks_for_a_reload_and_changes_nothing(): void
+    {
+        $lg = $this->staff('logistics');
+        $r = $this->make('endorsed');
+        SettingRules::forget();
+
+        $this->review($lg, $r, ['action' => 'approve', 'amount' => '50'])->assertStatus(409)->assertJsonPath('message', 'Reload the page and try again.');
         $this->assertSame('endorsed', $r->refresh()->stage);
     }
 

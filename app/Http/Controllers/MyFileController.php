@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\IssueType;
 use App\Models\RequestEvent;
 use App\Models\User;
+use App\Support\SettingRules;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,7 @@ class MyFileController extends Controller
             'last' => $staff->first()?->last, // their account specialist last time, preselected
             'name' => $me->name,
             'email' => $me->email,
+            'max_pcs' => SettingRules::cached('max_claim_pcs'),
             'today' => now()->toDateString(),
         ]);
     }

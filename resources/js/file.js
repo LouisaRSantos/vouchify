@@ -370,6 +370,12 @@ Alpine.data('filing', (opt = {}) => ({
         this.f.pcs = Math.max(1, (parseInt(this.f.pcs, 10) || 0) + by);
     },
 
+    /** What to say when it is more than one request may claim (a setting, QA-13), else ''. */
+    get tooMany() {
+        const most = this.opts?.max_pcs ?? Infinity;
+        return +this.f.pcs > most ? `One request can have at most ${most.toLocaleString('en-US')} pcs.` : '';
+    },
+
     // A customer's form is checked here first, step by step on the wizard (the prototype's checks); the server checks it all again.
     // [step, field, message, wrong]
     problem() {
@@ -380,6 +386,7 @@ Alpine.data('filing', (opt = {}) => ({
             [1, 'f-date', 'Pick the delivery date.', !f.date],
             [1, 'f-date', 'The delivery date cannot be in the future.', f.date > (this.opts?.today ?? '')],
             [2, 'f-pcs', 'Enter how many pcs, as a whole number.', !(Number.isInteger(+f.pcs) && +f.pcs > 0)],
+            [2, 'f-pcs', this.tooMany, this.tooMany],
             [2, 'f-notes', 'Describe the issue in the notes.', this.needsNotes && !t(f.notes)],
             [3, 'f-as', 'Choose your account specialist.', !f.as],
             [3, null, 'Add at least one photo or PDF as proof.', this.noProof],
@@ -408,6 +415,7 @@ Alpine.data('filing', (opt = {}) => ({
             }
         } else if (!this.addNew && !this.picked) return (this.err = 'Pick the customer from the list, or add a new one.');
         else if (!this.f.as) return (this.err = 'Choose the account specialist from the list.'); // before a new customer is saved
+        else if (this.tooMany) return (this.err = this.tooMany);
         if (this.noProof) return (this.err = 'Add at least one photo or PDF as proof.');
         this.busy = true;
         this.err = '';
