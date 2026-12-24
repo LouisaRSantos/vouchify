@@ -192,7 +192,6 @@ dialog.lb img.zoomed { cursor: grab; }
     .lbn { left: 0.6rem; }
     .lbn.nx { left: auto; right: 0.6rem; }
 }
-}
 
 dl { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: 0.4rem 1rem; margin: 0; }
 dt { color: var(--mute); }

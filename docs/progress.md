@@ -523,6 +523,6 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
   customer's list). A refusal in the side panel now scrolls into view (it sat under the panel, off the screen). 809 tests pass, pint passes; of
   `tests/Qa` only qa10 (QA-20) still fails. Sandbox (MySQL, HTTP): 3 queries or fewer, 21 to 177 ms after the first approval (227 ms); the question
   (no, then yes), the refusal, both forms and Settings checked in headless Edge, desktop and phone. Known, not changed: a returned request over 3,000
-  pcs cannot be sent again without fewer pieces. Found, not fixed: an extra `}` in `request.css` (line 195, since 2026-12-23) makes the browser skip
-  the next rule, so the request details show in one column instead of two. The "odd read" of the QA-07 race test was the test tool: `mysql.exe`
+  pcs cannot be sent again without fewer pieces. Fixed after it (user's OK): an extra `}` in `request.css` (since 2026-12-23) made the browser skip
+  the next rule, so the request details showed in one column instead of two; 8 screens checked, desktop and phone. The "odd read" of the QA-07 race test was the test tool: `mysql.exe`
   returns nothing about once in 100 runs, also for a query that reads no table; Vouchify and the database are fine.
