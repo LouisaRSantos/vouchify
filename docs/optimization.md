@@ -58,7 +58,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/requests/customers?q=` (`requests.form`; the filing form's customer picker, slice 4e) | 1 | up to 8 customers by name, email or store code 1 (an empty list for under 2 characters: no query) | 2 (1) |
 | `POST /api/customers` (only "Add a new customer" on the filing form) | 1 | new: insert + log. Existing: failed insert + select | 3 |
 | `POST /api/requests` | 1 | the same insert as `POST /api/my/requests` (`RequestController::insertRequest`) + event. A DR already filed: failed insert + select its ticket. One with a voucher or a wrong specialist: 0 rows + one read says which | 3 |
-| `GET /api/requests` | 1 | counts per stage (and matches for the search, and "Needs you" via `?stage=me`) 1, one page of 10 (sorted, filtered) 1; scoped to the user's own requests without `requests.every` | 3 |
+| `GET /api/requests` | 1 | counts per stage (and matches for the search, and "Needs you" via `?stage=me`) 1, one page of 10 (sorted, filtered; its ids first) 1; scoped to the user's own requests without `requests.every` | 3 |
 | `GET /api/requests/find?q=` (Find, slice 29) | 1 | up to 8 matches with the "needs you" flag and order in one select, scoped as the list is | 2 (3 on a cold role cache) |
 | `GET /api/requests/{id}` | 1 | the request joined with customer and specialist, whose order the DR is on as a scalar subselect 1, its BOS lines 1 (issue type from the cache) | 3 (2 for a hidden id: 404) |
 | `GET /api/requests/{id}/history` | 1 | visibility and Previous / Next position in one query 1, the events 1 | 3 (2 for a hidden id: 404) |
@@ -99,7 +99,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/staff/home` (`requests.view`; the Up next card, slice 25b) | 1 | the oldest request that needs this person, joined to its customer, with the first image proof as a subselect 1 (none for someone who cannot act) | 2 (1) |
 | `GET /api/items/{code}/claims` (`items.view`) | 1 | the newest 5 counted requests joined to lines and customers 1 | 2 |
 | `/vouchers` shell | 1 | 0 | 1 |
-| `GET /api/vouchers` (`vouchers.view`; slices 26a and 26b: also `?customers=`, `?days=`, `?per=`, and `?view=customers` for one row per customer, then 10 a page) | 1 | the status totals and the match count in one aggregate over `vouchers` joined to requests and customers 1, one page of 10 with the same joins and the approver 1; scoped to the person's own requests without `requests.every` | 3 |
+| `GET /api/vouchers` (`vouchers.view`; slices 26a and 26b: also `?customers=`, `?days=`, `?per=`, and `?view=customers` for one row per customer, then 10 a page) | 1 | the status totals and the match count in one aggregate over `vouchers` alone (customers joined only for a search) 1, one page of 10, its ids first, then joined to request, customer and approver 1; scoped to the person's own requests without `requests.every` | 3 |
 | `GET /api/vouchers/customers?q=` (`vouchers.view`; the Customer picker, slice 26b) | 1 | the customers that have a visible voucher with what is still usable, at most 30, 1 | 2 |
 | `/ras` shell | 1 | 0 | 1 |
 | `GET /api/ras` (`ras.view`; slice 28) | 1 | how many RA requests match the search 1, one page of 10 joined to the customer 1; scoped to the person's own without `requests.every`; issue names from the cache | 3 |
@@ -163,6 +163,14 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - `LIKE` search: escape `%` and `_` and say `escape '!'`, because SQLite (tests) has no default escape character.
 - Do not run `exists()` and then `get()` on the same data. One query.
 - Index every column used in a `WHERE`, `JOIN` or `ORDER BY` of a hot route.
+- Lists that stay fast as the data grows (QA-14, measured on MariaDB with 9 times today's requests):
+  - Find the page's ids first (`fromSub`, with the filters, the order and the limit), then join names for those rows only, in the same order.
+  - `leftJoin` customers even though every request has one. With an inner join MariaDB may start from every customer.
+  - A count joins a table only when a search needs its column.
+  - A filter that most rows match is written so no index fits (`request_id + 0`, a `case` on the status): one pass over the table beats
+    fetching thousands of rows one by one.
+  - A new index and the query written for it ship together: an index alone can make MariaDB pick a slower plan. Look at `EXPLAIN` on MySQL,
+    not on SQLite, and time the lists in a mix, because one list alone keeps the whole cache to itself.
 - Never run external HTTP (Shopify, BOS) in a request path. Use a job.
 - ERP queries use the `erp` connection and count toward the same budget.
 - Jobs are outside the 3-query budget but still batch: one BOS read per 200 claims (`whereIn` on the indexed `dr_no`), never

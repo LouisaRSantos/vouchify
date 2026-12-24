@@ -225,6 +225,26 @@ class VoucherListTest extends TestCase
         $this->assertSame(0, $this->list()->json('total'));
     }
 
+    /** QA-14: the totals, the page, the groups and the picker each read the vouchers their own way; a deleted request is in none of them. */
+    public function test_a_deleted_request_is_left_out_everywhere_for_every_role(): void
+    {
+        $as = $this->staff('account_specialist');
+        foreach (['kept@example.com' => '100.00', 'gone@example.com' => '900.00'] as $email => $amount) {
+            $v = $this->voucher(amount: $amount, email: $email);
+            VoucherRequest::whereKey($v->request_id)->update(['account_specialist_id' => $as->id, 'deleted_at' => $email === 'gone@example.com' ? now() : null]);
+        }
+
+        foreach ([$as, $this->staff('admin'), $this->staff('logistics')] as $user) {
+            foreach (['', '?sort=name', '?q=example.com', '?q=example.com&sort=name&dir=asc', '?status=ready'] as $query) {
+                $r = $this->acting($user)->getJson('/api/vouchers'.$query)->assertOk()->assertJsonPath('counts.all', ['n' => 1, 'amt' => '100.00'])->assertJsonPath('total', 1);
+                $this->assertSame(['kept@example.com'], array_column($r->json('vouchers'), 'email'), $user->role->code.$query);
+            }
+            $groups = $this->acting($user)->getJson('/api/vouchers?view=customers&status=ready')->assertJsonPath('total', 1)->json('groups');
+            $this->assertSame([['kept@example.com', 1, '100.00']], array_map(fn ($g) => [$g['email'], $g['n'], $g['usable']], $groups));
+            $this->assertSame(['kept@example.com'], array_column($this->acting($user)->getJson('/api/vouchers/customers')->json('customers'), 'email'));
+        }
+    }
+
     public function test_resend_shows_only_for_a_ready_voucher_and_someone_who_may_resend(): void
     {
         $this->voucher('active', code: 'READY1');

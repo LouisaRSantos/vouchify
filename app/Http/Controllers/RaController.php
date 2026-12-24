@@ -30,7 +30,7 @@ class RaController extends Controller
         $own = ! $request->user()->hasPermission('requests.every');
 
         $base = fn () => DB::table('voucher_requests as r')
-            ->join('customers as c', 'c.id', '=', 'r.customer_id')
+            ->leftJoin('customers as c', 'c.id', '=', 'r.customer_id') // left: the requests are read first (RequestController::index)
             ->where('r.source', 'ra')
             ->whereNull('r.deleted_at')
             ->when($own, fn ($b) => $b->where(VoucherRequest::mine($request->user()->id, 'r.')))

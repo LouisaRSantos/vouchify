@@ -24,6 +24,11 @@ class VoucherController extends Controller
     /** The picker lists this many customers; typing narrows it. */
     private const PICKER = 30;
 
+    /** One customer's vouchers added up, grouped by BY: `+ 0` keeps MySQL from walking the customer index and looking up every row (QA-14). */
+    private const BY = 'v.customer_id + 0';
+
+    private const GROUP = self::BY." as customer_id, count(*) as n, sum(v.amount) as total, sum(case when v.status = 'active' then v.amount else 0 end) as usable";
+
     /** [order by] per ?sort= key. */
     private const SORTS = [
         'code' => 'v.code',
@@ -36,16 +41,20 @@ class VoucherController extends Controller
     /**
      * The vouchers this person may see, as a query to build on: only `active` (Ready) and `used` ones of requests that are not deleted
      * (a pending or failed voucher has no code to hand out). Without `requests.every` (Admin, Logistics) only the vouchers of the
-     * requests they may see (`VoucherRequest::mine`, as the request list). Joined as v (voucher), r (request) and c (customer).
+     * requests they may see (`VoucherRequest::mine`, as the request list). Only `vouchers` as v is read here: a join on every row is
+     * what made these lists slow (QA-14), so the totals count v alone and a page joins its own few rows. A search or a sort by name
+     * joins the customers with a left join, so the database starts from the vouchers and not from every customer. And
+     * `request_id + 0` keeps it from fetching the vouchers one by one, request after request.
      */
     private function visible(Request $request)
     {
+        $user = $request->user();
+
         return DB::table('vouchers as v')
-            ->join('voucher_requests as r', 'r.id', '=', 'v.request_id')
-            ->join('customers as c', 'c.id', '=', 'v.customer_id')
-            ->whereNull('r.deleted_at')
             ->whereIn('v.status', ['active', 'used'])
-            ->when(! $request->user()->hasPermission('requests.every'), fn ($b) => $b->where(VoucherRequest::mine($request->user()->id, 'r.')));
+            ->when($user->hasPermission('requests.every'),
+                fn ($b) => $b->whereNotIn('v.request_id', DB::table('voucher_requests')->whereNotNull('deleted_at')->select('id')),
+                fn ($b) => $b->whereIn(DB::raw('v.request_id + 0'), DB::table('voucher_requests')->whereNull('deleted_at')->where(VoucherRequest::mine($user->id))->select('id')));
     }
 
     /** `!` is the escape character: SQLite's LIKE has no default one, so say so for both databases. */
@@ -83,14 +92,15 @@ class VoucherController extends Controller
             ->when($customers, fn ($b) => $b->whereIn('v.customer_id', $customers))
             // "the last 7 days" is today and the 6 days before it, in the store's time zone
             ->when($days, fn ($b) => $b->where('v.issued_at', '>=', Carbon::now()->startOfDay()->subDays($days - 1)->toDateTimeString()))
-            ->when($q !== '', fn ($b) => $b->whereRaw(
+            ->when($q !== '', fn ($b) => $b->leftJoin('customers as c', 'c.id', '=', 'v.customer_id')->whereRaw(
                 "(v.code like ? escape '!' or c.name like ? escape '!' or c.email like ? escape '!' or v.used_order_name like ? escape '!')",
                 array_fill(0, 4, $this->like($q)),
             ));
-        $statusIs = fn ($b) => $b->where('v.status', $status === 'used' ? 'used' : 'active');
+        // not a plain `status = ?`: about half the vouchers match, and MySQL would still look each one up through the status index (QA-14)
+        $statusIs = fn ($b) => $b->whereRaw("(case when v.status = 'used' then 1 else 0 end) = ?", [$status === 'used' ? 1 : 0]);
 
         // the customers that have at least one voucher in the chosen status (only counted for the By customer view's pages)
-        $groupsExpr = $status === null ? 'count(distinct v.customer_id)' : "count(distinct case when v.status = '".($status === 'used' ? 'used' : 'active')."' then v.customer_id end)";
+        $groupsExpr = ! $byCustomer ? '0' : ($status === null ? 'count(distinct v.customer_id)' : "count(distinct case when v.status = '".($status === 'used' ? 'used' : 'active')."' then v.customer_id end)");
         $stats = $base()->selectRaw("count(*) as n, coalesce(sum(v.amount), 0) as amt, sum(case when v.status = 'used' then 1 else 0 end) as used_n, coalesce(sum(case when v.status = 'used' then v.amount else 0 end), 0) as used_amt, {$groupsExpr} as ncust")->first();
         $usedN = (int) $stats->used_n;
         $counts = [
@@ -104,13 +114,12 @@ class VoucherController extends Controller
         $page = min(max(1, (int) $request->query('page', 1)), $pages);
 
         if ($byCustomer) {
-            $rows = $base()
-                ->when($status !== null, $statusIs)
-                ->groupBy('c.id', 'c.name', 'c.email')
-                ->orderByDesc('usable')->orderByDesc('total')->orderBy('c.name')->orderBy('c.id')
+            $rows = DB::query()
+                ->fromSub($base()->when($status !== null, $statusIs)->groupByRaw(self::BY)->selectRaw(self::GROUP), 'g')
+                ->leftJoin('customers as c', 'c.id', '=', 'g.customer_id') // left: grouped once, not once per customer
+                ->orderByDesc('g.usable')->orderByDesc('g.total')->orderBy('c.name')->orderBy('c.id')
                 ->forPage($page, $per)
-                ->selectRaw("c.id, c.name, c.email, count(*) as n, sum(v.amount) as total, sum(case when v.status = 'active' then v.amount else 0 end) as usable")
-                ->get();
+                ->get(['c.id', 'c.name', 'c.email', 'g.n', 'g.total', 'g.usable']);
 
             return response()->json([
                 'groups' => $rows->map(fn ($g) => [
@@ -127,14 +136,22 @@ class VoucherController extends Controller
         $dir = $request->query('dir') === 'asc' ? 'asc' : 'desc';
         $canResend = $user->hasPermission('vouchers.resend');
 
-        $rows = $base()
-            ->leftJoin('users as u', 'u.id', '=', 'r.approved_by')
-            ->when($status !== null, $statusIs)
+        $order = fn ($b) => $b
             ->when($sort === null,
                 fn ($b) => $b->orderByRaw("case when v.status = 'used' then 1 else 0 end")->orderByDesc('v.issued_at'),
                 fn ($b) => $b->orderByRaw(self::SORTS[$sort].' '.$dir)->orderByDesc('v.issued_at'))
-            ->orderByDesc('v.id')
+            ->orderByDesc('v.id');
+
+        // the page's ids first, then the joins for those rows only
+        $ids = $order($base()->when($status !== null, $statusIs))
+            ->when($sort === 'name' && $q === '', fn ($b) => $b->leftJoin('customers as c', 'c.id', '=', 'v.customer_id')) // a search has joined them already
             ->forPage($page, $per)
+            ->select('v.id');
+        $rows = $order(DB::query()->fromSub($ids, 'p')
+            ->join('vouchers as v', 'v.id', '=', 'p.id')
+            ->leftJoin('voucher_requests as r', 'r.id', '=', 'v.request_id')
+            ->leftJoin('customers as c', 'c.id', '=', 'v.customer_id')
+            ->leftJoin('users as u', 'u.id', '=', 'r.approved_by'))
             ->get(['v.id', 'v.code', 'v.amount', 'v.status', 'v.issued_at', 'v.used_at', 'v.used_order_name', 'r.id as request_id', 'r.ticket_no', 'r.stage',
                 'r.approved_at', 'c.name as customer', 'c.email', 'u.name as approver']);
 
@@ -170,13 +187,13 @@ class VoucherController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
 
-        $rows = $this->visible($request)
+        $rows = DB::query()
+            ->fromSub($this->visible($request)->groupByRaw(self::BY)->selectRaw(self::GROUP), 'g')
+            ->leftJoin('customers as c', 'c.id', '=', 'g.customer_id') // left: grouped once, not once per customer
             ->when($q !== '', fn ($b) => $b->whereRaw("(c.name like ? escape '!' or c.email like ? escape '!')", array_fill(0, 2, $this->like($q))))
-            ->groupBy('c.id', 'c.name', 'c.email')
             ->orderBy('c.name')->orderBy('c.id')
             ->limit(self::PICKER)
-            ->selectRaw("c.id, c.name, c.email, count(*) as n, sum(case when v.status = 'active' then v.amount else 0 end) as usable")
-            ->get();
+            ->get(['c.id', 'c.name', 'c.email', 'g.n', 'g.usable']);
 
         return response()->json(['customers' => $rows->map(fn ($c) => [
             'id' => $c->id, 'name' => $c->name, 'email' => $c->email, 'n' => (int) $c->n, 'usable' => $this->money($c->usable),

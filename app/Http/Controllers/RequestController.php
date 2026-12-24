@@ -291,8 +291,10 @@ class RequestController extends Controller
         $types = array_column(IssueType::cached(), 'name', 'id');
         $own = ! $request->user()->hasPermission('requests.every');
 
-        $base = fn () => DB::table('voucher_requests as r')
-            ->join('customers as c', 'c.id', '=', 'r.customer_id')
+        // A left join, though every request has a customer: MySQL then reads the requests first, newest first, and stops at 10; with an
+        // inner join it starts from every customer (QA-14). The counts join only for a search.
+        $base = fn (bool $names = true) => DB::table('voucher_requests as r')
+            ->when($names, fn ($query) => $query->leftJoin('customers as c', 'c.id', '=', 'r.customer_id'))
             ->whereNull('r.deleted_at')
             ->when($own, fn ($query) => $query->where(VoucherRequest::mine($request->user()->id, 'r.')));
 
@@ -300,7 +302,7 @@ class RequestController extends Controller
         // how many need this person (VoucherRequest::needsYou: the Staff Home's "Needs you", the same rule as the Dashboard)
         $need = VoucherRequest::needsYou($request->user(), 'r.');
         [$meSql, $meArgs] = $need ?? ['0 = 1', []];
-        $rows = $base()
+        $rows = $base($q !== '')
             ->groupBy('r.stage', 'r.auto_validated', DB::raw('r.endorsed_at is not null'))
             ->selectRaw(
                 'r.stage, r.auto_validated as auto, (r.endorsed_at is not null) as e, count(*) as n, '
@@ -333,7 +335,8 @@ class RequestController extends Controller
         $pages = max(1, (int) ceil($total / self::PER_PAGE));
         $page = min(max(1, (int) $request->query('page', 1)), $pages);
 
-        // 2: the page. Sorting by issue goes by the issue's name (the names live in the cache, not in a joined table).
+        // 2: the page: its ids first, then the rows and names for those only (QA-14). Sorting by issue goes by the issue's name
+        // (the names live in the cache, not in a joined table).
         asort($types);
         $issueRank = 'case r.issue_type_id '.implode(' ', array_map(fn ($id, $i) => 'when '.(int) $id.' then '.$i, array_keys($types), array_keys(array_values($types)))).' else 99 end';
         $sort = match ($request->query('sort')) {
@@ -345,16 +348,21 @@ class RequestController extends Controller
             default => null,
         };
 
-        $list = $base()
+        $order = fn ($query) => $query
+            ->when($sort !== null, fn ($query) => $query->orderBy($sort, $request->query('dir') === 'desc' ? 'desc' : 'asc'))
+            ->when($sort === null && $stage === 'logistics', fn ($query) => $query->orderByRaw("case r.stage when 'endorsed' then 0 else 1 end")) // Pending first
+            ->orderByDesc('r.id');
+        $ids = $order($base($q !== '' || $request->query('sort') === 'name')
             ->when($q !== '', fn ($query) => $query->whereRaw($match, $args))
             ->when($stage === 'logistics', fn ($query) => $query->whereNotNull('r.endorsed_at')->whereIn('r.stage', self::TAB_LOGISTICS))
             ->when(isset(self::GROUPS[$stage]) && $stage !== 'logistics', fn ($query) => $query->whereIn('r.stage', self::GROUPS[$stage] ?: ['-']))
             ->when($stage === 'auto', fn ($query) => $query->where('r.auto_validated', true))
-            ->when($stage === 'me' && $need, fn ($query) => $query->whereRaw($meSql, $meArgs))
-            ->when($sort !== null, fn ($query) => $query->orderBy($sort, $request->query('dir') === 'desc' ? 'desc' : 'asc'))
-            ->when($sort === null && $stage === 'logistics', fn ($query) => $query->orderByRaw("case r.stage when 'endorsed' then 0 else 1 end")) // Pending first
-            ->orderByDesc('r.id')
+            ->when($stage === 'me' && $need, fn ($query) => $query->whereRaw($meSql, $meArgs)))
             ->forPage($page, self::PER_PAGE)
+            ->select('r.id');
+        $list = $order(DB::query()->fromSub($ids, 'p')
+            ->join('voucher_requests as r', 'r.id', '=', 'p.id')
+            ->leftJoin('customers as c', 'c.id', '=', 'r.customer_id'))
             ->select('r.id', 'r.ticket_no', 'r.dr_no', 'r.shopify_order_name as order', 'r.issue_type_id', 'r.pcs_claimed as pcs', 'r.stage', 'r.endorsed_at', 'r.created_at', 'r.amount_approved', 'r.auto_validated', 'r.source', 'c.name as customer')
             ->get();
 

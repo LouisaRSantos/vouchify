@@ -27,7 +27,7 @@ class RequestFindController extends Controller
         [$needSql, $needArgs] = VoucherRequest::needsYou($user, 'r.') ?? ['0 = 1', []];
 
         $rows = DB::table('voucher_requests as r')
-            ->join('customers as c', 'c.id', '=', 'r.customer_id')
+            ->leftJoin('customers as c', 'c.id', '=', 'r.customer_id') // left: the requests are read first (RequestController::index)
             ->whereNull('r.deleted_at')
             ->when(! $user->hasPermission('requests.every'), fn ($query) => $query->where(VoucherRequest::mine($user->id, 'r.')))
             ->when($q !== '', fn ($query) => $query->whereRaw(
