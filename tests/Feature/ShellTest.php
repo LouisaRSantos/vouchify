@@ -64,6 +64,7 @@ class ShellTest extends TestCase
                 ->assertSee('<main id="main"', false)
                 ->assertSee('id="app"', false)
                 ->assertSee('data-k="', false)
+                ->assertSee('<template id="page-sk">', false)
                 ->assertSee('<title>', false));
         }
     }

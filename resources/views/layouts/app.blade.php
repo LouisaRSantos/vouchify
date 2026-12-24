@@ -88,6 +88,13 @@
         </div>
     </div>
     <main id="main" tabindex="-1">@yield('content')</main>
+    {{-- The outline shown while a page that is not in memory yet is on its way (shell.js, visit): the shape of a module, its heading and its list. --}}
+    <template id="page-sk">
+        <div class="band"><div class="psk" role="status" aria-label="Loading">
+            <div class="psk-h"><i class="t"></i><span><i></i><i></i></span></div>
+            <div class="card"><div class="q"><i></i></div>@for ($i = 0; $i < 6; $i++)<div><i></i><i></i></div>@endfor</div>
+        </div></div>
+    </template>
 
     {{-- Phone bar (820 px and under). The tabs and the egg are drawn from GET /api/me. --}}
     <nav id="bar" aria-label="Main" :class="{ off: typing || wizard, egg: me?.find || me?.file }" x-show="me" x-cloak>

@@ -136,6 +136,10 @@ How to meet the performance goals. These are strict, and code enforces them (see
 ## Page pattern
 - Blade shells carry no data. Alpine.js calls `fetch` on load.
 - One JSON endpoint returns everything the module needs for first paint. No chain of dependent calls.
+- A tap answers within 100 ms: the shell is fetched ahead (`resources/js/pages.js`) when a finger lands on a link, when a mouse rests on it for 60 ms, and for the phone bar's tabs
+  while the page is idle (not with the browser's data saver). It is the shell's usual 1 query, and is kept in memory for 10 minutes. Only shells are kept there, never an answer of the API.
+- Leaving a screen cancels its reads (`dropRequests` in `http.js`): `call()` then returns undefined, as when signed out. A write is never cancelled. A read whose answer is kept for
+  other screens passes `{ keep: true }`.
 - Show a skeleton at once, then fill it. Paginate every list. Return only the fields the screen shows.
 - Assets are built locally with Vite. Fonts and scripts are self-hosted: no CDN, no third-party request.
 - No heavy JS library on the critical path. A heavy visual (the 3D egg) never blocks the page or its data.

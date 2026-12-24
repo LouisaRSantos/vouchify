@@ -252,7 +252,7 @@ Alpine.data('request', (opt = {}) => ({
     },
 
     async loadReasons() {
-        reasonList ??= call('GET', '/api/requests/reasons').then((r) => (r?.ok ? r.data.reasons : []));
+        reasonList ??= call('GET', '/api/requests/reasons', undefined, { keep: true }).then((r) => (r?.ok ? r.data.reasons : []));
         this.reasons = await reasonList;
     },
 

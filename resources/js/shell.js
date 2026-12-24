@@ -3,7 +3,8 @@ import { stopPulse } from './pulse.js';
 import { bell } from './bell.js';
 import { finder, lookup } from './find.js';
 import { install } from './install.js';
-import { call, say } from './http.js';
+import { call, dropRequests, say } from './http.js';
+import { inApp, page as getPage, preload } from './pages.js';
 import './scrollbar.js';
 
 /*
@@ -47,6 +48,13 @@ const savedTheme = () => {
         return 'auto';
     }
 };
+
+// resolves once the browser has drawn what changed (a hidden tab draws nothing: 50 ms, then go on)
+const painted = () =>
+    new Promise((ok) => {
+        requestAnimationFrame(() => setTimeout(ok));
+        setTimeout(ok, 50);
+    });
 
 const store = {
     get: (key) => {
@@ -195,6 +203,7 @@ Alpine.data('shell', () => ({
         });
 
         this.$watch('key', (k) => {
+            this.$root.dataset.k = k; // the phone's top bar: the logo on Home, the page title elsewhere (shell.css)
             this.$nextTick(() => this.yolk());
             Alpine.store('install').home = k === 'home';
             Alpine.store('install').pop();
@@ -212,21 +221,26 @@ Alpine.data('shell', () => ({
             // five or more pages get the sidebar; remember it for next time
             this.side = this.pages.length >= 5;
             store.set('vouchify-side', this.side ? 1 : 0);
+            this.preloadBar();
         } catch {
             this.me = { name: 'Account', email: '', role: '', pages: [] };
         }
     },
 
-    // In-place navigation (docs/design.md, Layout and navigation): a click on a link inside the app fetches the page,
-    // loads the scripts and styles it needs, then swaps only <main>. Anything unexpected falls back to a normal load.
+    // In-place navigation (docs/design.md, Layout and navigation): a click on a link inside the app marks its tab at once, takes the page
+    // from memory (pages.js) or fetches it with its scripts and styles, then swaps only <main>. Anything unexpected falls back to a normal load.
     navSeq: 0,
+
+    /** The link under this event, when the in-place navigation takes it. */
+    link(e) {
+        const a = e.target.closest?.('a[href]');
+        return a && !a.target && !a.hasAttribute('download') && a.origin === location.origin && this.$root.contains(a) && inApp(a.pathname) ? a : null;
+    },
 
     wireNav() {
         document.addEventListener('click', (e) => {
-            const a = e.target.closest?.('a[href]');
+            const a = this.link(e);
             if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-            if (a.target || a.hasAttribute('download') || a.origin !== location.origin || !this.$root.contains(a)) return;
-            if (/^\/(login|logout|auth|api)\b/.test(a.pathname)) return;
             if (a.pathname === location.pathname && a.search === location.search && a.hash) return; // a jump inside the page
             e.preventDefault();
             a.closest('dialog')?.close();
@@ -234,51 +248,71 @@ Alpine.data('shell', () => ({
         });
         addEventListener('go', (e) => this.visit(e.detail));
         addEventListener('popstate', () => this.visit(location.href, false));
+
+        // the page is on its way before the tap ends: when a finger lands on a link, or a mouse rests on it (not when it only passes over)
+        let rest = 0;
+        document.addEventListener('pointerover', (e) => {
+            clearTimeout(rest);
+            const a = this.link(e);
+            if (a) rest = setTimeout(() => preload(a.href), e.pointerType === 'mouse' ? 60 : 0);
+        }, { passive: true });
+    },
+
+    // on a phone the bar's pages are fetched while nothing else happens, one after another (not when the person saves data)
+    preloadBar() {
+        if (!matchMedia('(max-width: 820px)').matches || navigator.connection?.saveData) return;
+        const urls = [...this.tabs.map((t) => t.url), this.me.file].filter(Boolean);
+        (window.requestIdleCallback ?? ((f) => setTimeout(f, 800)))(async () => {
+            for (const url of urls) await preload(url);
+        }, { timeout: 2500 });
+    },
+
+    /** The nav entry an address belongs to, known before its page is here: a request belongs to Requests. */
+    keyFor(path) {
+        if (path === this.me?.file) return 'file';
+        return this.pages.find((p) => p.url === path.replace(/\/\d+$/, ''))?.key;
     },
 
     async visit(url, push = true) {
         const u = new URL(url, location.href);
         const seq = ++this.navSeq;
-        try {
-            const res = await fetch(u, { headers: { Accept: 'text/html' } });
-            if (!res.ok || res.redirected || !res.headers.get('content-type')?.includes('text/html')) throw 0;
-            const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-            const main = doc.getElementById('main');
-            const app = doc.getElementById('app');
-            if (!main || !app) throw 0;
+        const old = () => seq !== this.navSeq; // a newer click won
+        const here = document.getElementById('main');
+        dropRequests(); // nobody waits for the old screen's answers any more
+        this.key = this.keyFor(u.pathname) ?? this.key;
 
-            // the new screen's styles and scripts, the ones not loaded yet; its components register themselves on load
-            const have = (sel, attr) => new Set([...document.querySelectorAll(sel)].map((n) => n[attr]));
-            const css = have('link[rel=stylesheet]', 'href');
-            const js = have('script[type=module]', 'src');
-            await Promise.all([
-                ...[...doc.querySelectorAll('link[rel=stylesheet]')].filter((l) => !css.has(l.href)).map(
-                    (l) => new Promise((ok, no) => {
-                        const n = document.createElement('link');
-                        n.rel = 'stylesheet';
-                        n.href = l.href;
-                        n.onload = ok;
-                        n.onerror = no;
-                        document.head.append(n);
-                    }),
-                ),
-                ...[...doc.querySelectorAll('script[type=module][src]')].filter((s) => !js.has(s.src)).map((s) => import(/* @vite-ignore */ s.src)),
-            ]);
-            if (seq !== this.navSeq) return; // a newer click won
-
-            const here = document.getElementById('main');
+        let left = false;
+        const leave = () => {
+            if (left) return;
+            left = true;
             [...here.children].forEach((c) => Alpine.destroyTree(c));
             stopPulse(); // the next screen that shows requests starts it again
             this.wizard = false; // the filing wizard, if it was open, is gone
             if (push) history.pushState(null, '', u); // before the swap: screens read the address when they start
-            document.title = doc.title;
-            this.key = app.dataset.k;
-            here.replaceChildren(...[...main.childNodes].map((n) => document.adoptNode(n)));
             scrollTo(0, 0);
+        };
+        // the page is not in memory and takes a moment: its outline shows meanwhile
+        const slow = setTimeout(() => {
+            if (old()) return;
+            leave();
+            here.replaceChildren(document.getElementById('page-sk').content.cloneNode(true));
+        }, 60);
+
+        try {
+            const page = await getPage(u);
+            clearTimeout(slow);
+            await painted(); // the tab first: a heavy screen may take a moment to draw
+            if (old()) return;
+            leave();
+            page.sheets.forEach((l) => (l.media = 'all'));
+            document.title = page.title;
+            this.key = page.key;
+            here.replaceChildren(...document.importNode(page.main, true).childNodes); // a copy: the page stays in memory for the next visit
             here.focus({ preventScroll: true });
-            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) here.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-out' });
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) here.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 80, easing: 'ease-out' });
         } catch {
-            location.assign(u);
+            clearTimeout(slow);
+            if (!old()) location.assign(u);
         }
     },
 

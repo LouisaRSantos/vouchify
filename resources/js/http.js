@@ -4,15 +4,29 @@
  */
 const token = () => document.querySelector('meta[name=csrf-token]').content;
 
-export async function call(method, url, body) {
+// What the screen on show is still waiting for. Leaving it (shell.js, `visit`) cancels its reads: their `call` returns undefined too. A write is never cancelled.
+let screen = new AbortController();
+export function dropRequests() {
+    screen.abort();
+    screen = new AbortController();
+}
+
+/** `keep`: a read that outlives the screen (the bell, a list kept for the next screen). */
+export async function call(method, url, body, { keep = false } = {}) {
     const form = body instanceof FormData; // a file upload: the browser sets its own Content-Type
+    const signal = method === 'GET' && !keep ? screen.signal : undefined;
     const res = await fetch(url, {
         method,
+        signal,
         headers: { Accept: 'application/json', ...(form ? {} : { 'Content-Type': 'application/json' }), 'X-CSRF-TOKEN': token() },
         body: form ? body : body && JSON.stringify(body),
+    }).catch((e) => {
+        if (!signal?.aborted) throw e;
     });
+    if (!res) return;
     if (res.status === 401 || res.status === 419) return void location.assign('/login');
-    return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
+    const data = await res.json().catch(() => ({}));
+    return signal?.aborted ? undefined : { ok: res.ok, status: res.status, data };
 }
 
 /**

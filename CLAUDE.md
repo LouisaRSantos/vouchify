@@ -30,6 +30,7 @@ Details: `docs/optimization.md`.
 - `php artisan serve --port=8765` run the app. Port 8000 is another app on this machine: never use it for this one
 - `php artisan test` run tests (in-memory SQLite, see `phpunit.xml`)
 - `php artisan test --filter=Name` run one test
+- `node --test "tests/js/*.test.mjs"` run the browser code's tests
 - `vendor/bin/pint --dirty` format changed files
 - `php artisan migrate` run migrations
 - `php artisan queue:work --stop-when-empty` and `php artisan schedule:run` mirror the production cron

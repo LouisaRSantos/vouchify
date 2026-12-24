@@ -100,6 +100,49 @@
 
 @keyframes sk { to { opacity: 0.45; } }
 
+/* the outline of a page on its way (#page-sk): the measures of a module in lists.css (.mod, .mh, .cap and its search box, the rows) */
+.psk { display: grid; gap: 1rem; max-width: 76rem; }
+
+#app:not(.side) .psk { max-width: none; }
+
+.psk-h { display: flex; gap: 1rem; align-items: center; min-height: 3.6rem; }
+
+.psk-h span { display: grid; flex: 1; gap: 0.5rem; }
+
+.psk i {
+    display: block;
+    width: min(12rem, 45%);
+    height: 0.95rem;
+    border-radius: 0.4rem;
+    background: var(--soft);
+    animation: sk 1.2s ease-in-out infinite alternate;
+}
+
+.psk-h i { width: 9rem; height: 1.6rem; background: light-dark(#e9e1d7, #3a2c21); }
+
+.psk-h i + i { width: min(17rem, 80%); height: 0.9rem; }
+
+.psk-h .t { flex: none; width: 2.7rem; height: 2.7rem; border-radius: 0.9rem; }
+
+#app.side .psk-h .t { display: none; }
+
+.psk .card > div { display: grid; align-content: center; gap: 0.4rem; min-height: 3.35rem; padding: 0 1rem; }
+
+.psk .card > div + div { border-top: 1px solid var(--line); }
+
+.psk .card i + i { width: min(18rem, 66%); height: 0.75rem; }
+
+.psk .card > .q { min-height: 3.85rem; }
+
+.psk .card .q i { width: min(26rem, 100%); height: 2.5rem; border-radius: 0.5rem; }
+
+@media (max-width: 820px) {
+    /* the title is in the top bar */
+    .psk-h { display: none; }
+
+    .psk .card > div { min-height: 5.6rem; }
+}
+
 /* the account button: a round yolk avatar, with name and role beside it */
 #acct {
     display: flex;

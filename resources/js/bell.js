@@ -77,7 +77,7 @@ export const bell = {
         clearTimeout(this.timer);
         if (!document.hidden && Date.now() - this.active < IDLE) {
             try {
-                const r = await call('GET', '/api/notifications');
+                const r = await call('GET', '/api/notifications', undefined, { keep: true });
                 if (r?.ok) this.apply(r.data);
                 else if (r) this.wait = Math.min(this.wait * 2, MAX_WAIT);
             } catch {

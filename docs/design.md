@@ -55,10 +55,11 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   The login page stays light in every case, as in the prototype. The store link and Language rows come with later slices. Prototype pages: Home (Dashboard for admin),
   Orders, Requests, Vouchers, Customers, RA records, File a request, Items, Issue types, Return reasons, Settings, Users, Roles,
   Audit logs, API logs (v2; People and roles and Activity of the first prototype are replaced).
-- **In-place navigation (slice 16):** a click on a link inside the app fetches that page, loads the scripts and styles it needs,
-  and swaps only `<main>` (120 ms fade-in; none with reduced motion; the old screen stays until the new one is ready). Sidebar, bar,
+- **In-place navigation (slice 16):** a click on a link inside the app marks its tab at once, then swaps only `<main>` for that page
+  (**a transition stays under 100 ms**, user's decision 2026-12-24: 80 ms fade-in, none with reduced motion). The page comes from memory when it was fetched ahead
+  (`pages.js`, `docs/optimization.md`, Page pattern); one that takes longer than 60 ms shows an outline meanwhile (`#page-sk`: heading, search box, rows; no heading on a phone). Sidebar, bar,
   top bar and menus stay; the address, title, nav highlight and Back / Forward follow. Not swapped (normal load): Ctrl, Cmd, Shift or
-  middle click, `target`, `/login`, `/logout`, `/auth/*`, `/api/*`. Anything unexpected (not 200, a redirect, no `<main id="main">`,
+  middle click, `target`, `/login`, `/logout`, `/auth/*`, `/api/*`, `/privacy`. Anything unexpected (not 200, a redirect, no `<main id="main">`,
   a failed asset) falls back to a normal load. A screen that goes away must clean up in `destroy()` (listeners, observers) and a
   screen that shows requests calls `startPulse()` in `init()` (the router calls `stopPulse()` first). In-app jumps from a script
   use `dispatchEvent(new CustomEvent('go', { detail: url }))`, never `location.assign`. A new shell keeps `<main id="main">`,
