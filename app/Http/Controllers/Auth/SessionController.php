@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
@@ -22,7 +23,11 @@ use Illuminate\Support\Str;
  */
 class SessionController extends Controller
 {
-    private const MAX_TRIES = 5;
+    private const MAX_TRIES = 5; // failed tries a minute for one email from one IP
+
+    private const MAX_TRIES_IP = 20; // failed tries from one IP, whatever the emails, in IP_WINDOW seconds (user's decision, 2026-12-24)
+
+    private const IP_WINDOW = 600;
 
     private const SLOW_MS = 600;
 
@@ -37,11 +42,19 @@ class SessionController extends Controller
         ], ['email.ascii' => 'Enter a valid email.']);
 
         $key = Str::lower($data['email']).'|'.$request->ip();
-        if (RateLimiter::tooManyAttempts($key, self::MAX_TRIES)) {
-            $wait = RateLimiter::availableIn($key);
+        // ponytail: the whole address. Over IPv6 one person can switch addresses inside their /64: count the /64 if the site is ever served on IPv6
+        $ipKey = 'login-ip:'.$request->ip();
+        foreach ([$ipKey => self::MAX_TRIES_IP, $key => self::MAX_TRIES] as $k => $max) {
+            if (RateLimiter::tooManyAttempts($k, $max)) {
+                $wait = RateLimiter::availableIn($k);
+                $wait = $wait > 60 ? ceil($wait / 60).' minutes' : "{$wait} seconds";
 
-            return response()->json(['message' => "Too many tries. Wait {$wait} seconds."], 429);
+                return response()->json(['message' => "Too many tries. Wait {$wait}."], 429);
+            }
         }
+        // counted before the slow password check, so tries sent at the same moment cannot all slip under the limit; a sign-in takes it back
+        RateLimiter::hit($key, 60);
+        RateLimiter::hit($ipKey, self::IP_WINDOW);
 
         // inactive staff get the same answer as a wrong password; so do customers with no Shopify ID or no password yet
         $credentials = [...$data, 'is_active' => true];
@@ -49,13 +62,17 @@ class SessionController extends Controller
         $customer = ! $staff && Auth::guard('customer')->attempt([...$credentials, fn ($q) => $q->whereNotNull('shopify_customer_id')]);
 
         if (! $staff && ! $customer) {
-            RateLimiter::hit($key, 60);
+            // an email with no account or no password had nothing to check: spend the same time, or the answer shows who has one (QA-08)
+            if (! Auth::guard('web')->getLastAttempted()?->getAuthPassword() && ! Auth::guard('customer')->getLastAttempted()?->getAuthPassword()) {
+                Hash::make('x');
+            }
             ActivityLog::record('login.failed', 'guest', meta: ['email' => Str::lower($data['email'])], ip: $request->ip());
 
             return response()->json(['message' => 'Email or password is wrong.'], 422);
         }
 
         RateLimiter::clear($key);
+        RateLimiter::decrement($ipKey, self::IP_WINDOW); // only this try: clearing it would let anyone with one account start over
         $request->session()->regenerate();
 
         if ($customer) {

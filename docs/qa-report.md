@@ -234,7 +234,7 @@ Each finding gives the evidence ID or test name.
   - All 20 tries got 422; the limiter key is email plus IP only.
   - A real email takes a median of 1,224 ms; an unknown one 486 ms (bcrypt runs only for real accounts).
 - **Evidence:** S2, S4, test `qa09`.
-- **Fix:** add a per-IP limiter (for example 20 a minute) beside the per-email one. For an unknown email, run a dummy `Hash::check`, so both paths cost the same.
+- **Fix:** add a per-IP limiter (for example 20 a minute) beside the per-email one. For an unknown email, run a dummy `Hash::check`, so both paths cost the same. (Measured later: the dummy check alone is not enough; Laravel's 200 ms padding has to go too, and an account with no password needs the dummy check as well.)
 
 **QA-09 · Medium · An imported request can be fixed and approved, but never gets a voucher**
 - **Steps:** an imported request at Returned ("Return To Maker"): staff Fix and resend, the AS endorses, Logistics approves.

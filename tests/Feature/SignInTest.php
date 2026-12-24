@@ -80,6 +80,37 @@ class SignInTest extends TestCase
         $this->assertGuest();
     }
 
+    /** QA-08: one IP trying a password on many accounts. */
+    public function test_twenty_failed_tries_from_one_ip_block_it_whatever_the_emails(): void
+    {
+        $this->staff();
+        for ($i = 0; $i < 20; $i++) {
+            $this->signIn("spray{$i}@example.com")->assertStatus(422);
+        }
+
+        $this->assertMaxQueries(0, fn () => $this->signIn())->assertStatus(429)->assertJsonPath('message', 'Too many tries. Wait 10 minutes.');
+        $this->assertGuest();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.9'])->signIn('spray0@example.com')->assertStatus(422); // another IP is not blocked
+        $this->travel(601)->seconds();
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->signIn()->assertOk();
+    }
+
+    public function test_a_sign_in_neither_counts_against_the_ip_nor_clears_its_count(): void
+    {
+        $this->staff();
+        for ($i = 0; $i < 19; $i++) {
+            $this->signIn("spray{$i}@example.com")->assertStatus(422);
+        }
+
+        $this->signIn()->assertOk();
+        $this->flushSession();
+        app('auth')->forgetGuards();
+
+        $this->signIn('spray19@example.com')->assertStatus(422); // the 20th failed try
+        $this->signIn('spray20@example.com')->assertStatus(429);
+    }
+
     public function test_missing_fields_are_rejected_before_any_query(): void
     {
         $response = $this->assertMaxQueries(0, fn () => $this->postJson('/login', ['email' => 'not-an-email']));

@@ -124,4 +124,8 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    // Laravel pads a failed sign-in to 200 ms on each guard. That made real accounts slower than unknown emails, and customers slower than
+    // staff. SessionController does one password check for every email instead, so the padding is off (QA-08).
+    'timebox_duration' => 0,
+
 ];

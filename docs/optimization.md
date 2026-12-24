@@ -27,7 +27,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | --- | --- | --- | --- |
 | Page shell (Blade) | 1 | 0 | 1 |
 | JSON endpoint | 1 | up to 2 | 3 |
-| Sign-in submit | 0 | staff: find user, `last_login_at`, log. Customer: find user (miss), find customer, log (`last_login_at` after the response). A wrong password: 3 (user, customer, log) | 3 |
+| Sign-in submit | 0 | staff: find user, `last_login_at`, log. Customer: find user (miss), find customer, log (`last_login_at` after the response). A wrong password: 3 (user, customer, log). Blocked by a limit: 0 | 3 |
 | Sign-out | 1 | log | 2 |
 | `/home` shell, `GET /api/me` (a customer, slices 30a and 31a; the Customer role's pages come from the cache) | 1 | 0 | 1 |
 | `/my-requests` shell (`auth:customer`) | 1 | 0 | 1 |

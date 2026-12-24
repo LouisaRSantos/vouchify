@@ -11,10 +11,12 @@ use App\Support\CacheWarmer;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Hashing\BcryptHasher;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Sleep;
 use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
@@ -111,6 +113,42 @@ class CustomerAuthTest extends TestCase
         }
         $this->assertGuest('customer');
         $this->assertSame(5, ActivityLog::where('action', 'login.failed')->count());
+    }
+
+    /** QA-08: the time of an answer must not show who has an account, so every wrong try does one password check and never sleeps. */
+    public function test_every_wrong_try_costs_one_password_check(): void
+    {
+        $this->staff();
+        $this->staff(['email' => 'staffoff@example.com', 'is_active' => false]);
+        $this->customer();
+        $this->customer(['email' => 'nopass@example.com', 'password' => null, 'shopify_customer_id' => '1002']);
+        $this->customer(['email' => 'noshopify@example.com', 'shopify_customer_id' => null]);
+        Sleep::fake();
+        Hash::swap($hasher = new class(['rounds' => 4]) extends BcryptHasher
+        {
+            public int $runs = 0;
+
+            public function make(#[\SensitiveParameter] $value, array $options = [])
+            {
+                $this->runs++;
+
+                return parent::make($value, $options);
+            }
+
+            public function check(#[\SensitiveParameter] $value, $hashedValue, array $options = [])
+            {
+                $this->runs++;
+
+                return parent::check($value, $hashedValue, $options);
+            }
+        });
+
+        foreach (['as', 'staffoff', 'maria', 'nopass', 'noshopify', 'nobody'] as $name) {
+            $hasher->runs = 0;
+            $this->signIn("{$name}@example.com", 'nope')->assertStatus(422);
+            $this->assertSame(1, $hasher->runs, $name);
+        }
+        Sleep::assertNeverSlept();
     }
 
     public function test_the_sixth_try_is_throttled(): void
