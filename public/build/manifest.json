@@ -33,8 +33,8 @@
       "_http-WjhtQppw.js"
     ]
   },
-  "_scrollbar-Sab9swpi.js": {
-    "file": "assets/scrollbar-Sab9swpi.js",
+  "_scrollbar-Cq_n9GiT.js": {
+    "file": "assets/scrollbar-Cq_n9GiT.js",
     "name": "scrollbar"
   },
   "node_modules/@fontsource-variable/anybody/files/anybody-latin-wdth-normal.woff2": {
@@ -55,7 +55,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-Dis4B4Qq.css",
+    "file": "assets/app-D2XIg3P0.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -247,14 +247,14 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-MPy4dmtB.js",
+    "file": "assets/app-CPYpOd9G.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "imports": [
       "_preload-helper-I4rgV-VL.js",
       "_module.esm-Ca-x0QIu.js",
-      "_scrollbar-Sab9swpi.js"
+      "_scrollbar-Cq_n9GiT.js"
     ],
     "dynamicImports": [
       "resources/js/egg3d.js",
@@ -468,7 +468,7 @@
     ]
   },
   "resources/js/shell.js": {
-    "file": "assets/shell-BG1LNelm.js",
+    "file": "assets/shell-BBfd2-hU.js",
     "name": "shell",
     "src": "resources/js/shell.js",
     "isEntry": true,
@@ -478,7 +478,7 @@
       "_http-WjhtQppw.js",
       "_rows-CbL8e8VH.js",
       "_back-eA6z5h98.js",
-      "_scrollbar-Sab9swpi.js"
+      "_scrollbar-Cq_n9GiT.js"
     ]
   },
   "resources/js/shell3d.js": {
