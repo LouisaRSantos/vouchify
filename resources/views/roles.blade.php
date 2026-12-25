@@ -64,7 +64,7 @@
                     </div>
                     <p class="rnone" x-show="none">No page or action matches “<b x-text="q.trim()"></b>”.</p>
 
-                    <template x-for="g in groups" :key="g.name">
+                    <template x-for="g in drawn(groups)" :key="g.name">
                         <div class="gwrap" x-show="!q.trim() || shown(g).length">
                             <div class="pgh gh2"><h3 x-text="g.name"></h3>
                                 <label class="ck gall" x-show="cur && pagesOf(cur, g).length"><input type="checkbox" x-effect="sync($el, g)" @change="pick(g, null, $event)"><span>Select all</span></label>
@@ -114,8 +114,9 @@
                 </section>
             </div>
 
-            <details class="card cmp" x-show="roles" x-cloak>
+            <details class="card cmp" x-show="roles" x-cloak @toggle="cmp = $el.open">
                 <summary><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span>Compare all roles side by side</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg></summary>
+                <template x-if="cmp">
                 <div class="cmpw">
                     <table class="cmpt">
                         <thead><tr><th>Page</th><template x-for="r in roles ?? []" :key="r.id"><th x-text="r.name"></th></template></tr></thead>
@@ -129,6 +130,7 @@
                         </template>
                     </table>
                 </div>
+                </template>
             </details>
 
             {{-- Add (no id) or edit one role. The look is the Users drawer's (slice 22b-2). --}}

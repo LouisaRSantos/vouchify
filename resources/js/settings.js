@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import { comeBack } from './back.js';
 import { call, read, say } from './http.js';
+import { when } from './rows.js';
 
 /*
  * Settings (slices 13 and 20). The Blade page carries no data; this reads GET /api/settings. Edits stay in `draft` until
@@ -215,7 +216,7 @@ Alpine.data('settings', () => ({
         if (m < 1) return 'just now';
         if (m < 60) return `${m} min ago`;
         if (m < 1440) return `${Math.round(m / 60)} h ago`;
-        return new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }).format(new Date(iso));
+        return when(iso);
     },
 
     say(text) {

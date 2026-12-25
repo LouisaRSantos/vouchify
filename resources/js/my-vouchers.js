@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import { comeBack } from './back.js';
 import { read } from './http.js';
+import { day, peso } from './rows.js';
 
 /*
  * The customer's Vouchers (slice 32a). The Blade page carries no data; this reads GET /api/my/vouchers (the newest 50 ready and 20 used,
@@ -105,7 +106,7 @@ Alpine.data('myVouchers', () => ({
     detail: (v) => (v.pcs ? `${v.pcs} ${v.pcs === 1 ? 'pc' : 'pcs'}${v.issue ? ', ' + v.issue.toLowerCase() : ''}` : ''),
 
     // money is a 2-decimal string from the server, shown as pesos
-    peso: (v) => '₱' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    peso,
 
-    day: (iso) => new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' }).format(new Date(iso)),
+    day,
 }));

@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import { comeBack } from './back.js';
 import { call, read, say } from './http.js';
+import { day, manila, peso } from './rows.js';
 
 /*
  * The staff Vouchers page (slices 26a and 26b). The Blade page carries no data; this reads GET /api/vouchers (10 a page; ?q=, ?status=,
@@ -273,10 +274,10 @@ Alpine.data('voucherList', () => ({
     plural: (n) => `${Number(n).toLocaleString('en-US')} voucher${n === 1 ? '' : 's'}`,
 
     // money is a 2-decimal string from the server, shown as pesos
-    peso: (v) => '₱' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    peso,
 
-    day: (iso) => new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' }).format(new Date(iso)),
+    day,
 
-    // "21 Dec" for the ticket's stub
-    short: (iso) => new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', timeZone: 'Asia/Manila' }).format(new Date(iso)),
+    // "Dec 21" for the ticket's stub
+    short: manila({ day: 'numeric', month: 'short' }),
 }));

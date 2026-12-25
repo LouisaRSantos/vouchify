@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import { comeBack } from './back.js';
 import { call, read } from './http.js';
+import { clock, dayName, full, inSteps } from './rows.js';
 
 /*
  * The API logs list (slice 24b, read only). The Blade page carries no data; this reads GET /api/api-logs (?q=, ?system=, ?period= and
@@ -18,13 +19,11 @@ const ICON = {
     email: 'M3 6h18v13H3zM3 7l9 7 9-7',
     google: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9a1 1 0 1 0 .01 0',
 };
-const MANILA = { timeZone: 'Asia/Manila' };
-// the calendar day in Manila, as "2026-12-22": what "Today" and "Yesterday" are measured against
-const ymd = (d) => new Intl.DateTimeFormat('en-CA', MANILA).format(d);
 
 Alpine.data('apiLogs', () => ({
     SYSTEMS,
     ICON,
+    ...inSteps,
     rows: null, // null while loading (the page shows skeleton rows)
     q: '',
     period: '7',
@@ -43,7 +42,7 @@ Alpine.data('apiLogs', () => ({
     timer: 0,
 
     init() {
-        comeBack(this, ['q', 'period', 'system', 'per']);
+        comeBack(this, ['q', 'period', 'system', 'per', 'upto']);
         this.load();
     },
 
@@ -52,7 +51,7 @@ Alpine.data('apiLogs', () => ({
         this.seq++; // an answer that lands after leaving the page is dropped
     },
 
-    async load() {
+    async load(anew = false) {
         const seq = ++this.seq;
         this.busy = true;
         this.err = '';
@@ -66,6 +65,8 @@ Alpine.data('apiLogs', () => ({
                 return;
             }
             ({ rows: this.rows, more: this.more, total: this.total, counts: this.counts, totals: this.totals } = r.data);
+            this.draw(this.rows.length, anew);
+            anew = false;
         }
     },
 
@@ -77,7 +78,7 @@ Alpine.data('apiLogs', () => ({
 
     restart() {
         this.per = FIRST;
-        this.load();
+        this.load(true);
     },
 
     pick(key) {
@@ -127,16 +128,7 @@ Alpine.data('apiLogs', () => ({
 
     num: (n) => (n === null || n === undefined ? '' : Number(n).toLocaleString('en-US')),
 
-    day(iso) {
-        const d = new Date(iso);
-        const now = Date.now();
-        if (ymd(d) === ymd(now)) return 'Today';
-        if (ymd(d) === ymd(now - 864e5)) return 'Yesterday';
-        return new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', year: 'numeric', ...MANILA }).format(d);
-    },
-
-    clock: (iso) => new Intl.DateTimeFormat('en-PH', { hour: 'numeric', minute: '2-digit', ...MANILA }).format(new Date(iso)),
-
-    full: (iso) =>
-        new Intl.DateTimeFormat('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', ...MANILA }).format(new Date(iso)),
+    day: dayName,
+    clock,
+    full,
 }));

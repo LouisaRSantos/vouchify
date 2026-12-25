@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import { comeBack } from './back.js';
 import { call, read, say } from './http.js';
+import { manila, when } from './rows.js';
 
 /*
  * The Customers list. The Blade page carries no data; this reads GET /api/customers (25 a page; ?q=, ?sort=, ?dir= and
@@ -164,7 +165,7 @@ Alpine.data('custs', () => ({
         this.msgTimer = setTimeout(() => (this.msg = ''), 3000);
     },
 
-    day: (iso) => new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', timeZone: 'Asia/Manila' }).format(new Date(iso)),
+    day: manila({ day: 'numeric', month: 'short' }),
 
     sortBy(key) {
         this.dir = this.sort === key && this.dir === 'asc' ? 'desc' : 'asc';
@@ -185,9 +186,8 @@ Alpine.data('custs', () => ({
         return this.synced ? `${shown}. Last synced from Shopify ${this.when(this.synced)}.` : `${shown}.`;
     },
 
-    // "21 Dec, 2:00 am" in the store's time zone, whatever the browser's is
-    when: (iso) =>
-        new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }).format(new Date(iso)),
+    // "Dec 21, 2:00 AM" in the store's time zone, whatever the browser's is
+    when,
 
     initials: (name) => name.split(/\s+/).filter(Boolean).filter((_, i, a) => i === 0 || i === a.length - 1).map((w) => w[0]).join('').toUpperCase(),
 }));

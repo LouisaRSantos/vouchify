@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import { read } from './http.js';
 import './reveal.js';
+import { day, peso } from './rows.js';
 
 /*
  * The customer Home, the egg wallet (slice 32b). The Blade page carries no data; this reads GET /api/my/home (the voucher totals, the open
@@ -125,7 +126,7 @@ Alpine.data('customerHome', () => ({
     },
 
     // money is a 2-decimal string from the server, shown as pesos
-    peso: (v) => '₱' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    peso,
 
-    day: (iso) => new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' }).format(new Date(iso)),
+    day,
 }));

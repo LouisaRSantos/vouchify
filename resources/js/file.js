@@ -102,7 +102,6 @@ Alpine.data('filing', (opt = {}) => ({
 
     destroy() {
         PHONE.removeEventListener('change', this.onPhone);
-        dispatchEvent(new CustomEvent('wizard', { detail: false }));
     },
 
     // the phone wizard is on: a customer, on a phone, with a form to fill

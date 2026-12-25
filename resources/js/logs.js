@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import { comeBack } from './back.js';
 import { call, read } from './http.js';
+import { clock, dayName, full, inSteps } from './rows.js';
 import { PERSON } from './roleicons.js';
 
 /*
@@ -19,14 +20,12 @@ const ICON = {
     settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5',
     system: 'M20 11a8 8 0 0 0-14.500-3.500L4 9M4 4.500V9h4.500M4 13a8 8 0 0 0 14.500 3.500L20 15M20 19.500V15h-4.500',
 };
-const MANILA = { timeZone: 'Asia/Manila' };
-// the calendar day in Manila, as "2026-12-22": what "Today" and "Yesterday" are measured against
-const ymd = (d) => new Intl.DateTimeFormat('en-CA', MANILA).format(d);
 
 Alpine.data('auditLog', () => ({
     KINDS,
     ICON,
     PERSON,
+    ...inSteps,
     rows: null, // null while loading (the page shows skeleton rows)
     q: '',
     who: '',
@@ -45,7 +44,7 @@ Alpine.data('auditLog', () => ({
     timer: 0,
 
     init() {
-        comeBack(this, ['q', 'who', 'period', 'kind', 'per']);
+        comeBack(this, ['q', 'who', 'period', 'kind', 'per', 'upto']);
         if (this.who) this.loadPeople(); // its name is in that list
         this.load();
     },
@@ -55,7 +54,7 @@ Alpine.data('auditLog', () => ({
         this.seq++; // an answer that lands after leaving the page is dropped
     },
 
-    async load() {
+    async load(anew = false) {
         const seq = ++this.seq;
         this.busy = true;
         this.err = '';
@@ -69,6 +68,8 @@ Alpine.data('auditLog', () => ({
                 return;
             }
             ({ rows: this.rows, more: this.more, total: this.total, counts: this.counts, totals: this.totals } = r.data);
+            this.draw(this.rows.length, anew);
+            anew = false;
         }
     },
 
@@ -86,7 +87,7 @@ Alpine.data('auditLog', () => ({
 
     restart() {
         this.per = STEP;
-        this.load();
+        this.load(true);
     },
 
     pick(key) {
@@ -136,16 +137,7 @@ Alpine.data('auditLog', () => ({
 
     initials: (name) => (name ?? '?').split(/\s+/).filter(Boolean).filter((_, i, a) => i === 0 || i === a.length - 1).map((w) => w[0]).join('').toUpperCase(),
 
-    day(iso) {
-        const d = new Date(iso);
-        const now = Date.now();
-        if (ymd(d) === ymd(now)) return 'Today';
-        if (ymd(d) === ymd(now - 864e5)) return 'Yesterday';
-        return new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', year: 'numeric', ...MANILA }).format(d);
-    },
-
-    clock: (iso) => new Intl.DateTimeFormat('en-PH', { hour: 'numeric', minute: '2-digit', ...MANILA }).format(new Date(iso)),
-
-    full: (iso) =>
-        new Intl.DateTimeFormat('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', ...MANILA }).format(new Date(iso)),
+    day: dayName,
+    clock,
+    full,
 }));

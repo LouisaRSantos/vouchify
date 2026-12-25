@@ -12,7 +12,7 @@
 @section('content')
     {{-- No data here: api-logs.js reads GET /api/api-logs. Markup follows the prototype-v2 apiPage() (slice 24b; Retry is 24c). --}}
     <div class="band">
-        <div class="mod" x-data="apiLogs">
+        <div class="mod apl" x-data="apiLogs">
             <div class="mh">
                 <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.500 5l-3 14"/></svg></span>
                 <div>
@@ -51,7 +51,7 @@
                     <thead><tr><th>Time</th><th>System</th><th>Call</th><th class="n">Result</th><th class="num n">Took</th><th class="n">Request</th></tr></thead>
                     <tbody>
                         <template x-for="i in (rows ? 0 : 8)" :key="i"><tr class="sk" aria-hidden="true"><td><i class="s"></i></td><td><i class="s"></i></td><td><i></i></td><td><i class="s"></i></td><td><i class="s"></i></td><td><i class="s"></i></td></tr></template>
-                        <template x-for="a in rows ?? []" :key="a.id">
+                        <template x-for="a in drawn(rows)" :key="a.id">
                             <tr class="go" :class="a.ok ? '' : 'bad'" @click="open(a)">
                                 <td class="wh"><b x-text="day(a.at)"></b><small x-text="clock(a.at)"></small></td>
                                 <td><span class="sys"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON[a.system]"/></svg><span x-text="SYSTEMS[a.system]"></span></span></td>

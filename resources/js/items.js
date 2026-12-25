@@ -1,6 +1,7 @@
 import Alpine from 'alpinejs';
 import { comeBack } from './back.js';
 import { call, read, say } from './http.js';
+import { day, peso, when } from './rows.js';
 
 /*
  * The Items list (slice 19b, read only). The Blade page carries no data; this reads GET /api/items (25 a page; ?q=, ?show=,
@@ -168,15 +169,14 @@ Alpine.data('itemList', () => ({
     num: (n) => (n === null || n === undefined ? '' : Number(n).toLocaleString('en-US')),
 
     // "BDL of 20" (the drawer: "BDL, 20 eggs"); money is a 2-decimal string from the server, shown as pesos
-    peso: (v) => '₱' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    peso,
 
     unit: (i, long = false) => (!i.unit ? '–' : i.per ? (long ? `${i.unit}, ${i.per} eggs` : `${i.unit} of ${i.per}`) : i.unit),
 
-    day: (iso) => new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' }).format(new Date(iso)),
+    day,
 
-    // "21 Dec, 2:30 am" in the store's time zone, whatever the browser's is
-    when: (iso) =>
-        new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }).format(new Date(iso)),
+    // "Dec 21, 2:30 AM" in the store's time zone, whatever the browser's is
+    when,
 
     // the prototype's shell(): an egg tinted by the name, a little smaller for small sizes. Names come from BOS, so only the colour
     // and size are chosen from them; the markup itself is fixed.

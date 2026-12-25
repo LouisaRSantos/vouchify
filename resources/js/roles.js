@@ -2,6 +2,7 @@ import Alpine from 'alpinejs';
 import { comeBack } from './back.js';
 import { call, read, say } from './http.js';
 import { ICONS, PERSON } from './roleicons.js';
+import { inSteps } from './rows.js';
 
 /*
  * Roles (slice 22a; prototype-v2 rolesPage2, rSync). The Blade page carries no data: this reads GET /api/roles (the pages of
@@ -26,6 +27,10 @@ const PAGE = {
 const WORD = { view: 'View', add: 'Add', edit: 'Edit' };
 
 Alpine.data('roles', () => ({
+    ...inSteps, // one group of pages at a time
+    first: 1,
+    step: 1,
+    upto: 1,
     groups: [],
     roles: null, // null while loading
     can: { add: false, edit: false },
@@ -34,16 +39,18 @@ Alpine.data('roles', () => ({
     err: '',
     busy: false,
     q: '', // the search box
+    cmp: false, // the compare table is open: it is only built then
     msg: '',
     timer: null,
 
     async init() {
-        comeBack(this, ['sel', 'q']);
+        comeBack(this, ['sel', 'q', 'upto']);
         for await (const r of read('/api/roles')) {
             if (!r) return;
             if (!r.ok) return this.say('Could not load the roles. Reload the page.');
             ({ groups: this.groups, roles: this.roles, can: this.can } = r.data);
             if (!this.cur) this.sel = this.roles[0]?.id ?? null;
+            this.draw(this.groups.length);
         }
     },
 

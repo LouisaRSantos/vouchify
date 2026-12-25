@@ -144,6 +144,10 @@ How to meet the performance goals. These are strict, and code enforces them (see
   never on disk and never in the service worker. Any change we send empties them, and so does a full page load (logging out is one). A write that changes no screen (a notice was read) passes `{ keep: true }`.
   **Never use `read` where someone acts on a voucher or an amount:** the request screen (approve), the filing form and the reveal use `call`, always fresh; My vouchers copies a code only after the fresh answer.
 - Show a skeleton at once, then fill it. Paginate every list. Return only the fields the screen shows.
+- **A long list is drawn in steps** (`inSteps` in `rows.js`: Audit logs, API logs, My orders, the groups of Roles): the first 12 rows, then 6 at a time, so no tap waits for the rest. Any list that takes over 50 ms to draw on a slowed phone (4 times) uses it.
+- Dates and pesos come from `rows.js` (`day`, `when`, `clock`, `peso`, `manila({...})`). Never make an `Intl` formatter inside a row's function: it was a third of the time API logs took.
+- What is not on screen is not built: a section, tab or closed `<details>` with many fields goes in `<template x-if>`, not `x-show` (Settings, the compare table of Roles).
+- No `:has()` that styles what is beside or above a list (`.mod:has(.mt) .cap button`): every added row then restyles the whole screen. Give the screen a class.
 - Assets are built locally with Vite. Fonts and scripts are self-hosted: no CDN, no third-party request.
 - No heavy JS library on the critical path. A heavy visual (the 3D egg) never blocks the page or its data.
   Pattern: "Heavy visuals" in `docs/design.md`.

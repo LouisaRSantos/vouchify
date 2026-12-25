@@ -38,34 +38,41 @@
 
                     <fieldset class="bare" :disabled="!can.edit">
                         {{-- General: facts, and the one value that can change (how long an invite link works) --}}
-                        <section class="card ss" x-show="sec === 'general'" aria-labelledby="sh-general">
+                        <template x-if="sec === 'general'">
+                        <section class="card ss" aria-labelledby="sh-general">
                             <div class="shd"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="sections[0].icon"/></svg></span><div><h2 id="sh-general">General</h2><p>How the system names itself and tells time, and how long invite links last.</p></div></div>
                             <div class="srow"><div><span class="sl">System name</span><small>Shown on the sign-in page and in emails.</small></div><div class="sc2"><span class="ro">Vouchify</span></div></div>
                             <div class="srow"><div><span class="sl">Time zone</span><small>Used for every date in the app and the logs.</small></div><div class="sc2"><span class="ro">Asia/Manila (UTC+8)</span></div></div>
                             <div class="srow"><div><span class="sl">Currency</span><small>Comes from the Shopify store.</small></div><div class="sc2"><span class="ro">Philippine peso (₱), 2 decimals</span></div></div>
                             @include('partials.setting-fields', ['sec' => 'general'])
                         </section>
+                        </template>
 
                         {{-- Vouchers: how codes behave today, nothing to change --}}
-                        <section class="card ss" x-show="sec === 'vouchers'" x-cloak aria-labelledby="sh-vouchers">
+                        <template x-if="sec === 'vouchers'">
+                        <section class="card ss" aria-labelledby="sh-vouchers">
                             <div class="shd"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="sections[1].icon"/></svg></span><div><h2 id="sh-vouchers">Vouchers</h2><p>How an approved claim becomes a Shopify code.</p></div></div>
                             <div class="srow"><div><span class="sl">Code format</span><small>Built from the DR number. One voucher per DR.</small></div><div class="sc2"><span class="ro">MADBDR0000004902 → MAD004902</span></div></div>
                             <div class="srow"><div><span class="sl">Who can use it</span><small>Locked to their Shopify account, single use.</small></div><div class="sc2"><span class="ro">Only that customer, once</span></div></div>
                             <div class="srow"><div><span class="sl">Expires</span><small>Codes have no end date.</small></div><div class="sc2"><span class="ro">Never</span></div></div>
                             <div class="srow"><div><span class="sl">Combine with order discounts</span><small>A code can stack with store-wide sales.</small></div><div class="sc2"><span class="ro">Yes</span></div></div>
                         </section>
+                        </template>
 
                         {{-- Approvals: the five values that can change --}}
-                        <section class="card ss" x-show="sec === 'approvals'" x-cloak aria-labelledby="sh-approvals">
+                        <template x-if="sec === 'approvals'">
+                        <section class="card ss" aria-labelledby="sh-approvals">
                             <div class="shd"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="sections[2].icon"/></svg></span><div><h2 id="sh-approvals">Approvals</h2><p>When a claim is approved on its own, and how it is checked against BOS.</p></div></div>
                             @include('partials.setting-fields', ['sec' => 'approvals'])
                             <div class="srow"><div><span class="sl">Confirmed BOS code needed to auto-approve</span><small>Always on. Stops a voucher going to the wrong account.</small></div><div class="sc2"><span class="lk"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z"/></svg>Always on</span></div></div>
                         </section>
+                        </template>
 
                     </fieldset>
 
                     {{-- Connections: what the last runs say; nothing is called from this page. Outside the fieldset: Test needs settings.run, not settings.edit --}}
-                    <section class="card ss" x-show="sec === 'connections'" x-cloak aria-labelledby="sh-connections">
+                    <template x-if="sec === 'connections'">
+                    <section class="card ss" aria-labelledby="sh-connections">
                         <div class="shd"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="sections[3].icon"/></svg></span><div><h2 id="sh-connections">Connections</h2><p>Systems Vouchify reads from and writes to.</p></div></div>
                         <div class="conn">
                             <span class="pi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg></span>
@@ -99,9 +106,11 @@
                             <button type="button" class="btn alt" x-show="can.run && conn?.bos_api?.set" x-cloak :disabled="!!busy.bos_api" @click="test('bos_api')" x-text="busy.bos_api ? 'Testing…' : 'Test'">Test</button>
                         </div>
                     </section>
+                    </template>
 
                     {{-- Background jobs --}}
-                    <section class="card ss" x-show="sec === 'jobs'" x-cloak aria-labelledby="sh-jobs">
+                    <template x-if="sec === 'jobs'">
+                    <section class="card ss" aria-labelledby="sh-jobs">
                         <div class="shd"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="sections[4].icon"/></svg></span><div><h2 id="sh-jobs">Background jobs</h2><p>Work Vouchify does on its own.</p></div></div>
                         @include('partials.setting-fields', ['sec' => 'jobs'])
                         <div class="srow"><div><span class="sl">Shopify lets the sync read</span><small x-text="conn?.shopify?.all_orders === false ? 'Older orders need the read_all_orders scope on the Shopify app (docs/shopify.md). Test Shopify again after adding it.' : 'From the latest Test on Connections, Shopify.'"></small></div><div class="sc2"><span class="ro" x-text="reach"></span></div></div>
@@ -132,6 +141,7 @@
                             </tbody>
                         </table>
                     </section>
+                    </template>
 
                     <div class="savebar" x-show="changed.length" x-cloak role="region" aria-label="Unsaved changes">
                         <span><b><span x-text="changed.length"></span> <span class="wd">unsaved </span><span x-text="changed.length === 1 ? 'change' : 'changes'"></span></b><small role="alert" x-text="saveErr"></small></span>

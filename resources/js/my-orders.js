@@ -2,6 +2,7 @@ import Alpine from 'alpinejs';
 
 import { comeBack } from './back.js';
 import { read } from './http.js';
+import { day, inSteps, manila, peso, when } from './rows.js';
 
 /*
  * The customer's Orders (slice 34b, the prototype's ordPage, ordRow, orderCard). The Blade page carries no data; this reads
@@ -9,11 +10,9 @@ import { read } from './http.js';
  * on that answer, with no second request; a search (slice 34s, shown past 8 orders) asks again with ?q=. Loaded before shell.js.
  * Delivered is the first DR BOS received (slice 34c, `delivered_on`); until the job finds one a shipped order stays "On the way".
  */
-const money = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // display only; the server does the sums
-const DAY = { month: 'short', day: 'numeric', year: 'numeric' };
-const TIME = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
 
 Alpine.data('myOrders', () => ({
+    ...inSteps,
     orders: null, // null while loading (skeleton rows)
     of: '', // the filter: '', 'open' or 'delivered'
     segs: [['', 'All'], ['open', 'On the way'], ['delivered', 'Delivered']],
@@ -26,20 +25,22 @@ Alpine.data('myOrders', () => ({
     timer: 0,
 
     async init() {
-        comeBack(this, ['q', 'of', 'many']);
+        comeBack(this, ['q', 'of', 'many', 'upto']);
         await this.load();
         // a link to one order (#CRS45524) opens its card
         const pick = this.orders?.find((o) => '#' + o.name === location.hash);
         if (pick) this.$nextTick(() => this.open(pick));
     },
 
-    async load() {
+    async load(anew = false) {
         const seq = ++this.seq;
         const q = this.q.trim();
         for await (const r of read('/api/my/orders' + (q ? '?' + new URLSearchParams({ q }) : ''))) {
             if (seq !== this.seq || !r) return;
             this.err = r.ok ? '' : 'Could not load your orders. Reload the page.';
             this.orders = r.ok ? r.data.orders : (this.orders ?? []);
+            this.draw(this.orders.length, anew);
+            anew = false;
             if (r.ok) this.who = r.data.customer ?? '';
             if (!q) this.many = this.orders.length > 8;
         }
@@ -47,7 +48,7 @@ Alpine.data('myOrders', () => ({
 
     search() {
         clearTimeout(this.timer);
-        this.timer = setTimeout(() => this.load(), 300);
+        this.timer = setTimeout(() => this.load(true), 300);
     },
 
     fit(k) {
@@ -110,9 +111,9 @@ Alpine.data('myOrders', () => ({
         return '/file?' + new URLSearchParams({ order: o.name });
     },
 
-    peso: (v) => '₱' + money.format(Number(v)),
-    num: (v) => money.format(Number(v)),
-    short: (iso) => new Date(iso).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }),
-    day: (iso) => new Date(iso).toLocaleDateString('en-PH', DAY),
-    time: (iso) => new Date(iso).toLocaleString('en-PH', TIME),
+    peso,
+    num: (v) => peso(v).slice(1),
+    short: manila({ month: 'short', day: 'numeric' }),
+    day,
+    time: when,
 }));

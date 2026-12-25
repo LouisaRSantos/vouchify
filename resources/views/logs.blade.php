@@ -59,7 +59,7 @@
                     <thead><tr><th>When</th><th>Who</th><th>What happened</th><th class="n">Kind</th><th class="n"><span class="vh">Open</span></th></tr></thead>
                     <tbody>
                         <template x-for="i in (rows ? 0 : 8)" :key="i"><tr class="sk" aria-hidden="true"><td><i class="s"></i></td><td><i></i></td><td><i></i></td><td><i class="s"></i></td><td></td></tr></template>
-                        <template x-for="e in rows ?? []" :key="e.entry">
+                        <template x-for="e in drawn(rows)" :key="e.entry">
                             <tr class="go" @click="open(e)">
                                 <td class="wh"><b x-text="day(e.at)"></b><small x-text="clock(e.at)"></small></td>
                                 <td>

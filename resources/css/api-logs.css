@@ -57,6 +57,6 @@ dl.kv dd.code { overflow-wrap: anywhere; }
 
 /* tighter than the chips of Requests, so more of them show before the row scrolls sideways (QA-30) */
 @media (max-width: 520px) {
-    #app.side .mod:has(.mt.ap) .cap .sg { gap: 0.1rem; }
-    #app.side .mod:has(.mt.ap) .cap .sg button { padding-inline: 0.45rem; font-size: 0.8125rem; }
+    #app.side .mod.apl .cap .sg { gap: 0.1rem; }
+    #app.side .mod.apl .cap .sg button { padding-inline: 0.45rem; font-size: 0.8125rem; }
 }

@@ -60,7 +60,7 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   (`pages.js`, `docs/optimization.md`, Page pattern); one that takes longer than 60 ms shows an outline meanwhile (`#page-sk`: heading, search box, rows; no heading on a phone). Sidebar, bar,
   top bar and menus stay; the address, title, nav highlight and Back / Forward follow. Not swapped (normal load): Ctrl, Cmd, Shift or
   middle click, `target`, `/login`, `/logout`, `/auth/*`, `/api/*`, `/privacy`. Anything unexpected (not 200, a redirect, no `<main id="main">`,
-  a failed asset) falls back to a normal load. A screen that goes away must clean up in `destroy()` (listeners, observers) and a
+  a failed asset) falls back to a normal load. A screen that goes away must clean up in `destroy()` (listeners, observers; it runs just after the next screen is drawn, so it never resets something the next one uses) and a
   screen that shows requests calls `startPulse()` in `init()` (the router calls `stopPulse()` first). In-app jumps from a script
   use `dispatchEvent(new CustomEvent('go', { detail: url }))`, never `location.assign`. A new shell keeps `<main id="main">`,
   `data-k` and `<title>` (`ShellTest` checks it).

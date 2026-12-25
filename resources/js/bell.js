@@ -1,4 +1,5 @@
 import { call } from './http.js';
+import { manila, ymd } from './rows.js';
 
 /*
  * The bell (slice 27a, docs/rules.md, Notifications). One store for the whole shell: it polls GET /api/notifications on the
@@ -38,8 +39,7 @@ const soundOn = () => {
     }
 };
 
-const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }); // yyyy-mm-dd, to tell days apart
-const timeFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' });
+const time = manila({ hour: 'numeric', minute: '2-digit' }, 'en-US');
 
 export const bell = {
     on: false, // this person has a bell (GET /api/me `bell`)
@@ -188,8 +188,8 @@ export const bell = {
     // "Today" shows the time; earlier days say how long ago, in Manila days
     when(iso) {
         const d = new Date(iso);
-        const days = Math.round((new Date(dayFmt.format(new Date())) - new Date(dayFmt.format(d))) / 864e5);
-        return days <= 0 ? timeFmt.format(d) : days === 1 ? 'Yesterday' : `${days} days ago`;
+        const days = Math.round((new Date(ymd(Date.now())) - new Date(ymd(d))) / 864e5);
+        return days <= 0 ? time(d) : days === 1 ? 'Yesterday' : `${days} days ago`;
     },
 
     get fresh() {

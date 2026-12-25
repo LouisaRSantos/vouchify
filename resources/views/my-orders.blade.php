@@ -37,7 +37,7 @@
                 </div>
                 <ul class="rqs ord" aria-label="Your orders">
                     <template x-for="i in (orders ? 0 : 4)" :key="i"><li class="sk" aria-hidden="true"><div class="rqw"><i></i><i class="s"></i></div><div class="rqp"><i class="s"></i></div></li></template>
-                    <template x-for="row in list" :key="row.name">
+                    <template x-for="row in drawn(list)" :key="row.name">
                         <li>
                             <div class="rqw"><a :href="'#' + row.name" @click.prevent="open(row)" x-text="'Order ' + row.name"></a><small x-text="day(row.placed_at) + ', ' + what(row)"></small></div>
                             <div class="rqp">

@@ -281,7 +281,9 @@ Alpine.data('shell', () => ({
             if (left) return;
             left = true;
             enter(push && u); // first: it notes the scroll while the rows are still there, and the next screen reads the address when it starts
-            [...here.children].forEach((c) => Alpine.destroyTree(c));
+            const gone = [...here.children];
+            Alpine.mutateDom(() => here.replaceChildren());
+            painted().then(() => gone.forEach((c) => Alpine.destroyTree(c))); // clearing a long list takes a moment: the next screen is drawn first
             stopPulse(); // the next screen that shows requests starts it again
             this.wizard = false; // the filing wizard, if it was open, is gone
             scrollTo(0, 0);
