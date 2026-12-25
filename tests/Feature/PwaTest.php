@@ -14,6 +14,7 @@ class PwaTest extends TestCase
         $this->assertSame('standalone', $m['display']);
         $this->assertSame('/', $m['scope']);
         $this->assertSame('/', $m['id']);
+        $this->assertSame('/home', $m['start_url']); // fix 8: no redirect from / on opening the app
         $this->assertNotEmpty($m['name']);
         $this->assertNotEmpty($m['short_name']);
         $this->assertNotEmpty($m['icons']);
@@ -22,12 +23,17 @@ class PwaTest extends TestCase
         }
     }
 
-    public function test_the_service_worker_only_answers_a_failed_page_load(): void
+    // fix 8: it keeps only built files and icons; a page load is passed on (the offline page if it fails), nothing else is touched
+    public function test_the_service_worker_keeps_only_built_files_and_icons(): void
     {
         $sw = file_get_contents(public_path('sw.js'));
 
-        $this->assertStringContainsString("mode !== 'navigate'", $sw); // anything but a page load is left alone
+        $this->assertStringContainsString("r.mode === 'navigate'", $sw);
+        $this->assertStringContainsString('e.respondWith(fetch(r).catch(() => caches.match(OFFLINE)))', $sw); // a page is never stored
+        $this->assertStringContainsString("pathname.startsWith('/build/assets/')", $sw);
+        $this->assertSame(1, substr_count($sw, '.put('), 'only keep() stores, and only built files reach it');
         $this->assertStringNotContainsString('/api', $sw);
+        $this->assertStringContainsString("importScripts('/build/sw-assets.js')", $sw);
         $this->assertFileExists(public_path('offline.html'));
         $this->assertStringContainsString("You're offline", file_get_contents(public_path('offline.html')));
     }

@@ -4,7 +4,7 @@
   "short_name": "Vouchify",
   "description": "Egg delivery claims and vouchers for BF Egg Reseller.",
   "lang": "en",
-  "start_url": "/",
+  "start_url": "/home",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

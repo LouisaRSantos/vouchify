@@ -491,6 +491,8 @@ Look: `docs/design/install-sample.html` (the approved sample, slice 36). Code: `
   (`localStorage` `vouchify-install-off`); the row stays.
 - Android and desktop Chrome or Edge: the row and the pop-up run the browser's own install window (`beforeinstallprompt`, kept in a module variable, not in the Alpine store: the proxy breaks native events).
   iPhone Safari has no such event: they show the 3 steps. Any other browser, or the app already installed (`display-mode: standalone`): nothing shows.
-- `public/sw.js` answers only a page load that fails with `public/offline.html` (inline styles, no built assets). It never touches the API calls, scripts or styles and stores nothing
-  but that one page, so no customer data is ever cached. Change the cache name in `sw.js` when `offline.html` changes. Production needs HTTPS; `localhost` counts as secure.
+- `public/sw.js` shows `public/offline.html` (inline styles, no built assets) when a page load fails, and keeps the built files and icons; it never stores a page
+  or an API answer (`docs/optimization.md`, Installed app). Production needs HTTPS; `localhost` counts as secure.
+- **Update available** (fix 8): when a new build takes over while a page is open, a dark note with an orange **Reload** sits at the bottom centre (above the tab bar on a phone),
+  in the lists' toast look. It stays until tapped; Reload loads the page again.
 - The manifest has no `shortcuts`: a static list would send a customer to staff pages. The viewport has `viewport-fit=cover` so the safe-area insets work on an iPhone.

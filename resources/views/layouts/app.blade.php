@@ -246,6 +246,12 @@
         </template>
     </div>
 
+    {{-- A new version took over while this page was open (fix 8, install.js): Reload starts it. Styled like the lists' toast. --}}
+    <div class="upd" role="status" x-show="$store.install.update" x-cloak x-transition.opacity>
+        <span>Update available</span>
+        <button class="btn" type="button" @click="location.reload()">Reload</button>
+    </div>
+
     {{-- Find (slice 29), the phone egg: the prototype's "Find a request" sheet. Drawn by the `finder` component, no data here. --}}
     <dialog class="menu fd" x-data="finder" x-ref="dlg" @find-open.window="open()" @click="$event.target === $el && $el.close()" aria-label="Find a request">
         <div class="np">

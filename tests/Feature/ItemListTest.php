@@ -203,6 +203,29 @@ class ItemListTest extends TestCase
         $last->assertJsonPath('page', 2)->assertJsonCount(2, 'items')->assertJsonPath('items.0.code', 'I26');
     }
 
+    public function test_a_search_pages_through_its_own_items_and_the_totals_still_count_them_all(): void
+    {
+        foreach (range(1, 30) as $i) {
+            $this->item(sprintf('I%02d', $i), ($i % 2 ? 'Odd ' : 'Even ').sprintf('%02d', $i));
+        }
+        $this->claim('I02', 4, '40.00');
+        $this->claim('I03', 6, '60.00');
+
+        // 15 match: a full page, then the totals are still over all 30 items
+        $odd = $this->list('?q=odd&sort=name&dir=asc');
+        $odd->assertJsonPath('total', 15)->assertJsonPath('pages', 1)->assertJsonCount(15, 'items')->assertJsonPath('all', 30)
+            ->assertJsonPath('claimed', 2)->assertJsonPath('totals.claims', 2)->assertJsonPath('totals.pcs', 10);
+        $this->assertEquals(100, $odd->json('totals.amt')); // SQLite gives a number, MySQL '100.00'
+        $this->assertSame([], array_values(array_filter($odd->json('items'), fn ($i) => ! str_starts_with($i['name'], 'Odd'))));
+
+        // a page past the end of the search, but not of the items, is the search's last page, with none of the others
+        $this->list('?q=odd&sort=name&dir=asc&page=2')->assertJsonPath('page', 1)->assertJsonCount(15, 'items')->assertJsonPath('items.0.name', 'Odd 01');
+        // past every item: still the search's last page
+        $this->list('?q=odd&page=40')->assertJsonPath('page', 1)->assertJsonCount(15, 'items');
+        // nothing matches: no rows, the totals stay
+        $this->list('?q=zzz&page=3')->assertJsonPath('page', 1)->assertJsonPath('items', [])->assertJsonPath('total', 0)->assertJsonPath('all', 30)->assertJsonPath('totals.pcs', 10);
+    }
+
     public function test_an_empty_list_is_a_valid_answer(): void
     {
         $this->list()->assertJsonPath('items', [])->assertJsonPath('all', 0)->assertJsonPath('synced', null)

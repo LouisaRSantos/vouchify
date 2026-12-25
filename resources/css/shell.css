@@ -1321,6 +1321,33 @@ dialog.pal::backdrop { background: #2b1a0d4d; }
 .nm .blank h2 { margin: 0; font-size: 1rem; }
 .nm .blank p { margin: 0; color: var(--mute); font-size: 0.875rem; }
 
+/* "Update available" (fix 8): the lists' toast look, with a Reload button; it stays until tapped */
+.upd {
+    position: fixed;
+    bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    z-index: 31;
+    display: flex;
+    gap: 0.9rem;
+    align-items: center;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    padding: 0.45rem 0.45rem 0.45rem 1.1rem;
+    border-radius: 0.7rem;
+    background: var(--ink);
+    color: var(--sky);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    translate: -50% 0;
+}
+
+.upd span { white-space: nowrap; }
+.upd .btn { flex: none; min-height: 2.5rem; padding: 0.4rem 1rem; }
+
+@media (max-width: 820px) {
+    .upd { bottom: calc(6.6rem + env(safe-area-inset-bottom, 0px)); }
+}
+
 /* the toast: small, slides in, stays full for about a second, then fades away by itself (bell.js removes it when it is gone).
    Pointing at it brings it back to full. */
 #notes {

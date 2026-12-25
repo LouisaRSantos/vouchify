@@ -19,6 +19,7 @@ export const install = {
     ready: false, // 2 seconds after the shell started: the page and its data come first
     home: false, // the Home page is on screen
     off: false, // closed for good on this device
+    update: false, // a new version took over while this page was open: "Update available"
     dlg: null,
     mobile: matchMedia('(pointer: coarse)').matches,
     device: /iPad/.test(ua) || (apple && !/iPhone/.test(ua)) ? 'iPad' : 'iPhone',
@@ -85,5 +86,11 @@ addEventListener('appinstalled', () => {
     s.dlg?.open && s.dlg.close();
 });
 
-// the offline page (public/sw.js); only a page load that fails is touched
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+// public/sw.js keeps the built files and icons and shows the offline page (docs/optimization.md, Installed app).
+// 'none': each check asks the server for sw.js and its list, never the browser's own copy.
+// A new build takes over at once; a page that was already open on the old one offers to reload (`update`).
+if ('serviceWorker' in navigator) {
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => had && (Alpine.store('install').update = true));
+    addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {}));
+}

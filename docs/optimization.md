@@ -152,6 +152,20 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - No heavy JS library on the critical path. A heavy visual (the 3D egg) never blocks the page or its data.
   Pattern: "Heavy visuals" in `docs/design.md`.
 
+## Installed app (service worker)
+- `public/sw.js` keeps only the built files (`/build/assets/`, named by their content) and the icons, and shows `offline.html` when a
+  page load fails. It never stores a page, an API answer, a voucher code or customer data: pages and `/api` pass by untouched.
+- What it keeps at once (the shell's and sign-in's styles and scripts, what they import, the fonts) is `public/build/sw-assets.js`,
+  written by `npm run build` (`swAssets` in `vite.config.js`), with `BUILD`, the build's id. Any other built file is kept the first
+  time it loads. A screen's new entry point needs nothing here.
+- A new build changes `sw-assets.js`, so the browser installs the worker again (`updateViaCache: 'none'`). It takes over at once; a page
+  that was open on the old build shows **Update available** with Reload (`install.js`, `.upd` in `layouts/app.blade.php`). The last
+  build's files stay one build longer, so an old page can still load what it lazily needs.
+- `public/.htaccess`: compression for text answers, a year of caching (`immutable`) for content-named `.js`, `.css` and `.woff2`,
+  `no-cache` for `sw.js`, `sw-assets.js` and `manifest.webmanifest`. Each block is skipped where the host lacks its module.
+  Upload `public/.htaccess` and the whole `public/build` on deploy. `php artisan serve` ignores `.htaccess`.
+- The manifest's `start_url` is `/home` (no redirect from `/`); its `id` stays `/`, so installed apps keep working.
+
 ## Polling (live updates)
 - No push: the hosting has no daemon. Screens that show requests (the list, the Dashboard, an open request) call
   `startPulse()` from `resources/js/pulse.js`. It polls `GET /api/pulse` every 30 s and, when the stamp moves, sends
