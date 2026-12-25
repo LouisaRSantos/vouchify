@@ -42,7 +42,9 @@ class SyncVoucherUsage
             ->whereNotNull('shopify_discount_id')
             ->orderBy('checked_at') // never-checked (null) first on MySQL and SQLite
             ->orderBy('id')
-            ->get(['id', 'request_id', 'code', 'amount', 'shopify_discount_id']);
+            ->get(['id', 'request_id', 'code', 'amount', 'shopify_discount_id'])
+            // one malformed id (an old sheet row) makes Shopify reject the whole batch of 100, so it is left out
+            ->filter(fn ($v) => preg_match('~^gid://shopify/DiscountCodeNode/\d+$~', $v->shopify_discount_id));
 
         if ($vouchers->isEmpty()) {
             return;

@@ -125,6 +125,21 @@ class SyncVoucherUsageTest extends TestCase
         $this->assertSame(['checked' => 1, 'used' => 1, 'missing' => 0], SyncRun::where('type', 'shopify_usage')->first()->counts);
     }
 
+    public function test_a_malformed_discount_id_is_skipped_and_does_not_stop_the_others(): void
+    {
+        $bad = $this->issued();
+        $bad->update(['shopify_discount_id' => 'gid://shopify/DiscountCodeNode/']);
+        $good = $this->issued();
+        $this->fakeShopify([$good->shopify_discount_id => 1]);
+
+        $this->sync();
+
+        $this->assertSame('active', $bad->fresh()->status);
+        $this->assertSame('used', $good->fresh()->status);
+        $this->assertSame(['checked' => 1, 'used' => 1, 'missing' => 0], SyncRun::where('type', 'shopify_usage')->first()->counts);
+        $this->assertSame('done', SyncRun::where('type', 'shopify_usage')->first()->status);
+    }
+
     public function test_an_unused_code_stays_active_and_is_only_stamped_checked(): void
     {
         $v = $this->issued();
