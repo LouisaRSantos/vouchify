@@ -57,7 +57,7 @@
                     Vouchers used<span class="sub" x-text="peso(data?.wallet?.used.amt ?? 0)"></span><em x-text="usedN"></em>
                 </button>
             </div>
-            <ol class="steps" x-show="nothing" x-cloak>
+            <ol class="hsteps" x-show="nothing" x-cloak>
                 @foreach ($steps as [$b, $t])
                     <li><b>{{ $b }}</b><small>{{ $t }}</small></li>
                 @endforeach

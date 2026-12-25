@@ -1,2 +1,2 @@
-self.BUILD = '9330db7e7f5a';
+self.BUILD = '8a8625eef7e6';
 self.SHELL = ["/build/assets/app-D2XIg3P0.css","/build/assets/shell-p3Sy_ePn.css","/build/assets/shell-BBfd2-hU.js","/build/assets/module.esm-Ca-x0QIu.js","/build/assets/pulse-D8p_iIiP.js","/build/assets/http-WjhtQppw.js","/build/assets/rows-CbL8e8VH.js","/build/assets/back-eA6z5h98.js","/build/assets/scrollbar-Cq_n9GiT.js","/build/assets/login-OBPPNRuy.css","/build/assets/app-CPYpOd9G.js","/build/assets/preload-helper-I4rgV-VL.js","/build/assets/anybody-latin-wdth-normal-CHqbGEEr.woff2","/build/assets/plus-jakarta-sans-latin-wght-normal-eXO_dkmS.woff2"];
