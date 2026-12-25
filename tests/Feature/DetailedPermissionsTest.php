@@ -85,7 +85,7 @@ class DetailedPermissionsTest extends TestCase
         $this->migrate(); // safe twice
 
         // vouchers.resend (18b) and items.view, items.sync (19a, 19c) have their own migrations, not this one
-        $codes = array_values(array_diff(array_keys(RoleAndPermissionSeeder::PERMISSIONS), ['vouchers.resend', 'items.view', 'items.sync', 'settings.run', 'roles.add', 'api.view']));
+        $codes = array_values(array_diff(array_keys(RoleAndPermissionSeeder::PERMISSIONS), ['vouchers.resend', 'vouchers.check', 'items.view', 'items.sync', 'settings.run', 'roles.add', 'api.view']));
         $this->assertEqualsCanonicalizing($codes, $this->grants('admin'));
         $this->assertSame(
             ['ras.edit', 'ras.view', 'requests.add', 'requests.approve', 'requests.edit', 'requests.endorse', 'requests.view', 'vouchers.view'],
@@ -103,7 +103,7 @@ class DetailedPermissionsTest extends TestCase
         $this->migrate();
 
         foreach ($fresh as $role => $codes) {
-            $this->assertEqualsCanonicalizing(array_values(array_diff($codes, ['vouchers.resend', 'items.view', 'items.sync', 'settings.run', 'roles.add', 'api.view'])), $this->grants($role), $role);
+            $this->assertEqualsCanonicalizing(array_values(array_diff($codes, ['vouchers.resend', 'vouchers.check', 'items.view', 'items.sync', 'settings.run', 'roles.add', 'api.view'])), $this->grants($role), $role);
         }
     }
 

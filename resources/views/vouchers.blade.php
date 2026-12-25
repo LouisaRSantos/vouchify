@@ -21,15 +21,21 @@
                 </div>
             </div>
 
-            <div class="card vst" role="group" aria-label="Status" aria-live="polite">
+            <div class="card vst" role="group" aria-label="Status" aria-live="polite" :class="{ four: cards.length === 4 }" :style="'--n:' + cards.length">
                 <template x-for="c in cards" :key="c[0]">
-                    <button type="button" :aria-pressed="status === c[0]" @click="pick(c[0])">
-                        <span x-text="c[1]"></span>
+                    <button type="button" :class="{ fl: c[0] === 'flag' }" :aria-pressed="status === c[0]" @click="pick(c[0])">
+                        <span><svg class="ic" x-show="c[0] === 'flag'" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><span x-text="c[1]"></span></span>
                         <b x-text="counts ? peso(counts[c[2]].amt) : ''">&nbsp;</b>
                         <small x-text="counts ? plural(counts[c[2]].n) : ''">&nbsp;</small>
                     </button>
                 </template>
             </div>
+
+            <p class="fnote" x-show="counts?.flag.n" x-cloak role="status">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 17h.01M10.300 4l-8 14a2 2 0 0 0 1.700 3h16a2 2 0 0 0 1.700-3l-8-14a2 2 0 0 0-3.400 0z"/></svg>
+                <span><b x-text="counts?.flag.n + (counts?.flag.n === 1 ? ' ready voucher has' : ' ready vouchers have')"></b> an amount that looks wrong: <span x-text="peso(flagFrom)"></span> or more.</span>
+                <a href="/settings" x-show="can.limit" x-cloak>Change the limit</a>
+            </p>
 
             <div class="card">
                 <div class="cap">
@@ -72,9 +78,12 @@
                     <tbody>
                         <template x-for="i in (vouchers ? 0 : 8)" :key="i"><tr class="sk" aria-hidden="true"><td><i></i></td><td><i class="s"></i></td><td><i class="s"></i></td><td><i class="s"></i></td></tr></template>
                         <template x-for="v in vouchers ?? []" :key="v.id">
-                            <tr class="go" @click="open(v)">
+                            <tr class="go" :class="{ fg: v.flag }" @click="open(v)">
                                 <td>
-                                    <span class="vc"><button type="button" class="ids" x-text="v.code"></button><small x-text="v.customer"></small></span>
+                                    <span class="vc"><button type="button" class="ids" x-text="v.code"></button><small x-text="v.customer"></small>
+                                        <span class="fchip" x-show="v.flag" x-cloak><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><span x-text="peso(flagFrom) + ' or more'"></span></span>
+                                        <span class="fchip ok" x-show="v.looked" x-cloak><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg><span x-text="v.looked ? 'Checked by ' + (v.looked.by ?? 'staff') + ', ' + short(v.looked.at) : ''"></span></span>
+                                    </span>
                                 </td>
                                 <td class="cu"><span class="nm"><span x-text="v.customer"></span><small x-text="v.email"></small></span></td>
                                 <td class="or">
@@ -83,7 +92,9 @@
                                 </td>
                                 <td class="d is" x-text="v.issued ? day(v.issued) : '–'"></td>
                                 <td class="stc"><span class="st" :class="v.used ? 's-used' : 's-issued'" x-text="v.used ? 'Used' : 'Ready'"></span></td>
-                                <td class="num"><b x-text="peso(v.amount)"></b></td>
+                                <td class="num"><b x-text="peso(v.amount)"></b>
+                                    <button type="button" class="fbtn" x-show="v.flag && can.check" x-cloak :disabled="marking" @click.stop="markChecked(v)">Mark as checked</button>
+                                </td>
                             </tr>
                         </template>
                         <template x-if="vouchers && !vouchers.length">
@@ -201,6 +212,8 @@
                             <span><small x-text="cur?.customer"></small><b x-text="cur ? peso(cur.amount) : ''"></b><em x-text="cur?.code"></em></span>
                             <span x-html="cur?.used ? 'Used' + (cur.used_at ? '<br>' + short(cur.used_at) : '') : 'Ready<br>to use'"></span>
                         </div>
+                        <p class="fnote" x-show="cur?.flag" x-cloak><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><span>Needs a look: the amount is <span x-text="peso(flagFrom)"></span> or more.</span></p>
+                        <p class="fnote ok" x-show="cur?.looked" x-cloak><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg><span x-text="cur?.looked ? 'Checked by ' + (cur.looked.by ?? 'staff') + ', ' + day(cur.looked.at) : ''"></span></p>
                         <dl class="kv">
                             <dt>Customer</dt><dd><span x-text="cur?.customer"></span><small class="sm" x-text="cur?.email"></small></dd>
                             <dt>Issued</dt><dd x-text="cur?.issued ? day(cur.issued) : '–'"></dd>
@@ -216,6 +229,7 @@
                     </div>
                     <div class="foot">
                         <button class="btn" type="button" @click="copy()"><span x-text="copied ? 'Copied' : 'Copy code'">Copy code</span></button>
+                        <button class="btn alt" type="button" x-show="cur?.flag && can.check" x-cloak :disabled="marking" @click="markChecked(cur)"><span x-text="marking ? 'Saving…' : 'Mark as checked'">Mark as checked</span></button>
                         <button class="btn alt" type="button" x-show="cur?.resend" x-cloak :disabled="sending" @click="resend()"><span x-text="sending ? 'Queueing…' : 'Resend email'">Resend email</span></button>
                     </div>
                 </form>

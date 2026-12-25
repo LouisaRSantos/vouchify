@@ -1,7 +1,7 @@
 /* The staff Vouchers page (slice 26a): the prototype-v2 rules for vouchDesk(), the status cards and the coral ticket. */
 .vst {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
     overflow: hidden;
 }
 
@@ -114,6 +114,9 @@
     .vst button + button { border-left: 0; border-top: 1px solid var(--line); }
     .vst b { grid-area: 1 / 2 / 3 / 3; font-size: 1.25rem; }
     .vst span { font-size: 0.875rem; }
+    .vst.four b { font-size: 1.25rem; }
+    .vst.four small { grid-row: 2; grid-column: 1; }
+    .mt.vl tr.fg .vc { padding-left: 0.8rem; }
     .vst button::after { inset: 0.6rem auto 0.6rem 0; width: 0.25rem; height: auto; border-radius: 0 0.25rem 0.25rem 0; transform: scaleY(0); }
 
     .mt.vl thead { display: none; }
@@ -278,3 +281,65 @@ button.tk:hover { transform: translateY(-0.25rem) rotate(-0.6deg); }
     .vg.sk i { animation: none; }
     button.tk:hover { transform: none; }
 }
+
+/* Needs a look: a Ready voucher at or above the flag amount (docs/design.md, Vouchers). Coral, the ticket's colour. */
+.vst span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.vst .fl span,
+.vst .fl b { color: light-dark(#c4364b, var(--tk)); }
+.vst .fl::after { background: var(--tk); }
+.vst .fl .ic { width: 1rem; height: 1rem; }
+
+/* four cards: the count goes under the total, so a seven-digit total still fits */
+.vst.four b { font-size: 1.3rem; }
+.vst.four small { grid-row: 3; grid-column: 1 / -1; }
+
+.fnote {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0 0 1rem;
+    padding: 0.65rem 0.9rem;
+    border: 1px solid #ff839180;
+    border-radius: 0.9rem;
+    background: light-dark(#fff0f2, #ff839126);
+    font-size: 0.9rem;
+}
+
+.fnote > .ic { flex: none; width: 1.2rem; height: 1.2rem; color: #e0566a; }
+.fnote > span { flex: 1 1 12rem; min-width: 0; }
+.fnote a { flex: none; font-weight: 700; color: light-dark(#a35a00, #ffb84d); text-decoration: underline; }
+.fnote.ok { border-color: light-dark(#1d5a2c55, #b2e3bb55); background: light-dark(#e3f1df, #1f3a24); }
+.fnote.ok > .ic { color: light-dark(#1d5a2c, #b2e3bb); }
+.drawer .fnote { margin: 0 0 0.8rem; }
+
+.mt.vl tr.fg td:first-child { box-shadow: inset 0.25rem 0 var(--tk); }
+
+.fchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.2rem;
+    padding: 0.1rem 0.55rem;
+    border-radius: 99rem;
+    background: light-dark(#ffdcdf, #ff839130);
+    color: light-dark(#a82a3f, var(--tk));
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+.fchip .ic { width: 0.85rem; height: 0.85rem; }
+.fchip.ok { background: light-dark(#dff0df, #1f4428); color: light-dark(#1d5a2c, #b2e3bb); }
+
+.fbtn {
+    display: block;
+    margin: 0.35rem 0 0 auto;
+    padding: 0.2rem 0.7rem;
+    border: 1px solid var(--tk);
+    border-radius: 99rem;
+    color: light-dark(#a82a3f, var(--tk));
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+.fbtn:disabled { opacity: 0.5; }

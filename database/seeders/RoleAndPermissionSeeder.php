@@ -20,6 +20,7 @@ class RoleAndPermissionSeeder extends Seeder
         'requests.close' => ['Reject and reopen requests', 'Work'],
         'vouchers.view' => ['View vouchers', 'Work'],
         'vouchers.resend' => ['Resend voucher emails', 'Work'],
+        'vouchers.check' => ['Mark flagged vouchers as checked', 'Work'],
         'customers.view' => ['View customers', 'Work'],
         'customers.edit' => ['Map BOS codes to customers', 'Work'],
         'ras.view' => ['View RA records', 'Work'],

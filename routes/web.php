@@ -35,6 +35,7 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StaffHomeController;
 use App\Http\Controllers\TeamController;
+use App\Http\Controllers\VoucherCheckController;
 use App\Http\Controllers\VoucherController;
 use Illuminate\Support\Facades\Route;
 
@@ -155,6 +156,7 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         Route::view('/vouchers', 'vouchers')->name('vouchers.index');
         Route::get('/api/vouchers', [VoucherController::class, 'index']);
         Route::get('/api/vouchers/customers', [VoucherController::class, 'customers']); // the Customer picker (slice 26b)
+        Route::post('/api/vouchers/{id}/check', [VoucherCheckController::class, 'store'])->whereNumber('id')->middleware('can:vouchers.check'); // Needs a look
     });
 
     // RA records (slice 28, read only). The page is a shell; the rows come from /api/ras.

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\VoucherRequest;
+use App\Support\SettingRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -70,7 +71,8 @@ class VoucherController extends Controller
 
     /**
      * GET /api/vouchers (vouchers.view): one page of 10, 3 queries (auth, the status totals, the page).
-     * ?q= searches code, customer name, email and order; ?status=ready|used; ?customers=1,2 keeps those customers (at most 50);
+     * ?q= searches code, customer name, email and order; ?status=ready|used|flag (flag: Ready, at or above the `voucher_flag_amount` setting and not
+     * marked as checked yet, "Needs a look"); ?customers=1,2 keeps those customers (at most 50);
      * ?days=7|30|90 keeps the vouchers issued in the last N days (today counts); ?sort= code|name|order|issued|amount with ?dir=;
      * ?page=; ?per= (1 to 50) sets the page size (an opened customer group asks for 50 of one customer's).
      * ?view=customers returns one row per customer instead (`groups`: totals and what is still usable), 10 a page, biggest usable first.
@@ -81,7 +83,10 @@ class VoucherController extends Controller
         $user = $request->user();
         $q = trim((string) $request->query('q', ''));
         $status = $request->query('status');
-        $status = in_array($status, ['ready', 'used'], true) ? $status : null;
+        $status = in_array($status, ['ready', 'used', 'flag'], true) ? $status : null;
+        // the flag amount comes from the settings cache (no query); it is a checked decimal, so it can sit in the SQL as it is
+        $from = $this->money(SettingRules::cached('voucher_flag_amount'));
+        $flag = "(v.status = 'active' and v.looked_at is null and v.amount >= {$from})";
         $customers = $this->ids($request->query('customers'));
         $days = (int) $request->query('days');
         $days = in_array($days, [7, 30, 90], true) ? $days : 0;
@@ -97,16 +102,17 @@ class VoucherController extends Controller
                 array_fill(0, 4, $this->like($q)),
             ));
         // not a plain `status = ?`: about half the vouchers match, and MySQL would still look each one up through the status index (QA-14)
-        $statusIs = fn ($b) => $b->whereRaw("(case when v.status = 'used' then 1 else 0 end) = ?", [$status === 'used' ? 1 : 0]);
+        $statusIs = fn ($b) => $status === 'flag' ? $b->whereRaw($flag) : $b->whereRaw("(case when v.status = 'used' then 1 else 0 end) = ?", [$status === 'used' ? 1 : 0]);
 
         // the customers that have at least one voucher in the chosen status (only counted for the By customer view's pages)
-        $groupsExpr = ! $byCustomer ? '0' : ($status === null ? 'count(distinct v.customer_id)' : "count(distinct case when v.status = '".($status === 'used' ? 'used' : 'active')."' then v.customer_id end)");
-        $stats = $base()->selectRaw("count(*) as n, coalesce(sum(v.amount), 0) as amt, sum(case when v.status = 'used' then 1 else 0 end) as used_n, coalesce(sum(case when v.status = 'used' then v.amount else 0 end), 0) as used_amt, {$groupsExpr} as ncust")->first();
+        $groupsExpr = ! $byCustomer ? '0' : ($status === null ? 'count(distinct v.customer_id)' : ($status === 'flag' ? "count(distinct case when {$flag} then v.customer_id end)" : "count(distinct case when v.status = '".($status === 'used' ? 'used' : 'active')."' then v.customer_id end)"));
+        $stats = $base()->selectRaw("count(*) as n, coalesce(sum(v.amount), 0) as amt, sum(case when v.status = 'used' then 1 else 0 end) as used_n, coalesce(sum(case when v.status = 'used' then v.amount else 0 end), 0) as used_amt, sum(case when {$flag} then 1 else 0 end) as flag_n, coalesce(sum(case when {$flag} then v.amount else 0 end), 0) as flag_amt, {$groupsExpr} as ncust")->first();
         $usedN = (int) $stats->used_n;
         $counts = [
             'all' => ['n' => (int) $stats->n, 'amt' => $this->money($stats->amt)],
             'used' => ['n' => $usedN, 'amt' => $this->money($stats->used_amt)],
         ];
+        $counts['flag'] = ['n' => (int) $stats->flag_n, 'amt' => $this->money($stats->flag_amt)];
         $counts['ready'] = ['n' => $counts['all']['n'] - $usedN, 'amt' => bcsub($counts['all']['amt'], $counts['used']['amt'], 2)];
 
         $total = $byCustomer ? (int) $stats->ncust : ($status === null ? $counts['all']['n'] : $counts[$status]['n']);
@@ -151,9 +157,10 @@ class VoucherController extends Controller
             ->join('vouchers as v', 'v.id', '=', 'p.id')
             ->leftJoin('voucher_requests as r', 'r.id', '=', 'v.request_id')
             ->leftJoin('customers as c', 'c.id', '=', 'v.customer_id')
-            ->leftJoin('users as u', 'u.id', '=', 'r.approved_by'))
+            ->leftJoin('users as u', 'u.id', '=', 'r.approved_by')
+            ->leftJoin('users as k', 'k.id', '=', 'v.looked_by'))
             ->get(['v.id', 'v.code', 'v.amount', 'v.status', 'v.issued_at', 'v.used_at', 'v.used_order_name', 'r.id as request_id', 'r.ticket_no', 'r.stage',
-                'r.approved_at', 'c.name as customer', 'c.email', 'u.name as approver']);
+                'r.approved_at', 'c.name as customer', 'c.email', 'u.name as approver', 'v.looked_at', 'k.name as looker']);
 
         return response()->json([
             'vouchers' => $rows->map(fn ($v) => [
@@ -169,10 +176,14 @@ class VoucherController extends Controller
                 'request' => $v->request_id,
                 'ticket' => $v->ticket_no,
                 'approver' => $v->approver,
+                'flag' => $v->status === 'active' && $v->looked_at === null && bccomp($this->money($v->amount), $from, 2) >= 0,
+                'looked' => $v->looked_at ? ['by' => $v->looker, 'at' => Carbon::parse($v->looked_at)->toIso8601String()] : null,
                 'approved_at' => $v->approved_at ? Carbon::parse($v->approved_at)->toIso8601String() : null,
                 'resend' => $canResend && $v->status === 'active' && $v->stage === 'issued', // the same test as the resend route (it checks the rest)
             ])->values(),
             'counts' => $counts,
+            'flag_from' => $from,
+            'can' => ['check' => $user->hasPermission('vouchers.check'), 'limit' => $user->hasPermission('settings.edit')],
             'page' => $page,
             'pages' => $pages,
             'total' => $total,

@@ -8,17 +8,21 @@ import { day, manila, peso } from './rows.js';
  * ?customers=, ?days=, ?view=customers, ?sort=, ?dir= and ?page= are answered by the server). Loaded before shell.js (see the @push in
  * vouchers.blade.php): components must exist before Alpine starts. Follows the prototype's vouchDesk(): the List, and By customer where
  * a group opens to its tickets (GET /api/vouchers?customers=ID&per=50). The Customer picker reads GET /api/vouchers/customers.
- * Resend email is the route of slice 18b: it queues, the server mails within a minute.
+ * Resend email is the route of slice 18b: it queues, the server mails within a minute. "Needs a look" (docs/design.md, Vouchers): a fourth card and a
+ * banner when a Ready voucher is at or above the flag amount; an admin marks one as checked (POST /api/vouchers/{id}/check).
  */
 // [sort key, label, class, sortable]. The class is how the CSS finds a column (th:nth-child would count the <template>).
 const COLS = [['code', 'Voucher', '', 1], ['name', 'Customer', 'cu', 1], ['order', 'Order', 'or', 1], ['issued', 'Issued', 'is', 1], ['status', 'Status', 'stc', 0], ['amount', 'Amount', 'num', 1]];
 // [status key sent to the server, label, key in `counts`]
 const CARDS = [['', 'All issued', 'all'], ['ready', 'Ready to use', 'ready'], ['used', 'Used', 'used']];
+const FLAG = ['flag', 'Needs a look', 'flag'];
 const DAYS = [[0, 'Any time'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']];
 
 Alpine.data('voucherList', () => ({
     cols: COLS,
-    cards: CARDS,
+    flagFrom: '0', // the flag amount, from the server
+    can: { check: false, limit: false },
+    marking: false,
     dayChoices: DAYS,
     view: 'list', // 'list' or 'who' (By customer)
     vouchers: null, // null while loading (the page shows skeleton rows)
@@ -72,7 +76,8 @@ Alpine.data('voucherList', () => ({
                 this.groups ??= [];
                 return;
             }
-            ({ page: this.page, pages: this.pageCount, total: this.total, counts: this.counts } = r.data);
+            ({ page: this.page, pages: this.pageCount, total: this.total, counts: this.counts, can: this.can } = r.data);
+            this.flagFrom = r.data.flag_from;
             if (this.view === 'who') {
                 this.groups = r.data.groups;
                 this.openG = {}; // the tickets of an opened group belong to the old filters
@@ -94,6 +99,11 @@ Alpine.data('voucherList', () => ({
         const p = { ...this.filterParams(), page: this.page, sort: this.sort, dir: this.dir };
         if (this.view === 'who') p.view = 'customers';
         return new URLSearchParams(p);
+    },
+
+    // the card for flagged vouchers shows while there are some (or while it is the one on, so it can be left)
+    get cards() {
+        return this.counts?.flag.n || this.status === 'flag' ? [...CARDS, FLAG] : CARDS;
     },
 
     get filtered() {
@@ -252,6 +262,24 @@ Alpine.data('voucherList', () => ({
         }
         v.resend = false; // one is on its way: the button goes until the list is read again
         this.say('Queued. The email goes out within a minute.');
+    },
+
+    // an admin has looked at a flagged voucher: it stops counting (the voucher itself is not changed)
+    async markChecked(v) {
+        if (this.marking) return;
+        this.marking = true;
+        this.drawerErr = '';
+        const r = await call('POST', `/api/vouchers/${v.id}/check`);
+        this.marking = false;
+        if (!r) return;
+        if (!r.ok) {
+            this.drawerErr = say(r);
+            this.say(this.drawerErr);
+            this.load(); // it was marked already, or the limit moved: show how it stands
+            return;
+        }
+        this.say('Marked as checked.');
+        this.load();
     },
 
     say(text) {

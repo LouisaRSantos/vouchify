@@ -49,7 +49,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   Logged: `password.code_requested`, `password.code_failed`, `password.reset`; never the code or the password.
 - Settings screen (slices 13 and 20, `settings.view` to open, `settings.edit` to change, Admin only by default; user's decisions 2026-12-22): six values
   (`invite_valid_days`, 1 to 60 days, default 7, the four `reset_*` values of Forgot password and `notifications_poll_seconds` (the bell, below) sit in the General section; slices 21b-2, 21c and 27a):
-  `auto_approve_limit` (pesos, 0 = no cap), `max_voucher_amount` and `max_claim_pcs` (QA-13, see Requests, Limits), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
+  `auto_approve_limit` (pesos, 0 = no cap), `max_voucher_amount`, `voucher_flag_amount` (Vouchers, Needs a look) and `max_claim_pcs` (QA-13, see Requests, Limits), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
   `bos_recheck_days` (1 to 60), `sheet_sync_on` (turning it on asks to confirm). The screen keeps edits in the page until the save bar's Save,
   which sends one `PUT` per changed value; each change writes `setting.changed` with before and after; the same value writes nothing; a refused
   value stays in the bar with its message and the others are saved. Not on the screen, and not real yet: system or company name, voucher expiry,
@@ -285,7 +285,13 @@ Business rules, one place each. Tables, columns, the stage table, background job
   totals (All issued, Ready to use, Used: amount and count) follow the search, so they always match the list. Search covers code, customer name, email and
   the order that used it. A used voucher whose order Shopify no longer shows (`used_order_name` is best effort) shows "Used" with the date and no order.
   The code is shown to staff only, here and in the drawer; **Copy code** is always there, **Resend email** only for a Ready voucher on an `issued` request
-  to someone with `vouchers.resend` (the route of slice 18b decides the rest). The page writes nothing and never calls Shopify.
+  to someone with `vouchers.resend` (the route of slice 18b decides the rest). The page never calls Shopify.
+  **Needs a look** (user's OK 2026-12-25; by amount only, not per piece, which would join every row): a Ready voucher at or above the `voucher_flag_amount` setting
+  (pesos above 0, default 20,000.00, Settings, Approvals) that nobody has marked yet. `GET /api/vouchers` counts them in its totals query (`counts.flag`, 0 extra queries),
+  `?status=flag` lists them, each row has `flag` and `looked`, and the answer says `flag_from` and what this person `can` do. Everyone who sees Vouchers sees the flag;
+  only `vouchers.check` (Admin) marks one, with `POST /api/vouchers/{id}/check`: it writes `looked_by` and `looked_at` on the voucher (not `checked_at`, which is the usage
+  sync's) and the audit line `voucher.checked`. The voucher stays Ready and usable, nothing goes to Shopify; it only stops counting. A used, pending or failed voucher, one
+  below the amount (also after the limit is raised) or one already marked answers 409. Vouchers from the old sheet import are included: nothing is blocked or turned off here.
   Filters (26b): `?customers=` (up to 50 ids; the rest are ignored, junk is dropped), `?days=7|30|90` ("the last 7 days" is today and the 6 days before, in
   `Asia/Manila`; any other number means any time); they join the search in narrowing the three totals. The Customer picker (`GET /api/vouchers/customers`)
   lists the customers that have a voucher the person may see, by name, 30 at most, with what each can still use (`active` amounts) and how many vouchers; typing

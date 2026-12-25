@@ -20,6 +20,7 @@ const sections = [
 const fields = [
     { key: 'auto_approve_limit', type: 'peso', label: 'Auto-approve up to', help: 'A claim over this amount goes to a person. Enter 0 for no limit.' },
     { key: 'max_voucher_amount', type: 'peso', label: 'Highest voucher amount', help: 'Nobody can approve a voucher above this, and neither can the system.' },
+    { key: 'voucher_flag_amount', type: 'peso', label: 'Flag vouchers from', help: 'A Ready voucher at or above this amount shows under Needs a look on Vouchers until an admin marks it as checked.' },
     { key: 'max_claim_pcs', type: 'number', unit: 'pcs', label: 'Most pieces in one request', help: 'Customers and staff cannot file more than this (1 to 100,000). A tray is 30 pcs.' },
     { key: 'bos_price_check_on', type: 'switch', label: 'Flag a price that looks too high', help: 'A matching claim whose price per piece is over the limit waits for a person.' },
     { key: 'bos_max_price_per_pc', type: 'peso', label: 'Highest price per piece', help: 'In pesos, above 0.' },

@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\Customer;
 use App\Models\IssueType;
 use App\Models\Role;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherRequest;
+use App\Support\SettingRules;
 use Database\Seeders\IssueTypeSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Auth\SessionGuard;
@@ -108,8 +110,79 @@ class VoucherListTest extends TestCase
         $this->assertSame(1, $r['total']);
         $this->assertEquals(['id' => $v->id, 'code' => 'MAD004902', 'amount' => '1234.50', 'used' => false, 'order' => null, 'customer' => 'Maria Santos',
             'email' => 'maria@example.com', 'request' => $v->request_id, 'ticket' => $r['vouchers'][0]['ticket'], 'approver' => $as->name, 'resend' => true,
-            'issued' => $r['vouchers'][0]['issued'], 'used_at' => null, 'approved_at' => $r['vouchers'][0]['approved_at']], $r['vouchers'][0]);
+            'issued' => $r['vouchers'][0]['issued'], 'used_at' => null, 'approved_at' => $r['vouchers'][0]['approved_at'], 'flag' => false, 'looked' => null], $r['vouchers'][0]);
         $this->assertNotNull($r['vouchers'][0]['issued']);
+    }
+
+    public function test_needs_a_look_counts_ready_vouchers_from_the_flag_amount_and_filters_the_list(): void
+    {
+        $big = $this->voucher('active', '285950.00', 'Ana Cruz', code: 'SDQ285950');
+        $this->voucher('active', '20000.00'); // exactly the amount: flagged
+        $this->voucher('active', '19999.99');
+        $this->voucher('used', '90000.00', order: 'CRS4001'); // used: not Ready, not flagged
+        $this->voucher('pending', '90000.00'); // not listed
+
+        $r = $this->list()->json();
+        $this->assertSame(['n' => 2, 'amt' => '305950.00'], $r['counts']['flag']);
+        $this->assertSame('20000.00', $r['flag_from']);
+        $this->assertSame([true, true, false], collect($r['vouchers'])->where('used', false)->sortByDesc('amount')->pluck('flag')->values()->all());
+
+        $f = $this->list('?status=flag')->json();
+        $this->assertSame(2, $f['total']);
+        $this->assertSame(['285950.00', '20000.00'], collect($f['vouchers'])->pluck('amount')->sortDesc()->values()->all());
+        $this->assertSame(1, $this->list('?status=flag&view=customers&q=Ana')->json('total'));
+        $this->assertSame($big->code, $this->list('?status=flag&q=SDQ')->json('vouchers.0.code'));
+    }
+
+    public function test_the_flag_amount_setting_moves_the_flag(): void
+    {
+        $this->voucher('active', '5000.00');
+        $this->voucher('active', '30000.00');
+        Setting::updateOrCreate(['key' => 'voucher_flag_amount'], ['value' => '4000.00']);
+        SettingRules::forget();
+        SettingRules::all(); // warm, as `vouchify:warm-cache` does: a page never fills the cache
+
+        $this->assertSame(2, $this->list()->json('counts.flag.n'));
+        $this->assertSame('4000.00', $this->list()->json('flag_from'));
+    }
+
+    public function test_an_admin_marks_a_flagged_voucher_as_checked_and_it_stops_counting(): void
+    {
+        $v = $this->voucher('active', '285950.00');
+        $admin = $this->staff('admin');
+
+        $r = $this->assertMaxQueries(2, fn () => $this->acting($admin)->postJson("/api/vouchers/{$v->id}/check")->assertOk());
+        $this->assertSame($admin->name, $r->json('by'));
+        $this->assertSame($admin->id, (int) $v->fresh()->looked_by);
+        $this->assertSame('active', $v->fresh()->status); // the voucher itself is not touched
+        $this->assertDatabaseHas('activity_logs', ['action' => 'voucher.checked', 'actor_id' => $admin->id]);
+
+        $row = $this->list()->json();
+        $this->assertSame(0, $row['counts']['flag']['n']);
+        $this->assertFalse($row['vouchers'][0]['flag']);
+        $this->assertSame($admin->name, $row['vouchers'][0]['looked']['by']);
+        $this->assertSame(['all' => 1, 'ready' => 1], ['all' => $row['counts']['all']['n'], 'ready' => $row['counts']['ready']['n']]);
+
+        $this->acting($admin)->postJson("/api/vouchers/{$v->id}/check")->assertStatus(409); // a second click changes nothing
+    }
+
+    public function test_only_a_flagged_ready_voucher_can_be_marked_and_only_by_someone_allowed(): void
+    {
+        $small = $this->voucher('active', '100.00');
+        $used = $this->voucher('used', '90000.00', order: 'CRS4001');
+        $big = $this->voucher('active', '90000.00');
+
+        $admin = $this->staff('admin');
+        $this->acting($admin)->postJson("/api/vouchers/{$small->id}/check")->assertStatus(409);
+        $this->acting($admin)->postJson("/api/vouchers/{$used->id}/check")->assertStatus(409);
+        $this->acting($admin)->postJson('/api/vouchers/999999/check')->assertStatus(409);
+
+        foreach (['account_specialist', 'logistics'] as $role) {
+            $this->acting($this->staff($role))->postJson("/api/vouchers/{$big->id}/check")->assertForbidden();
+        }
+        $this->assertNull($big->fresh()->looked_at);
+        $this->assertTrue($this->list(role: 'logistics')->json('counts.flag.n') === 1 && $this->list(role: 'logistics')->json('can.check') === false);
+        $this->assertTrue($this->list()->json('can.check') && $this->list()->json('can.limit'));
     }
 
     public function test_only_ready_and_used_vouchers_are_listed_and_the_cards_add_up(): void

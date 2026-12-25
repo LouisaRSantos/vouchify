@@ -14,7 +14,7 @@ return [
             ['key' => 'dashboard', 'title' => 'Dashboard', 'hint' => 'The home page with counts and charts.', 'actions' => ['view'], 'extras' => []],
             ['key' => 'requests', 'title' => 'Requests', 'hint' => 'Add files a claim. Edit fixes a returned one.', 'actions' => ['view', 'add', 'edit'],
                 'extras' => ['endorse' => 'Endorse or return', 'approve' => 'Approve amounts', 'every' => 'See every customer', 'close' => 'Reject and reopen']],
-            ['key' => 'vouchers', 'title' => 'Vouchers', 'hint' => 'Codes are made by the system, so there is no Add.', 'actions' => ['view'], 'extras' => ['resend' => 'Resend email']],
+            ['key' => 'vouchers', 'title' => 'Vouchers', 'hint' => 'Codes are made by the system, so there is no Add.', 'actions' => ['view'], 'extras' => ['resend' => 'Resend email', 'check' => 'Mark flagged as checked']],
             ['key' => 'customers', 'title' => 'Customers', 'hint' => 'Edit maps BOS codes to a customer.', 'actions' => ['view', 'edit'], 'extras' => []],
             ['key' => 'ras', 'title' => 'RA records', 'hint' => 'Records come from the ERP. Edit links them to requests.', 'actions' => ['view', 'edit'], 'extras' => []],
         ]],

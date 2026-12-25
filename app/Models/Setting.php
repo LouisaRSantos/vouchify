@@ -24,6 +24,8 @@ class Setting extends Model
         // no voucher above this is approved, by a person or the system; and the most pieces one filed request may claim (QA-13)
         'max_voucher_amount' => '20000.00',
         'max_claim_pcs' => 3000,
+        // Vouchers, "Needs a look": a Ready voucher at or above this amount is flagged until an admin marks it as checked
+        'voucher_flag_amount' => '20000.00',
         'returned_reminder_days' => 14,
         // BOS check (docs/rules.md, BOS): the price-per-piece guard, and when waiting claims are rechecked
         'bos_price_check_on' => true,

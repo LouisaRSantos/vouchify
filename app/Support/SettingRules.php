@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cache;
  */
 class SettingRules
 {
-    public const KEYS = ['auto_approve_limit', 'max_voucher_amount', 'max_claim_pcs', 'bos_price_check_on', 'bos_max_price_per_pc', 'bos_recheck_times', 'bos_recheck_days', 'sheet_sync_on', 'invite_valid_days',
+    public const KEYS = ['auto_approve_limit', 'max_voucher_amount', 'voucher_flag_amount', 'max_claim_pcs', 'bos_price_check_on', 'bos_max_price_per_pc', 'bos_recheck_times', 'bos_recheck_days', 'sheet_sync_on', 'invite_valid_days',
         'reset_code_minutes', 'reset_code_tries', 'reset_resend_seconds', 'reset_codes_per_hour', 'notifications_poll_seconds', 'orders_sync_on', 'orders_sync_minutes', 'orders_history_months', 'orders_history_all', 'drs_sync_on', 'report_window_on', 'report_window_days', 'preview_on', 'preview_tester', 'preview_customer'];
 
     /** The whole-number settings: key => [lowest, highest]. */
@@ -31,7 +31,7 @@ class SettingRules
         return match ($key) {
             'bos_price_check_on', 'sheet_sync_on', 'orders_sync_on', 'orders_history_all', 'drs_sync_on', 'report_window_on', 'preview_on' => in_array(strtolower($text), ['on', 'off'], true) ? strtolower($text) === 'on' : null,
             'auto_approve_limit' => preg_match('/^\d{1,8}(\.\d{1,2})?$/', $text) ? bcadd($text, '0', 2) : null,
-            'max_voucher_amount' => preg_match('/^\d{1,8}(\.\d{1,2})?$/', $text) && bccomp($text, '0', 2) > 0 ? bcadd($text, '0', 2) : null,
+            'max_voucher_amount', 'voucher_flag_amount' => preg_match('/^\d{1,8}(\.\d{1,2})?$/', $text) && bccomp($text, '0', 2) > 0 ? bcadd($text, '0', 2) : null,
             'bos_max_price_per_pc' => preg_match('/^\d{1,6}(\.\d{1,2})?$/', $text) && bccomp($text, '0', 2) > 0 ? bcadd($text, '0', 2) : null,
             // an email, or empty (nobody); lower case, as customers.email is matched
             'preview_tester', 'preview_customer' => $text === '' || (strlen($text) <= 190 && filter_var($text, FILTER_VALIDATE_EMAIL)) ? mb_strtolower($text) : null,

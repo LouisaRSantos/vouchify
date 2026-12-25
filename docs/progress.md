@@ -541,6 +541,9 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
   Slower: "All" in either log 0.4 to 0.5 s, a search in Audit logs 0.3 s (all time: up to 3 s), a search in API logs 0.9 s. QA-15: sign-in is 0.34 s since
   QA-08; a screen shows its data in 0.45 to 1.1 s on the local one-request-at-a-time server (the first Dashboard after a start 2 s); measure again on
   staging. 815 tests pass, pint passes; of `tests/Qa` only qa10 (QA-20) still fails. Found on the way: QA-30.
+- [x] Needs a look on Vouchers (done 2026-12-25, user's OK on the plan and the mock; no slice number): a Ready voucher at or above `voucher_flag_amount` (default ₱20,000) shows under a coral fourth card, a banner and a chip, and an admin
+  (`vouchers.check`) marks it as checked (`POST /api/vouchers/{id}/check`, columns `looked_by`, `looked_at`). By amount only; `docs/rules.md`, Vouchers, and `docs/design.md`, Vouchers. `GET /api/vouchers` stays at 3 queries, the new route is 2.
+  Checked in the sandbox on phone and desktop. Left for the user: `RTV3573B228`'s code `SDQ285950` (₱285,950) is live in Shopify and now shows here as flagged; deactivating it was declined.
 - [x] QA fixes 10e (done 2026-12-24, user's OK; QA-31, QA-32): a value sent as a list in an address is ignored instead of a server error (`docs/rules.md`, Browser safety), and the
   customer's File a request page has its title in the phone's top bar. No route, query or migration added. 860 tests pass, pint passes; checked in the sandbox over HTTP and on every screen,
   phone and desktop. This closes the QA: left is only "Before launch" in `docs/qa-report.md`, section 9.
