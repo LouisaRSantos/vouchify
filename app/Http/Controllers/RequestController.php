@@ -123,6 +123,13 @@ class RequestController extends Controller
     }
 
     /**
+     * SQL on `gx`: a Google Form request still open on this delivery that a new claim would double (docs/pilot.md): the same
+     * customer's, or one an account specialist has passed. Binds [key, customer]. Asked only while the sheet switches are on.
+     */
+    private const ON_THE_FORM = "gx.source = 'import' and gx.sheet_code = ? and gx.stage in ('filed', 'endorsed', 'approved') and gx.deleted_at is null
+        and (gx.customer_id = ? or gx.stage <> 'filed')";
+
+    /**
      * Files one request, for staff and customers: one guarded INSERT ... SELECT, then its event. $holds is the SQL of `customer_dr`: the
      * key when the claim holds the delivery (QA-07). Returns the request; null when the delivery has a voucher or $from has no row;
      * `held` when the delivery is held or the customer has it already (their ticket when it is known without a read).
@@ -142,6 +149,14 @@ class RequestController extends Controller
     public static function insertRequest(array $d, int $customerId, string $holds, string $from, array $binds, array $actor, ?array $meta = null): ?array
     {
         $now = now()->toDateTimeString();
+        $form = SettingRules::sheetOpen() ? ' and not exists (select 1 from voucher_requests gx where '.self::ON_THE_FORM.')' : '';
+        $onForm = $form === '' ? [] : [$d['key'], $customerId];
+        // a customer never files a DR the RA app already started for them: they confirm that one (docs/rules.md, RA)
+        if ($actor[0] === 'customer') {
+            $form .= " and not exists (select 1 from voucher_requests rx where rx.customer_id = ? and rx.dr_no = ? and rx.source = 'ra'
+                and rx.stage = 'filed' and rx.ra_confirmed_at is null and rx.deleted_at is null)";
+            array_push($onForm, $customerId, $d['dr']);
+        }
         $insert = function (string $ticket, string $guard = '', array $guardBinds = []) use ($d, $customerId, $holds, $from, $binds, $now): ?array {
             $added = DB::affectingStatement(
                 "insert into voucher_requests (ticket_no, customer_id, dr_no, dr_key, customer_dr, shopify_order_name, dr_date, issue_type_id,
@@ -160,16 +175,16 @@ class RequestController extends Controller
         );
 
         try {
-            return DB::transaction(function () use ($insert, $log, $d) {
+            return DB::transaction(function () use ($insert, $log, $d, $form, $onForm) {
                 $row = $insert($d['ticket']);
-                if ($row && ! $log($row['id'], 'where not exists (select 1 from voucher_requests hx where hx.customer_dr = ? and hx.id <> ?)', [$d['key'], $row['id']])) {
+                if ($row && ! $log($row['id'], 'where not exists (select 1 from voucher_requests hx where hx.customer_dr = ? and hx.id <> ?)'.$form, [$d['key'], $row['id'], ...$onForm])) {
                     throw new DomainException('held'); // takes the insert back
                 }
 
                 return $row;
             }, 3); // tried again when MySQL picks it as a deadlock's victim
         } catch (DomainException) {
-            return ['held' => null];
+            return ['held' => null, 'form' => $form !== ''];
         } catch (UniqueConstraintViolationException $e) {
             if (! str_contains((string) $e->getPrevious()?->getMessage(), 'ticket_no')) {
                 return ['held' => null];
@@ -180,10 +195,10 @@ class RequestController extends Controller
         $second = "{$d['ticket']}-{$customerId}";
         try {
             $row = strlen($second) > 30 ? null : DB::transaction(fn () => $insert($second,
-                ' and not exists (select 1 from voucher_requests hx where hx.customer_dr = ?)
+                $form.' and not exists (select 1 from voucher_requests hx where hx.customer_dr = ?)
                   and not exists (select 1 from voucher_requests hx where hx.dr_key = ? and hx.customer_id = ?)
                   and not exists (select 1 from voucher_requests hx where hx.ticket_no = ? and hx.dr_key is null)',
-                [$d['key'], $d['key'], $customerId, $d['ticket']]), 3);
+                [...$onForm, $d['key'], $d['key'], $customerId, $d['ticket']]), 3);
         } catch (UniqueConstraintViolationException) {
             $row = null;
         }
@@ -226,6 +241,9 @@ class RequestController extends Controller
             return $this->refuse($by ? "This DR already has a voucher, see {$by}." : self::NO_SPECIALIST);
         }
         if (array_key_exists('held', $row)) {
+            if ($row['form'] ?? false) { // no ticket: reading it would be a 4th query
+                return $this->refuse('This delivery was already filed on the Google Form. Search Requests for its DR.');
+            }
             $by = $row['held'] ?? self::heldBy($clean['key'], $customer);
 
             return $this->refuse($by ? "Already filed, see {$by}." : 'Someone filed this delivery at the same moment. Try again.');
@@ -303,9 +321,9 @@ class RequestController extends Controller
         $need = VoucherRequest::needsYou($request->user(), 'r.');
         [$meSql, $meArgs] = $need ?? ['0 = 1', []];
         $rows = $base($q !== '')
-            ->groupBy('r.stage', 'r.auto_validated', DB::raw('r.endorsed_at is not null'), DB::raw("r.source = 'import'"))
+            ->groupBy('r.stage', 'r.auto_validated', DB::raw('r.endorsed_at is not null'), DB::raw("r.source = 'import' and r.sheet_state is null"))
             ->selectRaw(
-                "r.stage, r.auto_validated as auto, (r.endorsed_at is not null) as e, (r.source = 'import') as old, count(*) as n, "
+                "r.stage, r.auto_validated as auto, (r.endorsed_at is not null) as e, (r.source = 'import' and r.sheet_state is null) as old, count(*) as n, "
                 .($q === '' ? 'count(*) as hit, ' : "sum(case when {$match} then 1 else 0 end) as hit, ")
                 ."sum(case when {$meSql} then 1 else 0 end) as me, "
                 .($q === '' ? 'sum(case when '.$meSql.' then 1 else 0 end) as me_hit' : "sum(case when {$match} and {$meSql} then 1 else 0 end) as me_hit"),
@@ -325,7 +343,7 @@ class RequestController extends Controller
         $hits['logistics'] = (int) $tab->sum('hit');
         $counts['auto'] = (int) $rows->where('auto', 1)->sum('n');
         $hits['auto'] = (int) $rows->where('auto', 1)->sum('hit');
-        $stuck = $rows->where('stage', 'approved')->where('old', 0); // an imported one never gets a voucher here
+        $stuck = $rows->where('stage', 'approved')->where('old', 0); // one the old app approved never gets a voucher here
         $counts['stuck'] = (int) $stuck->sum('n');
         $hits['stuck'] = (int) $stuck->sum('hit');
         if ($need) { // someone who can neither endorse nor approve has no "Needs you": ?stage=me then lists All
@@ -360,7 +378,7 @@ class RequestController extends Controller
             ->when($stage === 'logistics', fn ($query) => $query->whereNotNull('r.endorsed_at')->whereIn('r.stage', self::TAB_LOGISTICS))
             ->when(isset(self::GROUPS[$stage]) && $stage !== 'logistics', fn ($query) => $query->whereIn('r.stage', self::GROUPS[$stage] ?: ['-']))
             ->when($stage === 'auto', fn ($query) => $query->where('r.auto_validated', true))
-            ->when($stage === 'stuck', fn ($query) => $query->where('r.stage', 'approved')->where('r.source', '!=', 'import'))
+            ->when($stage === 'stuck', fn ($query) => $query->where('r.stage', 'approved')->where(fn ($q) => $q->where('r.source', '!=', 'import')->orWhereNotNull('r.sheet_state')))
             ->when($stage === 'me' && $need, fn ($query) => $query->whereRaw($meSql, $meArgs)))
             ->forPage($page, self::PER_PAGE)
             ->select('r.id');

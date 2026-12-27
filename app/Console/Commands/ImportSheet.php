@@ -130,7 +130,7 @@ class ImportSheet extends Command
                     $add('pieces differ from BOS', $i, $r, "sheet {$pcs}, BOS {$bos[$d]['pcs']}");
                 }
                 $amt = $this->money($r['approved_amount'] ?? '');
-                if (stripos($r['approval_status'] ?? '', 'approved') !== false && $amt !== null && bccomp($amt, $bos[$d]['amount'], 2) !== 0) {
+                if (SheetImporter::approved($r['approval_status'] ?? '') && $amt !== null && bccomp($amt, $bos[$d]['amount'], 2) !== 0) {
                     $big = bccomp(ltrim(bcsub($amt, $bos[$d]['amount'], 2), '-'), '1', 2) > 0; // under 1 peso is rounding
                     $add($big ? 'approved amount differs from BOS by over 1 peso' : 'approved amount differs from BOS by 1 peso or less', $i, $r, "sheet {$amt}, BOS {$bos[$d]['amount']}");
                 }

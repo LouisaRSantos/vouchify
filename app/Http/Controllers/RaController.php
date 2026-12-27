@@ -31,7 +31,7 @@ class RaController extends Controller
 
         $base = fn () => DB::table('voucher_requests as r')
             ->leftJoin('customers as c', 'c.id', '=', 'r.customer_id') // left: the requests are read first (RequestController::index)
-            ->where('r.source', 'ra')
+            ->whereNotNull('r.ra_no') // every RA request, also one its customer changed (it is their claim by then)
             ->whereNull('r.deleted_at')
             ->when($own, fn ($b) => $b->where(VoucherRequest::mine($request->user()->id, 'r.')))
             ->when($q !== '', fn ($b) => $b->whereRaw(

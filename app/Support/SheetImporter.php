@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\IssueType;
 use App\Models\RequestEvent;
 use App\Models\SyncRun;
+use App\Models\VoucherRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -24,7 +25,7 @@ class SheetImporter
 
     private const CHUNK = 200;
 
-    /** @var array<string, object> ticket_no => id, row_hash, source, stage */
+    /** @var array<string, object> ticket_no => id, row_hash, source, stage, erp_status, sheet_code, sheet_state */
     private array $existing;
 
     /** @var array<string, int> */
@@ -49,6 +50,9 @@ class SheetImporter
     private array $voucherDiscounts = [];
 
     private array $voucherByRequest = [];
+
+    /** @var array<int, true> requests whose voucher here has no Shopify code yet (approved here, pilot) */
+    private array $unmade = [];
 
     private ?array $roles = null;
 
@@ -86,7 +90,7 @@ class SheetImporter
     private function load(): void
     {
         $this->counts = [];
-        $this->existing = DB::table('voucher_requests')->get(['id', 'ticket_no', 'row_hash', 'source', 'stage'])->keyBy('ticket_no')->all();
+        $this->existing = DB::table('voucher_requests')->get(['id', 'ticket_no', 'row_hash', 'source', 'stage', 'erp_status', 'sheet_code', 'sheet_state', 'sheet_edited'])->keyBy('ticket_no')->all();
         foreach (DB::table('customers')->get(['id', 'email', 'shopify_customer_id']) as $c) {
             $this->customers[strtolower($c->email)] = $c->id;
             if ($c->shopify_customer_id) {
@@ -104,6 +108,7 @@ class SheetImporter
             $this->voucherDrs[$v->dr_no] = $v->request_id;
             $v->shopify_discount_id && $this->voucherDiscounts[$v->shopify_discount_id] = $v->request_id;
             $this->voucherByRequest[$v->request_id] = $v->id;
+            $v->shopify_discount_id || $this->unmade[$v->request_id] = true;
         }
     }
 
@@ -129,8 +134,13 @@ class SheetImporter
 
             return;
         }
-        $hash = md5(json_encode(array_diff_key($r, array_flip(self::VOLATILE))));
+        $hash = self::hash($r);
         if ($old && $old->row_hash === $hash) {
+            // ponytail: one update a row, once, for the requests copied before the code was kept. No history: nothing changed.
+            if ($old->sheet_code === null && $code = self::code($r)) {
+                DB::table('voucher_requests')->where('id', $old->id)->update(['sheet_code' => $code]);
+                $this->count('codes kept');
+            }
             $this->count('unchanged');
 
             return;
@@ -160,11 +170,24 @@ class SheetImporter
         $drDate = $this->date($r['si_date'] ?? '') ?? $created->copy()->startOfDay();
         $amount = $this->money($r['approved_amount'] ?? '');
         $hasCode = ($r['discount_codeid'] ?? '') !== '' && ($r['voucher_code'] ?? '') !== '' && strlen($r['voucher_code']) <= 20;
-        $approved = stripos($r['approval_status'] ?? '', 'approved') !== false;
+        $approved = self::approved($r['approval_status'] ?? '');
 
         $stage = $this->stage($r, $approved);
-        if ($old?->stage === 'used' && $approved) {
-            $stage = 'used'; // the usage sync moved it; a sheet edit never takes it back
+        // The sheet never takes a request backwards (docs/rules.md, Old data import): a voucher and an approval stay, and
+        // only Logistics sending it back puts it at To verify again.
+        $vouchered = $old && in_array($old->stage, ['issued', 'used'], true);
+        $held = $old && match (true) {
+            $vouchered, in_array($old->stage, ['approved', 'covered'], true) => ! $approved,
+            $stage === 'filed' => $old->stage !== 'filed' && ! str_contains(strtolower($r['approval_status'] ?? ''), 'return'),
+            default => false,
+        };
+        // Vouchify moved it too and has not written it yet: Vouchify wins, unless the sheet brings an approval Vouchify lacks
+        $mine = $old?->sheet_state;
+        $sheetWins = $approved && ! $vouchered && ($old?->stage !== 'approved' || $hasCode);
+        $held = $held || ($mine === 'due' && ! $sheetWins);
+        $said = $stage;
+        if ($held || $vouchered) {
+            $stage = $old->stage;
         }
         $issue = $this->types[GoogleSheet::key($r['type_of_concern'] ?? '')] ?? null;
         $issue ?? $flags[] = 'issue_type';
@@ -188,11 +211,37 @@ class SheetImporter
             'notes' => ($r['concern_details'] ?? '') ?: null,
             'legacy_form_id' => substr($r['google_forms_id'] ?? '', 0, 100) ?: null,
             'row_hash' => $hash,
+            'sheet_code' => self::code($r),
             'updated_at' => $now,
         ];
 
         if ($old) {
             $id = $old->id;
+            if ($held) { // the sheet's move is refused, so what came with it is too
+                unset($data['stage'], $data['endorsed_by'], $data['endorsed_at'], $data['approved_by'], $data['approved_at'], $data['amount_approved'], $data['remarks']);
+            }
+            if ($old->sheet_edited) { // the account specialist's edit, not written to the sheet yet
+                if ($held) {
+                    unset($data['issue_type_id'], $data['shopify_order_name'], $data['dr_date'], $data['pcs_claimed']);
+                } else {
+                    $data['sheet_edited'] = false;
+                }
+            }
+            if ($vouchered) {
+                unset($data['stage']); // the usage sync may move it between the read and this write
+            }
+            if (in_array($old->stage, ['approved', 'issued', 'used'], true) && ($data['amount_approved'] ?? null) === null) {
+                unset($data['amount_approved']); // a blank cell never empties an approved amount
+            }
+            if ($mine !== null && $held) {
+                $data['sheet_state'] = 'due'; // write Vouchify's over it again
+            } elseif ($mine !== null && ($sheetWins || $stage !== $old->stage)) {
+                $data['sheet_state'] = null; // the old app moved it
+            }
+            // BOS's figure stays once BOS was asked; the sheet's approved amount only stands in before that
+            if ($old->erp_status !== 'pending' || ! ($approved && $amount)) {
+                unset($data['amount_computed']);
+            }
             DB::table('voucher_requests')->where('id', $id)->update($data);
         } else {
             $id = DB::table('voucher_requests')->insertGetId($data + [
@@ -204,7 +253,7 @@ class SheetImporter
         // A voucher only when the old system really made a Shopify code, and only one per code, per DR, per request.
         if ($approved && $hasCode) {
             $this->voucher($id, $customerId, $dr, $r, $amount, $now, $flags);
-            if (isset($this->voucherByRequest[$id]) && $stage === 'approved') {
+            if (isset($this->voucherByRequest[$id]) && ! isset($this->unmade[$id]) && $stage === 'approved') {
                 $stage = 'issued';
                 DB::table('voucher_requests')->where('id', $id)->update(['stage' => 'issued']);
             }
@@ -212,7 +261,11 @@ class SheetImporter
             $flags[] = 'approved_without_code';
         }
 
-        $note = $old ? 'Updated from the old sheet' : 'Imported from the old sheet'.($flags ? ' ('.implode(', ', $flags).')' : '');
+        $refused = $held && $said !== $stage;
+        if ($refused) {
+            $this->count('kept: the sheet disagreed');
+        }
+        $note = $old ? 'Updated from the old sheet'.($refused ? ' (it says '.VoucherRequest::STAGE_LABELS[$said].'; kept as '.VoucherRequest::STAGE_LABELS[$stage].')' : '') : 'Imported from the old sheet'.($flags ? ' ('.implode(', ', $flags).')' : '');
         RequestEvent::record($id, $old ? 'sheet_updated' : 'imported', 'system', null, $old?->stage, $stage, $note,
             $old ? ['flags' => $flags] : ['flags' => $flags, 'sheet' => $this->leftovers($r)]);
 
@@ -226,6 +279,26 @@ class SheetImporter
         }
     }
 
+    /** A row's fingerprint: every cell but the ones the old script rewrites all the time. */
+    public static function hash(array $r): string
+    {
+        return md5(json_encode(array_diff_key($r, array_flip(self::VOLATILE))));
+    }
+
+    /** The code the old app put in the row when it was filed; null when blank or too long to be one. */
+    private static function code(array $r): ?string
+    {
+        $code = $r['voucher_code'] ?? '';
+
+        return $code !== '' && strlen($code) <= 20 ? $code : null;
+    }
+
+    /** The cell must start with it: "Disapproved" holds the word too. */
+    public static function approved(string $status): bool
+    {
+        return str_starts_with(strtolower(trim($status)), 'approved');
+    }
+
     private function stage(array $r, bool $approved): string
     {
         $checker = strtolower($r['checker_status'] ?? '');
@@ -235,6 +308,7 @@ class SheetImporter
         }
 
         return match (true) {
+            str_contains($approval, 'disapprov') => 'rejected', // Logistics said no in the old app
             str_contains($checker, 'return') => 'returned',
             str_contains($approval, 'return') => 'filed', // sent back by Logistics: it is at the AS again
             $checker === 'endorse' => 'endorsed',
@@ -249,7 +323,14 @@ class SheetImporter
         $issued = $this->time($r['discount_created_at'] ?? '') ?? $this->time($r['approval_date'] ?? '') ?? $now;
 
         if ($vid = $this->voucherByRequest[$requestId] ?? null) {
-            DB::table('vouchers')->where('id', $vid)->update(['amount' => $amount ?? '0.00', 'updated_at' => $now]); // never its status
+            $set = $amount !== null ? ['amount' => $amount] : []; // never its status, unless it has no code yet:
+            if (isset($this->unmade[$requestId]) && ($this->voucherCodes[$code] ?? $requestId) === $requestId && ($this->voucherDiscounts[$gid] ?? $requestId) === $requestId) {
+                $set += ['code' => $code, 'shopify_discount_id' => substr($gid, 0, 64), 'status' => 'active', 'issued_at' => $issued, 'error' => null]; // then the old app's is it
+                unset($this->unmade[$requestId]);
+            }
+            if ($set) {
+                DB::table('vouchers')->where('id', $vid)->update($set + ['updated_at' => $now]);
+            }
 
             return;
         }

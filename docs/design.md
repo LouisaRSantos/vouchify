@@ -144,7 +144,9 @@ prototype, until the slice that needs them:
   and a dock fixed at the bottom (Back from step 2, then Next, "Send request" or "Send again" on step 3) while the phone bar steps aside (`wizard`
   in `shell.js`). Next checks the step first (the prototype's messages) and an error on Send goes back to its step. **Fix and resend**
   (`/my-requests/{id}/fix`, the request screen's "Fix and resend" button): "What to fix" (the remarks, `.say2`) on top, the form filled, Proof
-  optional with "(optional, N files already sent)". The phone egg is **File** for a customer who may file (`me.file`); desktop has no nav entry
+  optional with "(optional, N files already sent)". **Check and confirm** (`/my-requests/{id}/confirm`, pilot part 7) is the same form for an
+  RA request: DR and date read-only, proof optional until the order number or pieces change. The filing form shows a green note with that
+  button under "Filing as" once the typed DR is such a request, and Next or Send goes there. The phone egg is **File** for a customer who may file (`me.file`); desktop has no nav entry
   (the prototype's customer nav): Home's hero and the Requests header carry **File a request**. The staff form keeps one scrolling form on a phone.
   **Which delivery?** (slice 34d, user's OK 2026-12-23, not in the prototype): under Order reference, once the order's DRs are known, one
   full-width block per DR in the issue type's `.seg` style (one column, left aligned): the DR in bold, "Received Dec 18, 2026" or "Date not in BOS
@@ -195,14 +197,15 @@ still opens `/requests/{id}` as a page, which is also what other roles get. The 
 **Resend email (slice 18b).** An issued request with a live code shows, for people with `vouchers.resend`, a block under the panel text: "Customer didn’t get it?", the customer's email and an outline **Resend email** button. After a click it says "Queued. The email goes out within a minute." and the button stays off; the History line reads "<name> sent the voucher email again". The server decides when the button shows (`resend` in `actions`).
 
 **The side panel (review actions, slice 6c).** What the person may do comes from `actions` in the request JSON (the server decides; no role names).
-Account specialist: "Verify this request" with one **Endorse to Logistics** button, then "Something wrong?": an optional ready-made reason that fills
-the remarks, the remarks (required) and **Return to customer**. Logistics: "Approve the voucher" with the amount (BOS amount prefilled, editable) and
-**Approve ₱X voucher** (an unusual amount opens the browser's own "Approve it anyway?" question, QA-13), then "Doesn't match?" with remarks and **Return to account specialist**. The endorser sees "You endorsed this one, so someone
+Account specialist: "Verify this request" with one **Endorse to Logistics** button, then "Something wrong?": a reason (required: Duplicate SI Number
+or Incorrect Attachments), an optional note for the customer and **Return to customer**. Between the two, **Edit details** opens a form in the
+panel (type of concern, order reference, delivery date, pieces; **Save changes** and **Cancel**), which hides the other buttons while open. On an RA request still filed, an outline **Ask for a photo** (pilot part 8) under Approve; after a click it says "Asked. We email them within a minute." and stays off. A customer who was asked sees **Add a photo** (then "Add another photo"), which opens the file picker; photos are shrunk in the browser as when filing (`photo.js`). Logistics: "Approve the voucher" with the amount (BOS amount prefilled, editable) and
+**Approve ₱X voucher** (an unusual amount opens the browser's own "Approve it anyway?" question, QA-13), then "Doesn't match?" with remarks and **Return to account specialist**, then "Not to be paid?" with a reason and **Disapprove**. The endorser sees "You endorsed this one, so someone
 else in Logistics must approve it". No tick boxes and no "Check the DR" box (a page never calls BOS; the check already ran). After an action the
 screen reads again, the progress eggs move on from where they were, and the list and the Dashboard behind it reload. A refused action's message is
 under the panel and scrolls into view. An approved request whose voucher could not be made shows a red "No voucher yet" note (`.say2`) with the reason above the
 proof, and an admin gets "Close this request" (QA-18). An imported request that is
-still open has no buttons (QA-09): "From the old sheet / View only here. Its status follows the sheet." A returned or sent-back
+still open while the sheet switches are off has no buttons (QA-09): "From the old sheet / View only here. Its status follows the sheet." A returned or sent-back
 request shows its remarks in a note above the details.
 
 **Fix, reject, reopen (slice 6d).** A returned request's panel says "Fix and send again" with a **Fix and resend** button that opens

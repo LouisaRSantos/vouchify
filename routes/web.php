@@ -115,6 +115,9 @@ Route::middleware(['auth:customer', 'active', 'no-store'])->group(function () {
     Route::middleware('can:requests.edit')->group(function () {
         Route::view('/my-requests/{id}/fix', 'file', ['mine' => true, 'fix' => true])->whereNumber('id')->name('my.fix');
         Route::post('/api/my/requests/{id}/fix', [MyFileController::class, 'fix'])->whereNumber('id')->middleware('throttle:10,1,my-file');
+        // the same form for a request the RA app started: the customer checks it once
+        Route::view('/my-requests/{id}/confirm', 'file', ['mine' => true, 'fix' => true, 'confirm' => true])->whereNumber('id')->name('my.confirm');
+        Route::post('/api/my/requests/{id}/confirm', [MyFileController::class, 'confirm'])->whereNumber('id')->middleware('throttle:10,1,my-file');
         Route::delete('/api/my/requests/{id}/photos/{photo}', [RequestPhotoController::class, 'destroy'])->whereNumber(['id', 'photo'])->middleware('throttle:30,1,my-photo'); // slice 4d-3
     });
 });
@@ -266,6 +269,8 @@ Route::middleware(['auth', 'active', 'no-store'])->group(function () {
         // The review actions; each action checks its own permission (requests.endorse, requests.approve or requests.close)
         Route::get('/api/requests/reasons', [RequestReviewController::class, 'reasons']);
         Route::post('/api/requests/{id}/review', [RequestReviewController::class, 'store'])->whereNumber('id');
+        Route::post('/api/requests/{id}/ask-photo', [RequestReviewController::class, 'askPhoto'])->whereNumber('id');
+        Route::post('/api/requests/{id}/edit', [RequestReviewController::class, 'edit'])->whereNumber('id');
         Route::post('/api/requests/{id}/cover', [RequestReviewController::class, 'cover'])->whereNumber('id'); // slice 10b
         Route::get('/api/staff/home', StaffHomeController::class); // the staff Home's "Up next" card (slice 25b)
         Route::post('/api/requests/{id}/resend', [RequestResendController::class, 'store'])->whereNumber('id')->middleware('can:vouchers.resend'); // slice 18b

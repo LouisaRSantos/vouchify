@@ -136,11 +136,11 @@ class SyncSheetRequestsTest extends TestCase
         $this->artisan('vouchify:set-setting', ['key' => 'sheet_sync_on', 'value' => 'maybe'])->assertFailed();
     }
 
-    public function test_it_is_scheduled_every_fifteen_minutes(): void
+    public function test_it_is_scheduled_every_five_minutes(): void
     {
         $event = collect(app(Schedule::class)->events())->first(fn ($e) => $e->description === 'sync-sheet-requests');
 
-        $this->assertSame('*/15 * * * *', $event->expression);
+        $this->assertSame('*/5 * * * *', $event->expression);
     }
 
     private function fakeKey(): string

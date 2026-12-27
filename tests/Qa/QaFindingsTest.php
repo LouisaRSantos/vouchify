@@ -240,7 +240,7 @@ class QaFindingsTest extends TestCase
         $c = $this->customer();
         $ra = $this->request(['source' => 'ra', 'customer_dr' => null, 'customer_id' => $c->id, 'account_specialist_id' => $as->id, 'pcs_claimed' => 6]);
 
-        $this->actingStaff($as)->postJson("/api/requests/{$ra->id}/review", ['action' => 'return', 'remarks' => 'x']);
+        $this->actingStaff($as)->postJson("/api/requests/{$ra->id}/review", ['action' => 'return', 'reason' => 'attachment', 'remarks' => 'x']);
         $this->actingCustomer($c)->postJson("/api/my/requests/{$ra->id}/fix", $this->filing(['pcs_claimed' => 60, 'account_specialist_id' => $as->id]));
 
         $this->assertSame(6, $ra->fresh()->pcs_claimed, 'The customer changed an RA request from 6 to 60 pcs.');

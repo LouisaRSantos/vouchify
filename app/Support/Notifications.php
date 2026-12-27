@@ -23,7 +23,7 @@ class Notifications
     private const KEEP_IDS = 50;
 
     /** What a customer hears (slice 35). `approved` is left out: `code_created` follows it, and only then is there a code to crack. */
-    private const CUSTOMER = ['filed', 'returned', 'endorsed', 'code_created', 'code_used', 'rejected', 'covered'];
+    private const CUSTOMER = ['filed', 'returned', 'endorsed', 'code_created', 'code_used', 'rejected', 'covered', 'photo_asked'];
 
     /**
      * The event actions this person hears, or [] when they have no bell. By permission, never by role name:
@@ -175,6 +175,9 @@ class Notifications
             'code_used' => $open('', 'bag', ($meta['order'] ?? $e->used_order_name) ? 'Voucher used on order '.($meta['order'] ?? $e->used_order_name) : 'Voucher used',
                 $peso($meta['amount'] ?? $e->amount).', '.($meta['code'] ?? $e->code)),
             'rejected' => $open('w', 'reasons', "{$t} was closed", $e->note ?: 'Open it to see why.'),
+            'photo_asked' => $e->stage === 'filed'
+                ? $open('w', 'reasons', "{$t} needs a photo", 'Open it to add one.')
+                : $open('', 'reasons', "We asked for a photo on {$t}", 'It has moved on since.'),
             default => $open('', 'reasons', "{$t} was closed", 'Another request covers this delivery.'), // covered
         };
     }

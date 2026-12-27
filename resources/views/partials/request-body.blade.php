@@ -58,13 +58,17 @@
                             <p x-text="raNote?.text"></p>
                         </div>
 
+                        <div class="say2" x-show="r?.same_dr" x-cloak>
+                            <b>Another request has this DR</b>
+                            <p>See <a href="#" @click.prevent="go(r.same_dr.id)" x-text="r?.same_dr?.ticket"></a> and check it is not the same claim twice. One delivery gets one voucher.</p>
+                        </div>
                         <div class="say2" x-show="r?.covered_by" x-cloak>
                             <b>Covered</b>
                             <p>One delivery gets one voucher. This request is covered by <a href="#" @click.prevent="go(r.covered_by.id)" x-text="r?.covered_by?.ticket"></a>.</p>
                         </div>
                         <div class="say2" x-show="r?.other" x-cloak>
                             <b x-text="r?.other?.source === 'ra' ? 'The RA app also filed this DR' : 'The customer also filed this DR'"></b>
-                            <p><a href="#" @click.prevent="go(r.other.id)" x-text="r?.other?.ticket"></a>, <span x-text="r?.other ? r.other.pcs + (r.other.pcs === 1 ? ' pc' : ' pcs') + ', ' + r.other.status : ''"></span>. One delivery gets one voucher.</p>
+                            <p><a href="#" @click.prevent="go(r.other.id)" x-text="r?.other?.ticket"></a>, <span x-text="r?.other ? r.other.pcs + (r.other.pcs === 1 ? ' pc' : ' pcs') + ', ' + r.other.status : ''"></span>. One delivery gets one voucher. <span x-show="r?.other?.other_customer">The two are under different customer emails: check which one is right.</span></p>
                         </div>
 
                         <div class="evi">
@@ -154,13 +158,37 @@
                         <p x-text="panel.text"></p>
 
                         {{-- Account specialist: endorse it, or return it with remarks. Logistics: approve with an amount, or send it back with remarks. --}}
+                        {{-- a customer: the proof their account specialist asked for --}}
+                        <input type="file" x-ref="photo" accept="image/*,application/pdf" multiple hidden @change="addPhotos($event.target)">
+                        <template x-if="can('photo')">
+                            <button type="button" class="btn" :disabled="busy" @click="$refs.photo.click()"
+                                x-text="busy ? 'Sending…' : photos?.length ? 'Add another photo' : 'Add a photo'"></button>
+                        </template>
+                        <template x-if="can('confirm')">
+                            <a class="btn" :href="'/my-requests/' + r.id + '/confirm'">Check and confirm</a>
+                        </template>
                         <template x-if="can('fix')">
                             <a class="btn" :href="(mine ? '/my-requests/' : '/requests/') + r.id + '/fix'">Fix and resend</a>
                         </template>
                         <template x-if="can('reopen')">
                             <button class="btn" type="button" :disabled="busy" @click="act('reopen')">Reopen request</button>
                         </template>
-                        <template x-if="can('endorse')">
+                        <template x-if="can('edit') && edit">
+                            <form class="stack" @submit.prevent="act('edit')">
+                                <h3>Edit details</h3>
+                                <label for="ed-type">Type of concern
+                                    <select id="ed-type" x-model="edit.issue_type_id">
+                                        <template x-for="o in r.issue_options" :key="o.id"><option :value="o.id" :selected="o.id == edit.issue_type_id" x-text="o.name"></option></template>
+                                    </select>
+                                </label>
+                                <label for="ed-order">Order reference<input id="ed-order" type="text" autocomplete="off" x-model="edit.order_reference"></label>
+                                <label for="ed-date">Delivery date<input id="ed-date" type="date" x-model="edit.dr_date"></label>
+                                <label for="ed-pcs">Pieces<input id="ed-pcs" type="number" inputmode="numeric" min="1" x-model="edit.pcs_claimed"></label>
+                                <button class="btn" :disabled="busy">Save changes</button>
+                                <button class="btn alt" type="button" @click="edit = null">Cancel</button>
+                            </form>
+                        </template>
+                        <template x-if="can('endorse') && !edit">
                             <button class="btn" type="button" data-tour="endorse" :disabled="busy" @click="act('endorse')">Endorse to Logistics</button>
                         </template>
                         <template x-if="can('approve')">
@@ -169,24 +197,44 @@
                                 <button class="btn" type="button" data-tour="approve-btn" :disabled="busy || !amountOk" @click="act('approve')" x-text="amountOk ? 'Approve ' + peso(amount) + ' voucher' : 'Enter the amount to approve'"></button>
                             </div>
                         </template>
-                        <template x-if="can('return') || can('send_back')">
+                        <template x-if="can('edit') && !edit">
+                            <button class="btn alt" type="button" @click="startEdit()">Edit details</button>
+                        </template>
+                        <template x-if="can('ask_photo')">
+                            <button class="btn alt" type="button" :disabled="busy || asked" @click="askPhoto()" x-text="asked ? 'Asked. We email them within a minute.' : 'Ask for a photo'"></button>
+                        </template>
+                        <template x-if="can('return') && !edit">
                             <div class="stack" data-tour="return">
-                                <h3 x-text="can('return') ? 'Something wrong?' : 'Doesn’t match?'"></h3>
+                                <h3>Something wrong?</h3>
+                                <label for="rv-because">Reason
+                                    <select id="rv-because" x-model="why">
+                                        <option value="">Pick one</option>
+                                        <option value="duplicate">Duplicate SI Number</option>
+                                        <option value="attachment">Incorrect Attachments</option>
+                                    </select>
+                                </label>
+                                <label for="rv-note">Note for the customer (optional)<textarea id="rv-note" rows="3" maxlength="1000" x-model="remarks"></textarea></label>
+                                <button class="btn alt" type="button" :disabled="busy || !why" @click="act('return')">Return to customer</button>
+                            </div>
+                        </template>
+                        <template x-if="can('send_back')">
+                            <div class="stack" data-tour="return">
+                                <h3>Doesn’t match?</h3>
                                 <label for="rv-why" x-show="reasons.length">Reason
                                     <select id="rv-why" x-model="reason" @change="remarks = reason">
                                         <option value="">Pick one or write your own</option>
                                         <template x-for="w in reasons" :key="w"><option :value="w" x-text="w"></option></template>
                                     </select>
                                 </label>
-                                <label for="rv-rem"><span x-text="can('return') ? 'What the customer needs to fix' : 'Remarks for the account specialist'"></span><textarea id="rv-rem" rows="3" maxlength="1000" x-model="remarks"></textarea></label>
-                                <button class="btn alt" type="button" :disabled="busy || !remarks.trim()" @click="act(can('return') ? 'return' : 'send_back')" x-text="can('return') ? 'Return to customer' : 'Return to account specialist'"></button>
+                                <label for="rv-rem">Remarks for the account specialist<textarea id="rv-rem" rows="3" maxlength="1000" x-model="remarks"></textarea></label>
+                                <button class="btn alt" type="button" :disabled="busy || !remarks.trim()" @click="act('send_back')">Return to account specialist</button>
                             </div>
                         </template>
                         <template x-if="can('reject')">
                             <div class="stack">
-                                <h3>Close this request</h3>
-                                <label for="rv-close">Why is it being closed?<textarea id="rv-close" rows="3" maxlength="1000" x-model="closeWhy"></textarea></label>
-                                <button class="btn alt" type="button" :disabled="busy || !closeWhy.trim()" @click="act('reject')">Reject request</button>
+                                <h3 x-text="r?.stage === 'endorsed' ? 'Not to be paid?' : 'Close this request'"></h3>
+                                <label for="rv-close"><span x-text="r?.stage === 'endorsed' ? 'Why is it disapproved?' : 'Why is it being closed?'"></span><textarea id="rv-close" rows="3" maxlength="1000" x-model="closeWhy"></textarea></label>
+                                <button class="btn alt" type="button" :disabled="busy || !closeWhy.trim()" @click="act('reject')" x-text="r?.stage === 'endorsed' ? 'Disapprove' : 'Reject request'"></button>
                             </div>
                         </template>
                         <template x-if="can('cover')">

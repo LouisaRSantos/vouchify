@@ -30,7 +30,7 @@ class SettingsController extends Controller
         ['usage', 'Sync voucher usage', 'Every hour', ['shopify_usage'], null],
         ['customers', 'Refresh Shopify customers', 'Every night, 2:00 AM', ['shopify_customers'], null],
         ['items', 'Sync items from BOS', 'Every night, 2:30 AM', ['items'], null],
-        ['sheet', 'Copy old sheet rows', 'Every 15 minutes', ['sheet_import'], 'sheet_sync_on'],
+        ['sheet', 'Copy old sheet rows', 'Every 5 minutes', ['sheet_import', 'sheet_write'], 'sheet_sync_on'],
         ['orders', 'Sync Shopify orders', null, ['shopify_orders'], 'orders_sync_on'], // when: from `orders_sync_minutes` (slice 34a-2)
         ['drs', 'Find order deliveries in BOS', 'Every hour', ['order_drs'], 'drs_sync_on'], // slice 34c
     ];

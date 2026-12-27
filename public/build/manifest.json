@@ -11,6 +11,10 @@
     "file": "assets/module.esm-Ca-x0QIu.js",
     "name": "module.esm"
   },
+  "_photo-CFNifimX.js": {
+    "file": "assets/photo-CFNifimX.js",
+    "name": "photo"
+  },
   "_preload-helper-I4rgV-VL.js": {
     "file": "assets/preload-helper-I4rgV-VL.js",
     "name": "preload-helper"
@@ -91,7 +95,7 @@
     ]
   },
   "resources/css/file.css": {
-    "file": "assets/file-JpRaVEdS.css",
+    "file": "assets/file-BI9WE5_T.css",
     "src": "resources/css/file.css",
     "isEntry": true,
     "name": "file",
@@ -318,13 +322,14 @@
     "isDynamicEntry": true
   },
   "resources/js/file.js": {
-    "file": "assets/file-DCV9cCk4.js",
+    "file": "assets/file-D6mZU_45.js",
     "name": "file",
     "src": "resources/js/file.js",
     "isEntry": true,
     "imports": [
       "_module.esm-Ca-x0QIu.js",
-      "_http-WjhtQppw.js"
+      "_http-WjhtQppw.js",
+      "_photo-CFNifimX.js"
     ]
   },
   "resources/js/items.js": {
@@ -410,13 +415,14 @@
     ]
   },
   "resources/js/request.js": {
-    "file": "assets/request-B0QKJ6TN.js",
+    "file": "assets/request-Cnywtul0.js",
     "name": "request",
     "src": "resources/js/request.js",
     "isEntry": true,
     "imports": [
       "_module.esm-Ca-x0QIu.js",
       "_http-WjhtQppw.js",
+      "_photo-CFNifimX.js",
       "_pulse-D8p_iIiP.js"
     ]
   },
@@ -456,7 +462,7 @@
     ]
   },
   "resources/js/settings.js": {
-    "file": "assets/settings-BD9lo4im.js",
+    "file": "assets/settings-B5iWfTXa.js",
     "name": "settings",
     "src": "resources/js/settings.js",
     "isEntry": true,

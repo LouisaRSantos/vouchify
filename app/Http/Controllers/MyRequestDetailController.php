@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
 use App\Models\IssueType;
 use App\Models\VoucherRequest;
 use App\Support\Preview;
@@ -30,6 +31,8 @@ class MyRequestDetailController extends Controller
     private const EVENTS = [
         'filed' => ['You', 'We', 'filed this request', 'started this request for you', false],
         'fixed' => ['You', 'We', 'fixed this request and sent it again', 'fixed this request and sent it again', false],
+        'confirmed' => ['You', 'You', 'checked and confirmed this request', 'checked and confirmed this request', false],
+        'photo_asked' => ['Your account specialist', 'Your account specialist', 'asked you for a photo', 'asked you for a photo', false],
         'returned' => ['Your account specialist', 'Your account specialist', 'returned this for a fix', 'returned this for a fix', true],
         'endorsed' => ['Your account specialist', 'Your account specialist', 'checked this and sent it to Logistics', 'checked this and sent it to Logistics', false],
         'approved' => ['We', 'We', 'approved this', 'approved this', false],
@@ -67,7 +70,8 @@ class MyRequestDetailController extends Controller
             ->where('r.id', $id)
             ->selectRaw(
                 "r.id, r.ticket_no, r.stage, r.source, r.dr_no, r.shopify_order_name, r.dr_date, r.issue_type_id, r.pcs_claimed, r.notes, r.remarks,
-                 r.amount_approved, r.account_specialist_id, r.created_at, r.endorsed_at, r.approved_by, r.approved_at, s.name as specialist, v.used_order_name, v.used_at,
+                 r.amount_approved, r.account_specialist_id, r.created_at, r.endorsed_at, r.approved_by, r.approved_at, r.ra_confirmed_at,
+                 exists (select 1 from request_events pa where pa.request_id = r.id and pa.action = 'photo_asked') as asked, s.name as specialist, v.used_order_name, v.used_at,
                  (select min(id) {$near} and id > r.id) as newer, (select max(id) {$near} and id < r.id) as older,
                  (select count(*) {$near} and id >= r.id) as pos, (select count(*) {$near}) as total",
                 [$me, $me, $me, $me],
@@ -107,9 +111,20 @@ class MyRequestDetailController extends Controller
             // what the Fix form fills from (slice 33): the ids of the picked issue type and account specialist
             'issue_id' => $r->issue_type_id,
             'specialist_id' => $r->account_specialist_id,
-            'actions' => ! $preview && $r->stage === 'returned' && $r->source !== 'ra' && $request->user()->hasPermission('requests.edit') ? ['fix'] : [], // never as the previewed customer
+            // never as the previewed customer
+            'actions' => $preview ? [] : $this->actions($request->user(), $r),
             'filed_at' => $r->created_at ? Carbon::parse($r->created_at)->toIso8601String() : null,
         ], 'nav' => ['newer' => $r->newer, 'older' => $r->older, 'pos' => (int) $r->pos, 'total' => (int) $r->total]]);
+    }
+
+    /** What the customer may do on their own request now (the routes check it again). @return list<string> */
+    private function actions(Customer $me, object $r): array
+    {
+        return array_keys(array_filter([
+            'fix' => $r->stage === 'returned' && $r->source !== 'ra' && $me->hasPermission('requests.edit'),
+            'confirm' => $r->stage === 'filed' && $r->source === 'ra' && $r->ra_confirmed_at === null && $me->hasPermission('requests.edit'),
+            'photo' => $r->stage === 'filed' && $r->asked && $me->hasPermission('requests.add'), // the upload's own permission
+        ]));
     }
 
     /** The events a customer may see, oldest first. A request that is not theirs gives an empty list (show says 404). */

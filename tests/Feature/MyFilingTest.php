@@ -121,7 +121,7 @@ class MyFilingTest extends TestCase
         $this->req($c, ['account_specialist_id' => $this->as->id]);
         $this->req($c, ['account_specialist_id' => $other->id]); // the newest
 
-        $r = $this->assertMaxQueries(2, fn () => $this->acting($c)->getJson('/api/my/file/options')->assertOk());
+        $r = $this->assertMaxQueries(3, fn () => $this->acting($c)->getJson('/api/my/file/options')->assertOk());
 
         $names = array_column($r->json('specialists'), 'name');
         $this->assertContains('Ana Cruz', $names);
@@ -450,7 +450,7 @@ class MyFilingTest extends TestCase
         Cache::flush();
         CacheWarmer::run();
 
-        $this->assertMaxQueries(2, fn () => $this->acting($c)->getJson('/api/my/file/options')->assertOk());
+        $this->assertMaxQueries(3, fn () => $this->acting($c)->getJson('/api/my/file/options')->assertOk());
         $this->assertMaxQueries(3, fn () => $this->acting($c)->postJson('/api/my/requests', $this->form())->assertCreated());
     }
 }

@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\IssueType;
 use App\Models\RequestEvent;
 use App\Models\ReturnReason;
 use App\Models\User;
 use App\Models\VoucherRequest;
 use App\Support\Peso;
 use App\Support\SettingRules;
+use App\Support\SheetWriter;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,10 +18,11 @@ use Illuminate\Validation\Rule;
 
 /**
  * The review actions on a request (docs/rules.md, Requests): the account specialist endorses it to Logistics or
- * returns it to the customer; Logistics approves it with an amount or sends it back to the account specialist; an
- * admin rejects a request (before its voucher exists) or reopens a rejected one.
+ * returns it to the customer (a duplicate DR or a wrong attachment, nothing else); Logistics approves it with an amount,
+ * sends it back to the account specialist or disapproves it; an admin rejects a request (before its voucher exists) or
+ * reopens a rejected one.
  *
- * POST /api/requests/{id}/review {action, from?, remarks?, amount?}: 3 queries (auth, one guarded update, the event). The update
+ * POST /api/requests/{id}/review {action, from?, reason?, remarks?, amount?}: 3 queries (auth, one guarded update, the event). The update
  * names the stage the action starts from, who may see the request, and that the approver is not the endorser, so two
  * people clicking at once cannot both win. When it changes nothing, one read says why (404, 409 or 403): 3 queries as well.
  * Approve also needs the delivery to have no other request's voucher (QA-05), by the voucher's DR or its code (a customer claim's
@@ -46,12 +49,24 @@ class RequestReviewController extends Controller
         'reopen' => ['requests.close', ['rejected'], 'filed', 'reopened'],
     ];
 
+    /** The only reasons a claim is returned to the customer for, in the old app's words (docs/rules.md, Review actions). */
+    public const RETURN_REASONS = ['duplicate' => SheetWriter::DUPLICATE, 'attachment' => 'Incorrect Attachments'];
+
+    public const NOT_LOGISTICS = 'Only Logistics decides an endorsed claim.';
+
+    /** What the account specialist may correct on a claim still waiting for them (docs/rules.md, Review actions). */
+    private const EDITABLE = ['issue_type_id', 'order_reference', 'dr_date', 'pcs_claimed'];
+
     /** The customer never filed an RA request, so it is never sent to them to fix, and nobody rewrites it (QA-06). */
     public const RA_NOT_RETURNED = 'An RA request is not returned to the customer. Approve it, or ask an admin to reject it.';
 
     public const RA_NOT_YOURS = 'An RA request is approved by its account specialist or an admin.';
 
-    /** The old sheet says where an imported request stands: nothing here moves, fixes or adds to it; only its voucher email is resent (QA-09). */
+    /**
+     * A request from the old sheet (the Google Form) is view only while the sheet switches are off (QA-09). While they are on
+     * (SettingRules::sheetOpen) it is reviewed here like any other, and each action marks it to be written back (docs/pilot.md).
+     * It is never fixed or added to here; only its voucher email is resent.
+     */
     public const IMPORT_VIEW_ONLY = 'This request came from the old sheet, so it is view only here.';
 
     /** A voucher `vx` of another request for this request's delivery. The update reads only `vouchers` (MySQL refuses its own table there). */
@@ -69,11 +84,14 @@ class RequestReviewController extends Controller
         $data = $request->validate([
             'action' => ['required', Rule::in(array_keys(self::ACTIONS))],
             'from' => ['nullable', 'string'],
-            'remarks' => ['required_if:action,return,send_back,reject', 'nullable', 'string', 'max:1000'],
+            'reason' => ['required_if:action,return', 'nullable', Rule::in(array_keys(self::RETURN_REASONS))],
+            'remarks' => ['required_if:action,send_back,reject', 'nullable', 'string', 'max:1000'],
             'amount' => ['required_if:action,approve', 'nullable', 'decimal:0,2', 'gt:0', 'lt:10000000000'],
             'confirmed' => 'boolean',
         ], [
             'remarks.required_if' => 'Write the reason.',
+            'reason.required_if' => 'Pick why it is returned.',
+            'reason.in' => 'Pick why it is returned.',
             'remarks.max' => 'Keep the remarks to 1000 characters or fewer.',
             'amount.required_if' => 'Enter the voucher amount.',
             'amount.decimal' => 'Enter the amount in pesos, with up to 2 decimals.',
@@ -83,10 +101,11 @@ class RequestReviewController extends Controller
 
         $action = $data['action'];
         [$permission, $froms, $to, $event] = self::ACTIONS[$action];
-        abort_unless($user->hasPermission($permission), 403);
-
         // an action with several starting stages (reject) says which one the screen is looking at
         $from = $data['from'] ?? $froms[0];
+        // disapproving an endorsed claim is Logistics' own; every other reject needs `requests.close`
+        abort_unless($user->hasPermission($permission) || ($action === 'reject' && $from === 'endorsed' && $user->approvesClaims()), 403);
+        abort_if(in_array($action, ['approve', 'send_back'], true) && $from === 'endorsed' && ! $user->approvesClaims(), 403, self::NOT_LOGISTICS);
         if (! in_array($from, $froms, true)) {
             return response()->json(['message' => 'That request cannot be moved from there.', 'errors' => ['from' => ['That request cannot be moved from there.']]], 422);
         }
@@ -104,6 +123,9 @@ class RequestReviewController extends Controller
         }
 
         $remarks = isset($data['remarks']) ? trim($data['remarks']) : null;
+        if ($action === 'return') { // the reason, then the note when there is one
+            $remarks = self::RETURN_REASONS[$data['reason']].($remarks ? ": {$remarks}" : '');
+        }
         $changes = match ($action) {
             // the specialist confirms the delivery is this customer's, so the claim holds it from here (QA-07); the unique index lets one through
             'endorse' => ['endorsed_by' => $user->id, 'endorsed_at' => now(), 'remarks' => null, 'customer_dr' => DB::raw('coalesce(customer_dr, dr_key)')],
@@ -114,12 +136,14 @@ class RequestReviewController extends Controller
             'approve' => ['approved_by' => $user->id, 'approved_at' => now(), 'amount_approved' => $amount, 'remarks' => null],
             default => ['remarks' => $remarks],
         };
+        $changes['sheet_state'] = DB::raw("case when source = 'import' then 'due' else sheet_state end"); // to be written back
 
+        $open = SettingRules::sheetOpen();
         try {
-            $moved = DB::transaction(function () use ($id, $user, $action, $from, $to, $event, $changes, $remarks, $amount, $asked) {
+            $moved = DB::transaction(function () use ($id, $user, $action, $from, $to, $event, $changes, $remarks, $amount, $asked, $open) {
                 $done = VoucherRequest::whereKey($id)
                     ->where('stage', $from)
-                    ->where('source', '!=', 'import') // view only (QA-09)
+                    ->when(! $open, fn ($q) => $q->where('source', '!=', 'import')) // view only (QA-09)
                     ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
                     ->when(in_array($action, ['endorse', 'return'], true), fn ($q) => $q->where('source', '!=', 'ra'))
                     ->when($action === 'approve' && $from === 'filed', fn ($q) => $q->whereRaw($user->hasPermission('requests.endorse') ? "source = 'ra'" : '0 = 1'))
@@ -156,6 +180,75 @@ class RequestReviewController extends Controller
             'amount_approved' => $changes['amount_approved'] ?? null,
             'remarks' => $changes['remarks'],
         ]]);
+    }
+
+    /**
+     * POST /api/requests/{id}/edit {issue_type_id, order_reference, dr_date, pcs_claimed}: the account specialist corrects a filed claim; never
+     * its DR or ticket number. BOS is asked again, and the system never approves an edited claim: a count changed to match BOS would skip
+     * Logistics (CheckDrInErp reads the `edited` event). A Google Form one has its new values written back to its sheet row.
+     * 3 queries (auth, one guarded update, the event); refused: 2 (409).
+     */
+    public function edit(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user->hasPermission('requests.endorse'), 403);
+        $types = array_column(IssueType::cached(), null, 'id');
+        $data = $request->validate(array_intersect_key(RequestController::rules($types), array_flip(self::EDITABLE)), RequestController::MESSAGES);
+        $order = strtoupper($data['order_reference']);
+        $open = SettingRules::sheetOpen();
+
+        $done = DB::transaction(function () use ($id, $user, $data, $order, $types, $open) {
+            $done = VoucherRequest::whereKey($id)
+                ->where('stage', 'filed')
+                ->where('source', '!=', 'ra')
+                ->when(! $open, fn ($q) => $q->where('source', '!=', 'import')) // view only (QA-09)
+                ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
+                ->update([
+                    'issue_type_id' => $data['issue_type_id'], 'shopify_order_name' => $order, 'dr_date' => $data['dr_date'], 'pcs_claimed' => $data['pcs_claimed'],
+                    'erp_status' => 'pending', 'pcs_erp' => null, 'amount_computed' => '0.00', 'auto_validated' => false,
+                    'sheet_state' => DB::raw("case when source = 'import' then 'due' else sheet_state end"),
+                    'sheet_edited' => DB::raw("case when source = 'import' then 1 else sheet_edited end"),
+                ]);
+
+            if ($done) {
+                RequestEvent::record($id, 'edited', 'staff', $user->id, null, null,
+                    "Now {$data['pcs_claimed']} pcs, {$types[$data['issue_type_id']]['name']}, order {$order}, delivered {$data['dr_date']}.");
+            }
+
+            return $done;
+        });
+
+        if (! $done) {
+            return response()->json(['message' => 'This request cannot be edited any more. Reload to see where it is now.'], 409);
+        }
+
+        return response()->json(['request' => ['id' => $id]]);
+    }
+
+    /**
+     * POST /api/requests/{id}/ask-photo: the account specialist asks the customer of an RA request still To verify for a photo; they are
+     * mailed and told in the bell. Once a day. 2 queries (auth, one guarded INSERT of the event); refused: 2 (409).
+     */
+    public function askPhoto(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user->hasPermission('requests.endorse'), 403);
+
+        $asked = DB::table('request_events')->insertUsing(
+            ['request_id', 'actor_type', 'actor_id', 'action', 'created_at'],
+            VoucherRequest::whereKey($id)
+                ->where('source', 'ra')->where('stage', 'filed')
+                ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id)))
+                ->whereNotExists(fn ($q) => $q->from('request_events as x')->whereColumn('x.request_id', 'voucher_requests.id')
+                    ->where('x.action', 'photo_asked')->where('x.created_at', '>', now()->subDay()))
+                ->selectRaw("id, 'staff', ?, 'photo_asked', ?", [$user->id, now()->toDateTimeString()]),
+        );
+
+        if (! $asked) {
+            return response()->json(['message' => 'A photo was already asked for today, or the request is not waiting any more. Reload to see.'], 409);
+        }
+
+        return response()->json(['asked' => true]);
     }
 
     /**
@@ -201,7 +294,7 @@ class RequestReviewController extends Controller
     }
 
     /**
-     * Nothing changed: not visible or gone (404), an imported request or no longer at that step (409), an RA request returned (422) or approved by
+     * Nothing changed: not visible or gone (404), an imported request while view only, or no longer at that step (409), an RA request returned (422) or approved by
      * Logistics (403), the approver endorsed it (403), its delivery already has another request's voucher (409), or the amount is unusual and must be confirmed (422 with
      * `confirm`: the same call with `confirmed` goes through). One read.
      */
@@ -217,7 +310,7 @@ class RequestReviewController extends Controller
         if (! $r) {
             return response()->json(['message' => 'That request was not found.'], 404);
         }
-        if ($r->source === 'import') {
+        if ($r->source === 'import' && ! SettingRules::sheetOpen()) {
             return response()->json(['message' => self::IMPORT_VIEW_ONLY], 409);
         }
         if ($r->stage !== $from) {

@@ -6,6 +6,7 @@ use App\Models\IssueType;
 use App\Models\RequestLine;
 use App\Models\User;
 use App\Models\VoucherRequest;
+use App\Support\SettingRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -31,6 +32,10 @@ class RequestDetailController extends Controller
             // the other request on this DR: an RA request and a customer claim are a pair (slice 10b)
             ->leftJoin('voucher_requests as o', 'o.id', '=', DB::raw("(select x.id from voucher_requests x where x.dr_no = r.dr_no and x.id <> r.id and x.deleted_at is null
                 and x.stage not in ('rejected', 'covered') and x.source in ('ra', 'customer') and r.source in ('ra', 'customer') and x.source <> r.source order by x.id limit 1)"))
+            // any other live request on this DR, when one of the two came from the Google Form (docs/pilot.md)
+            ->leftJoin('voucher_requests as s', 's.id', '=', DB::raw(SettingRules::sheetOpen() ? "(select x.id from voucher_requests x where r.dr_no <> '' and x.id <> r.id
+                and x.deleted_at is null and x.stage not in ('rejected', 'covered', 'returned') and (r.source = 'import' or x.source = 'import')
+                and (x.dr_no = r.dr_no or x.sheet_code = r.dr_key or x.dr_key = r.sheet_code) order by x.id limit 1)" : 'null'))
             ->where('r.id', $id)
             ->whereNull('r.deleted_at')
             ->when(! $user->hasPermission('requests.every'), fn ($q) => $q->where(VoucherRequest::mine($user->id, 'r.')))
@@ -41,7 +46,7 @@ class RequestDetailController extends Controller
                 'c.name as customer', 'c.email as customer_email', 'u.name as specialist', 'cb.id as cover_id', 'cb.ticket_no as cover_ticket',
                 // whose order BOS has this DR on: the customer's own (1), another's (0), or not known (null: no order has it yet, or the customer has no Shopify ID) (QA-07)
                 DB::raw('(select max(ox.shopify_customer_id = c.shopify_customer_id) from order_drs dx join orders ox on ox.name = dx.shopify_order_name where dx.dr_no = r.dr_no) as on_own_order'),
-                'r.customer_dr', 'v.status as voucher_status', 'v.error as voucher_error', 'v.code as voucher_code', 'o.id as other_id', 'o.ticket_no as other_ticket', 'o.stage as other_stage', 'o.pcs_claimed as other_pcs', 'o.source as other_source',
+                'r.customer_dr', 'v.status as voucher_status', 'v.error as voucher_error', 'v.code as voucher_code', 'o.id as other_id', 'o.ticket_no as other_ticket', 'o.stage as other_stage', 'o.pcs_claimed as other_pcs', 'o.source as other_source', DB::raw('o.customer_id <> r.customer_id as other_customer'), 's.id as same_id', 's.ticket_no as same_ticket',
             ]);
 
         if (! $r) {
@@ -50,6 +55,7 @@ class RequestDetailController extends Controller
 
         $lines = RequestLine::where('request_id', $id)->orderBy('id')->get(['item_code', 'item_desc', 'pcs', 'amount']);
         $issue = IssueType::cached();
+        $actions = $this->actions($user, $r);
 
         return response()->json(['request' => [
             'id' => $r->id,
@@ -57,6 +63,7 @@ class RequestDetailController extends Controller
             'stage' => $r->stage,
             'status' => VoucherRequest::STAGE_LABELS[$r->stage],
             'source' => $r->source,
+            'view_only' => $r->source === 'import' && ! SettingRules::sheetOpen(), // from the old sheet, and its switches are off
             'customer' => $r->customer,
             'email' => $r->customer_email,
             'specialist' => $r->specialist,
@@ -73,11 +80,13 @@ class RequestDetailController extends Controller
             'covered_by' => $r->cover_id ? ['id' => $r->cover_id, 'ticket' => $r->cover_ticket] : null,
             // the paired request on the same DR, for the AS to compare (slice 10b)
             'other' => $r->other_id ? ['id' => $r->other_id, 'ticket' => $r->other_ticket, 'stage' => $r->other_stage, 'status' => VoucherRequest::STAGE_LABELS[$r->other_stage],
-                'pcs' => $r->other_pcs, 'source' => $r->other_source] : null,
+                'pcs' => $r->other_pcs, 'source' => $r->other_source, 'other_customer' => (bool) $r->other_customer] : null,
+            'same_dr' => $r->same_id ? ['id' => $r->same_id, 'ticket' => $r->same_ticket] : null,
             // approved, but its voucher could not be made: why, and whether it is tried again (QA-18)
             'no_voucher' => $r->stage === 'approved' && $r->voucher_error !== null ? ['why' => $r->voucher_error, 'again' => $r->voucher_code !== null] : null,
             // What this person may do now (the guarded update in RequestReviewController checks it again)
-            'actions' => $this->actions($user, $r),
+            'actions' => $actions,
+            'issue_options' => in_array('edit', $actions, true) ? RequestController::issueOptions() : [],
             'you_endorsed' => $r->stage === 'endorsed' && $r->endorsed_by === $user->id,
             'amount_approved' => $r->amount_approved === null ? null : bcadd((string) $r->amount_approved, '0', 2),
             'filed_at' => $r->created_at ? Carbon::parse($r->created_at)->toIso8601String() : null, // Asia/Manila, with its offset
@@ -90,7 +99,7 @@ class RequestDetailController extends Controller
                 'delivered' => $r->bos_received_date,
                 'code' => $r->bos_cust_no,
                 'code_status' => $r->bos_code_status, // confirmed, unconfirmed, unmapped, mismatch or null
-                'owner' => $r->source === 'import' ? null : ($r->on_own_order === null ? 'unknown' : ($r->on_own_order ? 'own' : 'other')),
+                'owner' => $r->on_own_order === null ? 'unknown' : ($r->on_own_order ? 'own' : 'other'),
                 'holds' => $r->customer_dr !== null, // this claim holds its delivery: nobody else can file it
                 'checked_at' => $r->erp_checked_at ? Carbon::parse($r->erp_checked_at)->toIso8601String() : null,
                 'lines' => $lines->map(fn ($l) => [
@@ -147,11 +156,13 @@ class RequestDetailController extends Controller
     /** @return list<string> */
     private function actions(User $user, object $r): array
     {
+        $open = SettingRules::sheetOpen();
         $actions = array_values(array_filter(
             array_keys(RequestReviewController::ACTIONS),
-            fn (string $a) => $r->source !== 'import' // view only (QA-09)
+            fn (string $a) => ($open || $r->source !== 'import') // view only (QA-09)
                 && in_array($r->stage, RequestReviewController::ACTIONS[$a][1], true)
-                && $user->hasPermission(RequestReviewController::ACTIONS[$a][0])
+                && ($user->hasPermission(RequestReviewController::ACTIONS[$a][0]) || ($a === 'reject' && $r->stage === 'endorsed' && $user->approvesClaims()))
+                && (! in_array($a, ['approve', 'send_back'], true) || $r->stage !== 'endorsed' || $user->approvesClaims())
                 && ($a !== 'approve' || $r->endorsed_by !== $user->id)
                 && (! in_array($a, ['endorse', 'return'], true) || $r->source !== 'ra')
                 && ($a !== 'approve' || $r->stage !== 'filed' || ($r->source === 'ra' && $user->hasPermission('requests.endorse')))
@@ -162,6 +173,16 @@ class RequestDetailController extends Controller
         if ($r->other_id && in_array($r->stage, ['filed', 'returned', 'endorsed', 'approved', 'issued', 'used'], true)
             && in_array($r->other_stage, RequestReviewController::OPEN, true) && $user->hasPermission('requests.endorse')) {
             $actions[] = 'cover';
+        }
+
+        // the customer of an RA request is asked for proof (pilot part 8)
+        if ($r->stage === 'filed' && $r->source === 'ra' && $user->hasPermission('requests.endorse')) {
+            $actions[] = 'ask_photo';
+        }
+
+        // correct what the claim says while it waits for the account specialist
+        if ($r->stage === 'filed' && $r->source !== 'ra' && ($open || $r->source !== 'import') && $user->hasPermission('requests.endorse')) {
+            $actions[] = 'edit';
         }
 
         // fixing a returned request is a page of its own (the filing form), not a review action

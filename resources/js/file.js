@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { call, drivePhoto, say } from './http.js';
+import { MAX_BYTES, shrink } from './photo.js';
 
 /*
  * File a request, for a customer (staff with requests.add). With { fix: true } (/requests/{id}/fix) it is the same form
@@ -10,6 +11,9 @@ import { call, drivePhoto, say } from './http.js';
  * email if they exist). Then it files the request (POST /api/requests). A modal shows it happening: an animated egg while sending, then
  * success (the ticket) or the error. Loaded before shell.js (see the @push in file.blade.php).
  *
+ * With { confirm: true } (/my-requests/{id}/confirm) it is the Fix form for a request the RA app started: the DR and date are fixed,
+ * and proof is needed only when the order number or the pieces change.
+ *
  * With { mine: true } (slice 33) a customer files their own request: /file and /my-requests/{id}/fix, the /api/my/... endpoints, no
  * customer picker (they are the customer), the account specialist and proof required, and on a phone (820 px and under) the prototype's
  * 3-step wizard: one step at a time, three bars on top, a Back / Next dock, the phone bar out of the way ('wizard' event to shell.js).
@@ -19,30 +23,19 @@ const blank = () => ({ order: '', dr: '', date: '', pcs: '', name: '', email: ''
 // the order a typed count marks the eggs in, spread over the tray (the prototype's HITS)
 const HITS = Array.from({ length: 30 }, (_, i) => i).sort((a, b) => ((a * 7) % 30) - ((b * 7) % 30));
 const MAX_FILES = 6; // the same as RequestPhotoController::MAX
-const MAX_BYTES = 2 * 1024 * 1024;
 const PHONE = matchMedia('(max-width: 820px)'); // the wizard's width, the same as the phone bar's
 
-// A photo, scaled down so the DR text stays readable and the file stays small. Always saved as a JPEG.
-async function shrink(file) {
-    const bmp = await createImageBitmap(file);
-    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-    const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
-    const g = c.getContext('2d');
-    g.fillStyle = '#fff'; // a PNG's see-through parts would turn black
-    g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(bmp, 0, 0, c.width, c.height);
-    bmp.close();
-    return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no()), 'image/jpeg', 0.8));
-}
 
 Alpine.data('filing', (opt = {}) => ({
     fix: !!opt.fix,
+    confirm: !!opt.confirm, // a request the RA app started
+    was: null, // what it sent: { order, pcs }
     mine: !!opt.mine, // a customer's own request
     phone: PHONE.matches,
     stepNo: 1, // the wizard's step (a customer on a phone)
     remarks: '', // Fix and resend: what staff asked for
     kept: [], // Fix and resend: the files already sent { id, name, pdf, url, gone }; a gone one is removed when the fix is sent (slice 4d-3)
-    id: Number(location.pathname.match(/requests\/(\d+)\/fix/)?.[1]), // /requests/{id}/fix or a customer's /my-requests/{id}/fix
+    id: Number(location.pathname.match(/requests\/(\d+)\/(?:fix|confirm)/)?.[1]), // /requests/{id}/fix or a customer's /my-requests/{id}/fix
     ticket: '', // the request being fixed
     locked: false, // it cannot be fixed (not returned, or not found)
     opts: null, // null while loading
@@ -126,7 +119,18 @@ Alpine.data('filing', (opt = {}) => ({
 
     // proof: a new request needs a file; a fix needs one left, kept or new (slice 4d-3)
     get noProof() {
-        return !this.files.length && !(this.fix && this.left);
+        return !this.files.length && !(this.fix && this.left) && !(this.confirm && !this.changed);
+    },
+
+    // confirming: the order number or the pieces are not what the RA app sent, so it needs proof and goes through Logistics
+    get changed() {
+        return !!this.was && (String(this.f.order).trim().toUpperCase() !== this.was.order || Number(this.f.pcs) !== this.was.pcs);
+    },
+
+    // filing a DR the RA app already started for them: that one is confirmed instead
+    get raMatch() {
+        const dr = String(this.f.dr ?? '').replace(/\s+/g, '').toUpperCase();
+        return (!this.fix && this.opts?.ra?.find((x) => x.dr === dr)) || null;
     },
 
     // the form as the request stands now
@@ -134,13 +138,15 @@ Alpine.data('filing', (opt = {}) => ({
         this.locked = true;
         if (!q.ok) return (this.err = q.status === 404 ? 'That request was not found.' : 'Could not load the request. Reload the page.');
         const r = q.data.request;
-        if (!r.actions.includes('fix')) return (this.err = 'This request is not waiting for a fix.');
+        if (!r.actions.includes(this.confirm ? 'confirm' : 'fix')) return (this.err = this.confirm ? 'There is nothing to confirm on this request.' : 'This request is not waiting for a fix.');
         this.locked = false;
         this.ticket = r.ticket;
         this.remarks = r.remarks ?? '';
         this.ownDr = r.dr;
         // a specialist who is off the list since is chosen again (the server refuses them)
-        const as = this.opts.specialists.some((s) => s.id === r.specialist_id) ? r.specialist_id : '';
+        const listed = (id) => this.opts.specialists.some((s) => s.id === id);
+        const as = listed(r.specialist_id) ? r.specialist_id : this.confirm && listed(this.opts.last) ? this.opts.last : '';
+        if (this.confirm) this.was = { order: r.order ?? '', pcs: r.pcs };
         this.f = { order: r.order ?? '', dr: r.dr, date: r.delivered, pcs: r.pcs, name: r.customer ?? '', email: r.email, issue: r.issue_id, as, notes: r.notes ?? '' };
         if (!this.mine) this.picked = { id: null, name: r.customer, email: r.email, store_code: null }; // already a customer; found again by email when sent
     },
@@ -149,7 +155,7 @@ Alpine.data('filing', (opt = {}) => ({
     lookDrs() {
         clearTimeout(this.drTimer);
         const name = String(this.f.order ?? '').trim().replace(/^#/, '').toUpperCase();
-        if (!this.mine || !/^[A-Z0-9-]{3,20}$/.test(name)) return (this.drs = []);
+        if (!this.mine || this.confirm || !/^[A-Z0-9-]{3,20}$/.test(name)) return (this.drs = []); // confirming: the DR is fixed
         this.drTimer = setTimeout(async () => {
             const r = await call('GET', `/api/my/orders/${encodeURIComponent(name)}/drs`);
             if (!r?.ok || String(this.f.order ?? '').trim().replace(/^#/, '').toUpperCase() !== name) return;
@@ -394,7 +400,7 @@ Alpine.data('filing', (opt = {}) => ({
             [2, 'f-pcs', this.tooMany, this.tooMany],
             [2, 'f-notes', 'Describe the issue in the notes.', this.needsNotes && !t(f.notes)],
             [3, 'f-as', 'Choose your account specialist.', !f.as],
-            [3, null, 'Add at least one photo or PDF as proof.', this.noProof],
+            [3, null, this.confirm ? 'You changed the order number or the pieces, so add a photo or PDF as proof.' : 'Add at least one photo or PDF as proof.', this.noProof],
         ].find((x) => x[3] && (!this.wiz || x[0] <= this.stepNo));
     },
 
@@ -406,6 +412,7 @@ Alpine.data('filing', (opt = {}) => ({
 
     async send() {
         if (this.busy) return;
+        if (this.raMatch) return dispatchEvent(new CustomEvent('go', { detail: `/my-requests/${this.raMatch.id}/confirm` }));
         if (this.mine) {
             const m = this.problem();
             if (m) {
@@ -510,7 +517,7 @@ Alpine.data('filing', (opt = {}) => ({
                 if (!d.ok) return (this.err = say(d));
                 this.kept = this.kept.filter((k) => k !== p);
             }
-            const r = await call('POST', this.fix ? `${api}/requests/${this.id}/fix` : `${api}/requests`, {
+            const r = await call('POST', this.fix ? `${api}/requests/${this.id}/${this.confirm ? 'confirm' : 'fix'}` : `${api}/requests`, {
                 ...(this.mine ? {} : { customer_id: this.who.id }),
                 order_reference: f.order,
                 dr_no: f.dr,

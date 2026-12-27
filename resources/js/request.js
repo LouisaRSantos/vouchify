@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { call, drivePhoto, say } from './http.js';
+import { MAX_BYTES, shrink } from './photo.js';
 import { startPulse } from './pulse.js';
 
 /*
@@ -29,6 +30,9 @@ const WHAT = {
     rejected: 'closed this request',
     covered: 'closed this, covered by another request',
     email_resent: 'sent the voucher email again',
+    edited: 'edited the details',
+    confirmed: 'confirmed this request',
+    photo_asked: 'asked the customer for a photo',
 };
 // Beside the BOS code on the Customer row: whether it is one of this customer's codes (slice 15b)
 // whose order the DR is on (QA-07)
@@ -65,6 +69,9 @@ Alpine.data('request', (opt = {}) => ({
     reason: '',
     reasons: [],
     closeWhy: '', // the reason for rejecting
+    why: '', // why it is returned to the customer: duplicate or attachment
+    edit: null, // the details being corrected, while the edit form is open
+    asked: false, // a photo was asked for from this screen
     busy: false,
     msg: '',
     sent: false, // a resend was queued from this screen
@@ -99,7 +106,9 @@ Alpine.data('request', (opt = {}) => ({
         this.err = '';
         this.msg = '';
         this.sent = false;
-        this.remarks = this.reason = this.closeWhy = '';
+        this.remarks = this.reason = this.closeWhy = this.why = '';
+        this.edit = null;
+        this.asked = false;
         // the proof is asked for at the same time but never holds the screen up: it fills in when it arrives
         const files = call('GET', `${this.api}/${this.id}/photos`);
         const [a, b] = await Promise.all([call('GET', `${this.api}/${this.id}`), call('GET', `${this.api}/${this.id}/history`)]);
@@ -108,7 +117,7 @@ Alpine.data('request', (opt = {}) => ({
         if (!a.ok) return (this.err = 'Could not load this request. Reload the page.');
         this.r = a.data.request;
         this.amount = Number(this.r.check?.amount) > 0 ? this.r.check.amount : '';
-        if (this.can('return') || this.can('send_back')) this.loadReasons();
+        if (this.can('send_back')) this.loadReasons();
         if (!this.pop) document.title = `${this.r.ticket} · Vouchify`;
         this.nav = this.mine ? a.data.nav : b.ok ? b.data.nav : null; // a customer's position comes with the request (2 queries each)
         this.events = b.ok ? this.mapEvents(b.data.events) : [];
@@ -265,15 +274,21 @@ Alpine.data('request', (opt = {}) => ({
         return /^\d{1,10}(\.\d{1,2})?$/.test(this.amount.trim()) && Number(this.amount) > 0;
     },
 
+    startEdit() {
+        this.msg = '';
+        this.edit = { issue_type_id: this.r.issue_id, order_reference: this.r.order ?? '', dr_date: this.r.delivered, pcs_claimed: this.r.pcs };
+    },
+
     async act(action, confirmed = false) {
         if (this.busy) return;
         this.busy = true;
         this.msg = '';
-        const body = { action };
+        const body = action === 'edit' ? { ...this.edit } : { action };
         if (action === 'approve') Object.assign(body, { amount: this.amount.trim(), from: this.r.stage, confirmed }); // an RA request is approved from `filed`
         if (action === 'return' || action === 'send_back') body.remarks = this.remarks.trim();
+        if (action === 'return') body.reason = this.why;
         if (action === 'reject') Object.assign(body, { remarks: this.closeWhy.trim(), from: this.r.stage }); // it can be rejected from several stages
-        const r = await call('POST', `/api/requests/${this.id}/review`, body);
+        const r = await call('POST', `/api/requests/${this.id}/${action === 'edit' ? 'edit' : 'review'}`, body);
         this.busy = false;
         if (!r) return;
         if (!r.ok) {
@@ -289,6 +304,45 @@ Alpine.data('request', (opt = {}) => ({
         // the list and the Dashboard behind this screen read again; this screen reads again and the eggs move on
         dispatchEvent(new CustomEvent('rq-changed', { detail: { id: this.id } }));
         this.load(this.at);
+    },
+
+    // Pilot part 8: the account specialist asks; the customer is mailed within a minute
+    async askPhoto() {
+        if (this.busy) return;
+        this.busy = true;
+        this.msg = '';
+        const r = await call('POST', `/api/requests/${this.id}/ask-photo`, {});
+        this.busy = false;
+        if (!r) return;
+        if (!r.ok) return (this.msg = say(r));
+        this.asked = true;
+        this.refresh();
+    },
+
+    // Pilot part 8: the customer adds what was asked for, one upload a file
+    async addPhotos(input) {
+        const files = [...input.files];
+        input.value = '';
+        if (this.busy || !files.length) return;
+        this.busy = true;
+        this.msg = '';
+        let failed = '';
+        for (const f of files) {
+            const pdf = f.type === 'application/pdf';
+            const blob = pdf ? f : await shrink(f).catch(() => null);
+            if (!blob || blob.size > MAX_BYTES) {
+                failed = blob ? `${f.name} is over 2 MB.` : `${f.name} could not be opened. Try a JPG or PNG.`;
+                continue;
+            }
+            const form = new FormData();
+            form.append('file', blob, pdf ? f.name : f.name.replace(/\.\w+$/, '') + '.jpg');
+            const r = await call('POST', `/api/my/requests/${this.id}/photos`, form).catch(() => undefined);
+            if (r === null) return; // signed out
+            if (!r?.ok) failed = r ? say(r) : 'No connection. Try again.';
+        }
+        this.busy = false;
+        await this.load(this.at);
+        this.msg = failed;
     },
 
     // Slice 18b: the server queues the mail; it goes out within a minute
@@ -380,7 +434,7 @@ Alpine.data('request', (opt = {}) => ({
     // The BOS card (staff only: customers never see BOS, docs/rules.md). Null until there is something to say.
     get bos() {
         const c = this.r?.check;
-        if (!c || this.r.source === 'import') return null; // an imported request is never checked against BOS
+        if (!c || (this.r.source === 'import' && c.status === 'pending')) return null; // a form request is checked only while the sheet switches are on
 
         const found = c.pcs_bos !== null;
         // a customer's claim that does not hold its delivery yet: the account specialist's endorsement makes it theirs
@@ -450,7 +504,11 @@ Alpine.data('request', (opt = {}) => ({
         const r = this.r;
         if (!this.mine || r?.source !== 'ra' || r.stage !== 'filed') return null;
 
-        return { title: 'We started this one for you', text: `Your delivery record shows ${r.pcs} ${r.pcs === 1 ? 'pc' : 'pcs'} affected. ${r.specialist ?? 'Your account specialist'} is checking it, so there’s nothing you need to do.` };
+        if (this.can('photo') && !this.photos?.length) return { title: 'We need a photo', text: 'Add a photo of the eggs and your signed delivery receipt, so we can check this.' };
+        const shows = `Your delivery record shows ${r.pcs} ${r.pcs === 1 ? 'pc' : 'pcs'} affected.`;
+        if (this.can('confirm')) return { title: 'We started this one for you', text: `${shows} Check the details and confirm them.` };
+
+        return { title: 'We started this one for you', text: `${shows} ${r.specialist ?? 'Your account specialist'} is checking it, so there’s nothing you need to do.` };
     },
 
     // The side panel: what to do when the person may act, else where the request stands.
@@ -470,17 +528,23 @@ Alpine.data('request', (opt = {}) => ({
                 covered: 'We closed this request because another one covers the same delivery.',
             }[r.stage];
 
+            if (this.can('photo') && !this.photos?.length) return { title: 'Add a photo', text: 'Show the broken or missing eggs, and your signed delivery receipt.' };
+            if (this.can('confirm')) return { title: 'Please check this one', text: 'Is the order number and the number of pieces right? Confirm it, or correct it.' };
+
             return { title: r.stage === 'returned' ? 'Needs a fix from you' : r.status, text };
         } // nothing is open yet: the popup and this page's shell draw it once before a request loads
-        if (r.source === 'import' && ['filed', 'returned', 'endorsed', 'approved'].includes(r.stage)) {
+        if (r.view_only && ['filed', 'returned', 'endorsed', 'approved'].includes(r.stage)) {
             return { title: 'From the old sheet', text: 'View only here. Its status follows the sheet.' };
+        }
+        if (r.source === 'import' && r.stage === 'returned') {
+            return { title: 'Returned', text: 'This came from the Google Form, so it stays closed. The customer files it again there.' };
         }
         if (this.can('fix')) return { title: 'Fix and send again', text: 'Update what was asked for. Everything else you entered is kept.' };
         if (this.can('reopen')) return { title: 'Closed', text: 'This request was rejected. Reopen it to send it back to the account specialist.' };
         if (this.can('approve') && r.source === 'ra') {
             return { title: 'Approve the voucher', text: 'This came from the RA app, so you approve it and Logistics is not needed. Change the amount if the voucher should be different.' };
         }
-        if (this.can('endorse')) return { title: 'Verify this request', text: 'Endorse it to Logistics if it is right, or return it to the customer with remarks.' };
+        if (this.can('endorse')) return { title: 'Verify this request', text: 'Endorse it to Logistics if it is right. Return it only for a duplicate DR or a wrong attachment.' };
         if (this.can('approve')) {
             return { title: 'Approve the voucher', text: Number(r.check?.amount) > 0 ? 'The amount comes from BOS. Change it if the voucher should be different.' : 'BOS has no amount for this request. Enter the voucher amount.' };
         }

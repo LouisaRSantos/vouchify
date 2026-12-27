@@ -62,6 +62,7 @@ Details: `docs/optimization.md`.
 | `docs/rules.md` | Touching requests, approval, ERP, money, customers, logging, import, or an open question |
 | `docs/shopify.md` | Touching Shopify: token, discount codes, usage sync, or a test that could reach the store |
 | `docs/vouchify-phase1.md` | Touching tables, columns, stages, background jobs, special cases or the sheet import mapping |
+| `docs/pilot.md` | Touching the pilot: the sheet sync, Google Form (imported) requests, the old app, RA confirm, auto-approval |
 
 ## Keeping this map current
 - A new area with its own rules gets a proposed doc in `docs/` (see `docs/workflow.md`), written only after OK,

@@ -203,6 +203,10 @@ Unique on `shopify_order_name` + `dr_no` (slice 34c); index on `dr_no` (QA-07, w
 | dr\_key | varchar(50), null | The delivery a claim names, empty on RA and imported ones. Unique with `customer_id`: one claim per customer on a delivery (`docs/rules.md`, Who holds a delivery) |
 | customer\_dr | varchar(50), null, unique | The same value, only while the claim holds the delivery. Its unique index is what keeps a delivery to one request |
 | legacy\_form\_id | varchar(100), null | `google_forms_id`, for tracing imports |
+| row\_hash | char(32), null | Set only by the sheet copy: the request came from the Google Form |
+| sheet\_code | varchar(20), null | The voucher code the old app put in the sheet row (`docs/pilot.md`) |
+| sheet\_edited | bool, default 0 | The AS edited a Google Form request's details and the sheet does not show them yet |
+| sheet\_state | varchar(4), null | Who moved a Google Form request last: null the old app, `due` Vouchify and not yet written to the sheet, `sent` written (`docs/rules.md`, Write back) |
 | created\_at, updated\_at, deleted\_at | timestamps | Soft delete only |
 
 ### request\_lines: the ERP SKU lines behind the amount
@@ -295,7 +299,7 @@ The lines are copied from the ERP when the request is checked, so a later ERP ch
 | Column | Type | Note |
 | --- | --- | --- |
 | id | bigint, PK |  |
-| type | varchar(40) | erp\_check, erp\_recheck, shopify\_customers, shopify\_usage, sheet\_import |
+| type | varchar(40) | erp\_check, erp\_recheck, shopify\_customers, shopify\_usage, sheet\_import, sheet\_write |
 | status | enum: running, done, failed |  |
 | started\_at, finished\_at | timestamps |  |
 | counts | json, null | e.g. rows read, created, skipped |

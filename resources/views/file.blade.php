@@ -3,8 +3,10 @@
 @php
     $fix = $fix ?? false;
     $mine = $mine ?? false; // a customer filing their own request (slice 33): their endpoints, no customer picker, the phone wizard
+    $confirm = $confirm ?? false; // the Fix form for a request the RA app started (docs/rules.md, RA)
+    $send = $confirm ? 'Confirm request' : ($fix ? 'Resend request' : 'Send request');
 @endphp
-@section('title', $fix ? 'Fix and resend · Vouchify' : 'File a request · Vouchify')
+@section('title', $confirm ? 'Check and confirm · Vouchify' : ($fix ? 'Fix and resend · Vouchify' : 'File a request · Vouchify'))
 @section('page', $fix ? 'requests' : 'file')
 
 @push('assets')
@@ -15,11 +17,15 @@
 @section('content')
     {{-- No data here: file.js reads GET /api/requests/options (a customer: /api/my/file/options) and, to fix a returned request, the request. --}}
     <div class="band">
-        <div class="mod" x-data="filing({ fix: {{ $fix ? 'true' : 'false' }}, mine: {{ $mine ? 'true' : 'false' }} })">
+        <div class="mod" x-data="filing({ fix: {{ $fix ? 'true' : 'false' }}, mine: {{ $mine ? 'true' : 'false' }}{{ $confirm ? ', confirm: true' : '' }} })">
             <div class="mh">
                 <span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
                 <div>
-                    @if ($fix)
+                    @if ($confirm)
+                    <p class="bc"><a href="{{ route('home') }}" x-text="pages[0]?.label ?? 'Home'">Home</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><a href="{{ route('my.requests') }}">Requests</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><span>Check and confirm</span></p>
+                    <h1>Check and confirm</h1>
+                    <p>We started this one for you. Check the order number and the pieces. If they are right, just confirm.</p>
+                    @elseif ($fix)
                     <p class="bc"><a href="{{ route('home') }}" x-text="pages[0]?.label ?? 'Home'">Home</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><a href="{{ route($mine ? 'my.requests' : 'requests.index') }}">Requests</a><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg><span>Fix and resend</span></p>
                     <h1>Fix and resend</h1>
                     <p>Update what was asked for. Everything else you entered is kept.</p>
@@ -50,6 +56,13 @@
                         </div>
                     </div>
                     @endif
+                    @if ($mine && ! $fix)
+                    <div class="w s1 say2 ok" x-show="raMatch" x-cloak>
+                        <b>We already started this one for you</b>
+                        <p>Check it and confirm it, instead of filing it again.</p>
+                        <a class="btn" :href="'/my-requests/' + raMatch?.id + '/confirm'">Check and confirm</a>
+                    </div>
+                    @endif
                     <label class="s1" for="f-order">Order reference
                         <input id="f-order" x-model="f.order" placeholder="CRS45500" autocapitalize="characters" autocomplete="off" required>
                         <small>{{ $mine ? 'Your order number, like CRS45500.' : 'The Shopify order the eggs came with.' }}</small>
@@ -67,12 +80,12 @@
                     </fieldset>
                     @endif
                     <label class="s1" for="f-dr" x-show="!drs.length || other">DR number
-                        <input id="f-dr" x-model="f.dr" placeholder="MADBDR0000037690" autocapitalize="characters" autocomplete="off" required>
+                        <input id="f-dr" x-model="f.dr" placeholder="MADBDR0000037690" autocapitalize="characters" autocomplete="off" required @if ($confirm) readonly @endif>
                         <small>{{ $mine ? 'Printed at the top of your delivery receipt. A DR can only be filed once.' : 'At the top of the delivery receipt. A DR can only be filed once.' }}</small>
                         @if ($mine)<small x-show="drs.length">Not on your order yet? Your account specialist will check it.</small>@endif
                     </label>
                     <label class="s1" for="f-date">Delivery date
-                        <input id="f-date" type="date" x-model="f.date" :min="oldest" :max="opts?.today" required>
+                        <input id="f-date" type="date" x-model="f.date" :min="oldest" :max="opts?.today" required @if ($confirm) readonly @endif>
                     </label>
                     @unless ($mine) @include('partials.file-pcs') @endunless
                     @unless ($mine)
@@ -151,6 +164,7 @@
                     {{-- On a fix the files already sent show first; a ✕ marks one to remove when the fix is sent (slice 4d-3) --}}
                     <div class="w s3">
                         <span class="lab">Proof</span>
+                        @if ($confirm)<small x-text="changed ? 'You changed the order number or the pieces, so a photo is needed.' : 'Optional. Needed only if you change the order number or the pieces.'"></small>@endif
                         <div class="drop" :class="{ over }" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="over = false; add($event.dataTransfer.files)">
                             <b>Add photos or a PDF</b>
                             <p class="hint" x-text="'Show the broken or missing eggs, and the signed DR. Up to ' + room + (room === 1 ? ' file' : ' files') + ', 2 MB each.'">Show the broken or missing eggs, and the signed DR. Up to 6 files, 2 MB each.</p>
@@ -163,7 +177,7 @@
                                     <template x-if="p.pdf"><div class="ph">PDF</div></template>
                                     <template x-if="p.drive && !p.ready"><div class="ph sm" x-text="p.failed ? 'Photo unavailable' : 'Loading photo…'"></div></template>
                                     <span x-text="p.name"></span>
-                                    <button type="button" class="x" x-show="!p.drive" @click="p.gone = true; err = ''" :aria-label="'Remove ' + p.name">✕</button>
+                                    <button type="button" class="x" x-show="!p.drive && !confirm" @click="p.gone = true; err = ''" :aria-label="'Remove ' + p.name">✕</button>
                                 </div>
                             </template>
                             <template x-for="(p, i) in files" :key="p.url">
@@ -182,11 +196,11 @@
                     </label>
                 </div>
                 <p class="err" role="alert" x-show="opts && err" x-text="err"></p>
-                <button class="btn wide" type="submit" x-show="!wiz" :disabled="busy || !opts || locked">{{ $fix ? 'Resend request' : 'Send request' }}</button>
+                <button class="btn wide" type="submit" x-show="!wiz" :disabled="busy || !opts || locked">{{ $send }}</button>
                 {{-- the wizard's dock: Back and Next, then Send on step 3 (the phone bar steps aside meanwhile) --}}
                 <div class="wdock" x-show="wiz" x-cloak>
                     <button type="button" class="btn alt" x-show="stepNo > 1" @click="back()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6l-6 6 6 6"/></svg>Back</button>
-                    <button type="submit" class="btn" :disabled="busy || !opts || locked"><span x-text="stepNo < 3 ? 'Next' : '{{ $fix ? 'Send again' : 'Send request' }}'"></span><svg class="ic" x-show="stepNo < 3" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg></button>
+                    <button type="submit" class="btn" :disabled="busy || !opts || locked"><span x-text="stepNo < 3 ? 'Next' : '{{ $confirm ? 'Confirm' : ($fix ? 'Send again' : 'Send request') }}'"></span><svg class="ic" x-show="stepNo < 3" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg></button>
                 </div>
             </form>
             {{-- on the phone wizard it shows under the form on step 2 only (file.css) --}}
@@ -216,7 +230,7 @@
                     <svg class="mk no" viewBox="0 0 24 24"><path d="M8 8l8 8M16 8l-8 8"/></svg>
                 </div>
                 <div class="pt" role="status" aria-live="polite">
-                    <template x-if="pop === 'busy'"><div><h2 id="pop-h">Sending…</h2><p id="pop-p" class="mute" x-text="up || (fix ? 'Sending the request again' : 'Filing the request')">Filing the request</p></div></template>
+                    <template x-if="pop === 'busy'"><div><h2 id="pop-h">Sending…</h2><p id="pop-p" class="mute" x-text="up || (confirm ? 'Confirming the request' : fix ? 'Sending the request again' : 'Filing the request')">Filing the request</p></div></template>
                     <template x-if="pop === 'part'">
                         <div>
                             <h2 id="pop-h">Filed, but not all photos went</h2>
@@ -226,7 +240,7 @@
                     </template>
                     <template x-if="pop === 'ok'">
                         <div>
-                            <h2 id="pop-h" x-text="fix ? 'Request sent again' : 'Request filed'">Request filed</h2>
+                            <h2 id="pop-h" x-text="confirm ? 'Request confirmed' : fix ? 'Request sent again' : 'Request filed'">Request filed</h2>
                             <p class="tk" x-text="done?.ticket"></p>
                             <p id="pop-p" class="mute" x-show="!mine">For <b x-text="done?.customer"></b>. It is now waiting to be verified.</p>
                             <p class="mute" x-show="mine">Your account specialist checks it next. We email you if it needs a fix, and when your voucher is ready.</p>

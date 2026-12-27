@@ -18,6 +18,7 @@ const sections = [
 
 // the values that can change, in the order they show; `sec` is the section (Approvals unless it says otherwise)
 const fields = [
+    { key: 'auto_approve_on', type: 'switch', label: 'Auto-approve matching claims', help: 'On: a claim that matches BOS is approved by itself. Off: a person approves every claim. Turning it on again does not approve claims already waiting with a match.' },
     { key: 'auto_approve_limit', type: 'peso', label: 'Auto-approve up to', help: 'A claim over this amount goes to a person. Enter 0 for no limit.' },
     { key: 'max_voucher_amount', type: 'peso', label: 'Highest voucher amount', help: 'Nobody can approve a voucher above this, and neither can the system.' },
     { key: 'voucher_flag_amount', type: 'peso', label: 'Flag vouchers from', help: 'A Ready voucher at or above this amount shows under Needs a look on Vouchers until an admin marks it as checked.' },
@@ -31,6 +32,7 @@ const fields = [
     { key: 'reset_code_tries', sec: 'general', type: 'number', unit: 'tries', label: 'Wrong tries before a code stops', help: 'After this many wrong codes the person must ask for a new one (1 to 10).' },
     { key: 'reset_resend_seconds', sec: 'general', type: 'number', unit: 'seconds', label: 'Wait before a new code', help: 'How long someone waits before asking for another code (0 to 600; 0 means no wait).' },
     { key: 'reset_codes_per_hour', sec: 'general', type: 'number', unit: 'codes', label: 'Codes per email, per hour', help: 'The most codes one email address can ask for in an hour (1 to 20).' },
+    { key: 'sheet_two_way_on', sec: 'jobs', type: 'switch', label: 'Write back to the old sheet', help: 'On: what staff do in Vouchify on a Google Form request shows in the old app. Needs "Copy old sheet rows" on too.', ask: 'Turn this on? Vouchify will write to the live Google Sheet. Try it on a copy of the sheet first.' },
     { key: 'orders_sync_minutes', sec: 'jobs', type: 'number', unit: 'minutes', label: 'Sync Shopify orders every', help: 'How long the order sync waits between runs (15 to 1440, a day). While older orders are still being fetched it runs every 15 minutes.' },
     { key: 'orders_history_months', sec: 'jobs', type: 'number', unit: 'months', label: 'Keep orders from the last', help: 'How far back the order sync copies orders for the customers\' Orders page (2 to 36). Raising it fetches the older ones over the next runs; lowering it keeps what is already copied.' },
     { key: 'orders_history_all', sec: 'jobs', type: 'switch', label: 'Fetch every order', help: 'On: every order since the store began, and the months above are ignored. The first fill takes some hours.' },
@@ -43,7 +45,7 @@ const fields = [
 ];
 
 // which section a changed value belongs to (for the dot on the section list)
-const home = { preview_on: 'general', preview_tester: 'general', preview_customer: 'general', report_window_on: 'general', report_window_days: 'general', sheet_sync_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', orders_history_months: 'jobs', orders_history_all: 'jobs', drs_sync_on: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
+const home = { preview_on: 'general', preview_tester: 'general', preview_customer: 'general', report_window_on: 'general', report_window_days: 'general', sheet_sync_on: 'jobs', sheet_two_way_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', orders_history_months: 'jobs', orders_history_all: 'jobs', drs_sync_on: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
 
 // a plain copy: the page's reactive objects cannot go through structuredClone
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -129,9 +131,15 @@ Alpine.data('settings', () => ({
         this.saveErr = '';
     },
 
+    /** A switch row of a section; one with `ask` is confirmed before it goes on. */
+    flipField(f, e) {
+        if (e.target.checked && f.ask && !confirm(f.ask)) e.target.checked = false;
+        this.draft[f.key] = e.target.checked;
+    },
+
     flip(j, e) {
         const on = e.target.checked;
-        const ask = { sheet: on && 'Turn this on? The system will read the live Google Sheet every 15 minutes.', orders: !on && 'Turn the order sync off? Customers stop seeing new orders until it is on again.' }[j.key];
+        const ask = { sheet: on && 'Turn this on? The system will read the live Google Sheet every 5 minutes.', orders: !on && 'Turn the order sync off? Customers stop seeing new orders until it is on again.' }[j.key];
         if (ask && !confirm(ask)) return (e.target.checked = !on);
         this.draft[j.switch] = on;
     },

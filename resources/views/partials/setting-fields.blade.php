@@ -8,7 +8,7 @@
         </div>
         <div class="sc2" x-show="draft">
             <template x-if="f.type === 'switch'">
-                <input class="sw" type="checkbox" role="switch" :id="'s-' + f.key" :checked="draft?.[f.key]" @change="draft[f.key] = $event.target.checked">
+                <input class="sw" type="checkbox" role="switch" :id="'s-' + f.key" :checked="draft?.[f.key]" @change="flipField(f, $event)">
             </template>
             <template x-if="f.type === 'peso'">
                 <span class="fx"><i>₱</i><input :id="'s-' + f.key" type="text" inputmode="decimal" autocomplete="off" :value="draft?.[f.key]" @input="draft[f.key] = $event.target.value.trim()"></span>

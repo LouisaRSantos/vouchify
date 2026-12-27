@@ -49,8 +49,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
   Logged: `password.code_requested`, `password.code_failed`, `password.reset`; never the code or the password.
 - Settings screen (slices 13 and 20, `settings.view` to open, `settings.edit` to change, Admin only by default; user's decisions 2026-12-22): six values
   (`invite_valid_days`, 1 to 60 days, default 7, the four `reset_*` values of Forgot password and `notifications_poll_seconds` (the bell, below) sit in the General section; slices 21b-2, 21c and 27a):
-  `auto_approve_limit` (pesos, 0 = no cap), `max_voucher_amount`, `voucher_flag_amount` (Vouchers, Needs a look) and `max_claim_pcs` (QA-13, see Requests, Limits), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
-  `bos_recheck_days` (1 to 60), `sheet_sync_on` (turning it on asks to confirm). The screen keeps edits in the page until the save bar's Save,
+  `auto_approve_on` (on by default), `auto_approve_limit` (pesos, 0 = no cap), `max_voucher_amount`, `voucher_flag_amount` (Vouchers, Needs a look) and `max_claim_pcs` (QA-13, see Requests, Limits), `bos_price_check_on`, `bos_max_price_per_pc`, `bos_recheck_times` (1 to 6 `HH:MM`),
+  `bos_recheck_days` (1 to 60), `sheet_sync_on` and `sheet_two_way_on` (turning either on asks to confirm). The screen keeps edits in the page until the save bar's Save,
   which sends one `PUT` per changed value; each change writes `setting.changed` with before and after; the same value writes nothing; a refused
   value stays in the bar with its message and the others are saved. Not on the screen, and not real yet: system or company name, voucher expiry,
   "combine with order discounts", the Email section (email on/off, sender, reply-to), "flag requests with no move after N days",
@@ -70,7 +70,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - **Sign-in limits and timing** (QA-08, user's OK 2026-12-24): 5 failed tries a minute for one email from one IP, and 20 failed tries in 10 minutes from one IP whatever the emails; then 429 with the wait, even for the right password. A sign-in clears the count of its email, never the IP's. People who share an IP share its count. Every wrong try does one password check, also when the email has no account or no password, so the time of the answer shows nothing; `auth.timebox_duration` must stay 0, because Laravel's own padding brings the difference back. An email that is both staff and customer is checked twice and stays slower (accepted). Behind a proxy or CDN everybody would share one IP: set trusted proxies before this goes live there.
 - **Customer sign-in** (slice 30a, user's decisions 2026-12-22): the same sign-in as staff, one page for all roles (`POST /login`, then Google). A customer has their own guard (`customer`) and table; staff routes accept the `web` guard only, so a customer reaches none of them, and only Home, `/api/me` and sign-out accept both. Staff are tried first when an email is both. A customer may sign in only when they are active **and have a Shopify ID** (a row made by filing or RA, not yet matched by the nightly refresh, gets the same "Email or password is wrong." as an unknown email). Google never creates a customer. The first password is set on its own page, **Set up your account** (`/welcome`, linked "New here? Set up your account" under the sign-in card; not the staff Forgot password): an emailed 6-digit code (`CustomerCodeMail`) with the same four settings as Forgot password (`reset_code_*`), the same answer for a known, unknown, inactive, no-Shopify-ID and staff email, a code that works once, and a reset that does not sign anyone in. The same page replaces a forgotten customer password. No admin invite for customers (not asked). `customers.last_login_at` is written after the response. Logged as `login`, `login.failed`, `logout` (actor `customer`) and `password.*`. The Customer role's permissions are read from slice 31a on: `Gate::before` also knows a `Customer` (`Customer::hasPermission`, the role's cached list; its id is the cached `Role::customerId()`, filled by the cache warm-up), so `can:requests.view` works on the customer routes, which sit under `auth:customer`.
 - **A customer's own requests** (slice 31a, `GET /api/my/requests`, user's OK 2026-12-22): the requests with their `customer_id` (customer-filed and RA ones, an RA request found the customer by email), never `source = import`, never deleted; another customer's id is simply not there. 10 a page, newest first, search over ticket, DR and order. Each row carries only: id, ticket, pieces, issue, stage, the lit dots (`at`, -1 for a closed request), a status line worded by the server, and `remarks`. **Remarks go out only for `returned` and `rejected`** (on a `filed` request they can be Logistics' note to the account specialist). The status line: filed "<AS first name> is checking it" ("We’re checking it" when none is assigned), returned "Needs a fix from you", endorsed "Logistics is setting the amount", approved "Approved. Your voucher is being made", issued "₱X voucher ready" (the approved amount, never the code), used "Used on order …" (else "Used on Dec 20", else "Used"), rejected "Closed", covered "Closed. Another request covers this delivery". No BOS, ERP, amount computed, notes or voucher code is ever sent (a test checks the JSON). Fix and resend is slice 33; no live refresh until the customer bell (35).
-- **A customer's own request screen** (slice 31b, user's OK 2026-12-22): `/my-requests/{id}` (shell) reads `GET /api/my/requests/{id}` (the request; Previous / Next / "i of n" come in the same answer, inside their own requests, newest first), `/history`, `/photos` and `GET /api/my/photos/{id}` (the file, inline, `nosniff`). Same scope as the list; an id that is not theirs is a 404 from the request, an empty list from history and photos, and a 404 from the file. The request carries only what the list's rule allows, plus their own email and notes, the delivery fields, the approved amount once approved, the used order and date once used, and two flags that choose the egg labels (`auto`: the system approved it alone; `skipped`: an RA request its account specialist approved without Logistics). Never the voucher code, any BOS or ERP field, the BOS amount, a staff name beyond the specialist's first name, or a note staff wrote for each other. **History** shows only these events, worded by the server (`MyRequestDetailController::EVENTS`): filed ("You filed this request", or "We started this request for you" when staff or the RA did), fixed, returned, endorsed ("Your account specialist checked this and sent it to Logistics"), approved ("We approved this"), code created, code used, rejected, covered and reopened. Every other event (BOS checks, a send-back between staff, code failures, email logs) stays hidden. A note comes with `returned` and `rejected` only. Photos: only their own uploads; an RA request does not borrow the paired claim's. No Fix and resend button yet (slice 33).
+- **A customer's own request screen** (slice 31b, user's OK 2026-12-22): `/my-requests/{id}` (shell) reads `GET /api/my/requests/{id}` (the request; Previous / Next / "i of n" come in the same answer, inside their own requests, newest first), `/history`, `/photos` and `GET /api/my/photos/{id}` (the file, inline, `nosniff`). Same scope as the list; an id that is not theirs is a 404 from the request, an empty list from history and photos, and a 404 from the file. The request carries only what the list's rule allows, plus their own email and notes, the delivery fields, the approved amount once approved, the used order and date once used, and two flags that choose the egg labels (`auto`: the system approved it alone; `skipped`: an RA request its account specialist approved without Logistics). Never the voucher code, any BOS or ERP field, the BOS amount, a staff name beyond the specialist's first name, or a note staff wrote for each other. **History** shows only these events, worded by the server (`MyRequestDetailController::EVENTS`): filed ("You filed this request", or "We started this request for you" when staff or the RA did), confirmed ("You checked and confirmed this request"), photo asked ("Your account specialist asked you for a photo"), fixed, returned, endorsed ("Your account specialist checked this and sent it to Logistics"), approved ("We approved this"), code created, code used, rejected, covered and reopened. Every other event (BOS checks, a send-back between staff, code failures, email logs) stays hidden. A note comes with `returned` and `rejected` only. Photos: only their own uploads; an RA request does not borrow the paired claim's. No Fix and resend button yet (slice 33).
 - **A customer's own vouchers** (slice 32a, `GET /api/my/vouchers`, `vouchers.view` of the Customer role, user's decisions 2026-12-22): the vouchers whose `customer_id` is theirs, only `active` (shown as ready) and `used` (a pending or failed one has no code to hand out), of requests that are not deleted. **Vouchers of imported (old sheet) requests are included**: the code works in Shopify, and the hourly usage sync marks the used ones over time, so until it does an old code that was already used can show as ready. The customer sees the code, amount, issued and used dates, the used order, and "N pcs, issue" of the request; never a BOS or ERP field, the approver, a staff name, a ticket number or a Shopify id (a test checks the JSON). The totals (ready, used, issued) count every voucher and ignore the search. The tickets are the newest 50 ready and 20 used; `?ready=` and `?used=` ask for more (**Show 50 more** / **Show 20 more**, up to 500), and `?q=` searches code and used order over all of them, so nothing is out of reach. The search box shows only once the customer holds more than 8 vouchers. Staff reach none of it (the `customer` guard only).
 - **A customer's Home** (slice 32b, `GET /api/my/home`, any signed-in customer, user's decisions 2026-12-22): the egg wallet, with the same scope as the two pages above. `wallet` is the ready and used totals (exact strings); `progress` is the customer's open requests (`filed`, `returned`, `endorsed`, `approved`; never imported, deleted, issued, used or closed ones), returned first, then newest, at most 10, in the Requests list's row shape (the same status line and remarks rule); `used` is the latest 5 used vouchers (code, amount, date, order). **Each part is sent only if the Customer role holds its permission** (`requests.view` for `progress`, `vouchers.view` for `wallet` and `used`; `can` says which), so turning a box off on the Roles screen also hides it here. The hero's state is worked out in the browser from these (ready vouchers, else the newest open request that is not `returned`, else any used voucher, else nothing). No BOS, ERP, staff or Shopify field (a test checks the JSON).
 
@@ -140,12 +140,25 @@ Business rules, one place each. Tables, columns, the stage table, background job
   The order reference is required when filing. A second customer's claim on the same order and DR gets their customer id behind it
   (`RTV-45500-37690-21`, QA-07); its `filed` event is written after the response.
 - Whoever endorses a request cannot approve it.
-- **Imported requests are view only** (QA-09, user's decision 2026-12-24): the old sheet says where they stand, and one approved here would wait for
-  a voucher that is never made. No review action, Fix and resend, photo added or removed, for anyone (409 "This request came from the old sheet, so
-  it is view only here."). Only its voucher email can be sent again (Resend, Vouchers). It needs nobody, and the Dashboard leaves it out of what
-  is open and what waits longest; the lists, their chips and the Dashboard's totals keep it.
+- **Imported requests are view only while the sheet switches are off** (QA-09, user's decision 2026-12-24): the old sheet says where they stand. No
+  review action, Fix and resend, photo added or removed, for anyone (409 "This request came from the old sheet, so it is view only here."). Only its
+  voucher email can be sent again (Resend, Vouchers). It needs nobody, and the Dashboard leaves it out of what is open and what waits longest; the
+  lists, their chips and the Dashboard's totals keep it.
+- **Google Form requests** (pilot part 3a, user's OK 2026-12-27; `source = import`): while `sheet_sync_on` and `sheet_two_way_on` are both on
+  (`SettingRules::sheetOpen`, from the cache, so a cold cache reads as off) they are reviewed here with the same actions and permissions as other
+  requests, count in "Needs you" and on the Dashboard, and each action marks the row to be written back (Old data import, Write back). They are
+  still never fixed here or added to: a returned one is closed, and the customer is mailed to file it again through the form (`VOUCHIFY_GOOGLE_FORM_URL`,
+  the link in that mail). A return made in the old app mails nobody.
+  - **BOS** (pilot part 3b, user's OK 2026-12-27): checked like other requests, but never approved by the system.
+  - **Voucher:** one approved here gets it from `CreateShopifyVoucher` with the code already in its sheet row (`sheet_code`; else from
+    the DR), and the customer is mailed the code. One the old app approved is that app's to make; if its code arrives while ours is still
+    pending or failed, theirs is the voucher.
+  - **Filed twice:** Vouchify refuses a new claim (staff or customer) on a delivery with an open form request of the same customer, or
+    one an account specialist passed. Still To verify, a form request whose delivery already has a voucher, or a Vouchify claim that
+    holds it or is the same customer's, is returned as "Duplicate SI Number" by the sheet job (up to 50 a run) and the customer is told it
+    was already filed. Any other live request on the same DR, RA included, is only shown on the request screen.
 - **Needs you** (slice 25, one rule, `VoucherRequest::needsYou`): a *filed* request needs anyone who can endorse (`requests.endorse`); an *endorsed*
-  one needs anyone who can approve (`requests.approve`) and did not endorse it. Only requests the person may see count (the scope above), never an imported one. Someone who can
+  one needs Logistics (`User::approvesClaims`) other than its endorser. Only requests the person may see count (the scope above), an imported one only while the sheet switches are on. Someone who can
   do neither has no "Needs you". It drives the staff Home (heading, chip, list `?stage=me`, the **Up next** card = the oldest such request by filing
   date) and the phone's Home badge (`counts.home` in `/api/me`; the admin's Home is the Dashboard, so no badge). The Dashboard's "need you" is the same rule.
   Not applied: the prototype hides an RA request while a customer claim on the same DR is open (`CoverRaRequests` already closes one of such a pair).
@@ -175,10 +188,23 @@ Business rules, one place each. Tables, columns, the stage table, background job
   refresh. The email of somebody who may be the account specialist (above) assigns it; none or any other leaves it unassigned and every AS sees it. `customer_no` is only kept in the
   event until slice 15 maps BOS codes. Stage `filed`, `source = ra`, ticket `RTV-<order>-<DR>-RA` (so a customer's claim on the same DR keeps
   its own ticket). The same `ra_no`, or the same order and DR, again changes nothing and answers 200 with the ticket. 3 queries, no session.
-  BOS checks it, but it is **never auto-approved**: its AS or an admin approves it alone (from `filed`, amount prefilled from BOS; needs `requests.approve`
+  BOS checks it, but it is **never auto-approved** (until its customer confirms it unchanged, below): its AS or an admin approves it alone (from `filed`, amount prefilled from BOS; needs `requests.approve`
   and `requests.endorse`, so never Logistics: 403, no button; QA-12, user's OK 2026-12-24) and never endorses it; Logistics is skipped. Everything after approval is the same (voucher, email).
   An RA request is **never returned to the customer** and never changed by Fix and resend, by the customer or staff (QA-06, user's OK
   2026-12-24): the customer did not file it. A wrong one is approved with a corrected amount, covered, or rejected by an admin.
+- **The customer confirms an RA request** (pilot part 7, user's OK 2026-12-27; `POST /api/my/requests/{id}/confirm`, `requests.edit`): once,
+  while it is still filed (button on their request screen; a customer filing that DR is sent there, and the insert refuses). They may change
+  the order number, pieces, concern type and account specialist, never the DR or its date.
+  - Order number and pieces unchanged: it stays `source = ra`, BOS is asked again and it is auto-approved on the usual conditions
+    (never "Others": the AS approves it). A photo is optional.
+  - Either one changed: it becomes their claim (`source = customer`, `ra_no` kept): the AS endorses, Logistics approves, never
+    auto-approved. A photo is required (by the form, as when filing).
+  - The ticket number stays. RA records list every request with an `ra_no`. The RA "filed" event is never mailed as the customer's.
+  - A request on the same DR under another customer's email says so on both request screens (staff).
+- **Ask for photo** (pilot part 8, user's OK 2026-12-27; `POST /api/requests/{id}/ask-photo`, `requests.endorse`): an RA request is
+  approved with or without a photo. While it is still filed, its AS (any AS for an unassigned one) or an admin may ask the customer
+  for one, at most once a day: a `photo_asked` event, which mails them and rings their bell. They add it on their request screen
+  (`requests.add`). Adding a photo writes no event, so the AS is not told when it arrives.
 - Covered (slice 10b): one delivery gets one voucher. Job `CoverRaRequests` (scheduler, every minute) pairs an RA request with a customer
   claim on the same DR: the RA request is covered when the claim holds the delivery (QA-07) and has the same pieces or already has its voucher (approved or later); the
   claim is covered when the RA request is already approved or later. Open on both sides with different pieces: nothing happens and the AS
@@ -187,17 +213,24 @@ Business rules, one place each. Tables, columns, the stage table, background job
   voucher job (QA-05, user's OK 2026-12-24): an `approved` request whose delivery already has another request's voucher is covered by that
   request (see Vouchers). The claim is not marked
   auto-validated by a match with RA (the BOS check does that). The customer is not emailed.
-- RA records screen (slice 28, `ras.view`, read only; user's decision 2026-12-22): `/ras` lists the requests with `source = ra`, one row per request, so it has
+- RA records screen (slice 28, `ras.view`, read only; user's decision 2026-12-22): `/ras` lists the requests with an `ra_no` (also one its customer changed), one row per request, so it has
   no table of its own. A return the RA app sent for a DR that already had a request is answered 200 and **not stored**, so it is not listed (no "Already
   filed" rows). Who sees which row is the Requests list's rule (`VoucherRequest::mine`: an AS their own and the unassigned ones, `requests.every` all). `ras.edit` has
   nothing to do yet. Search: customer name, RA number, DR or request number. The BOS amount is `amount_computed`.
 - Review actions (user's decisions, 2026-12-21). A customer request goes customer > account specialist > Logistics:
-  - The AS (`requests.endorse`) endorses it to Logistics, or returns it to the customer with remarks (required).
-  - Logistics (`requests.approve`) approves it with an amount above 0 (the BOS amount is prefilled, any amount may be
-    typed, both are in the history), or sends it back to the AS with remarks (required).
+  - The AS (`requests.endorse`) endorses it to Logistics, or returns it to the customer (pilot part 4, user's OK 2026-12-27) for
+    one of two reasons only, "Duplicate SI Number" or "Incorrect Attachments" (the old app's words), with an optional note after it.
+    A wrong detail is not a reason to return: the AS corrects it.
+  - **AS edit** (pilot part 5, user's OK 2026-12-27; `POST /api/requests/{id}/edit`, `requests.endorse`): while a claim is *filed* (also sent
+    back by Logistics) its concern type, order number, delivery date and pieces can be changed, never its DR or ticket number; RA requests
+    are not edited. The history keeps the new values (staff only). BOS is asked again, also if it was endorsed meanwhile, and an edited
+    claim is **never auto-approved**: a count changed to match BOS would skip Logistics.
+  - Logistics (`requests.approve` **and** `requests.every`, `User::approvesClaims`; an AS never) approves it with an amount above 0 (the BOS amount is prefilled, any amount may be
+    typed, both are in the history), sends it back to the AS with remarks (required), or disapproves it with a reason (`reject` from
+    `endorsed`, pilot part 4: `rejected`; the customer is emailed, a Google Form request's too (user's OK 2026-12-27), and its row reads "Disapproved").
   - An AS acts only on requests assigned to them; the endorser cannot approve. A request an AS approves alone is an RA
     request (slice 10): the AS holds `requests.approve` for those.
-  - Remarks are free text; the ready-made return reasons only fill the box, and staff can edit it.
+  - Remarks are free text; the ready-made return reasons only fill Logistics' box when sending back, and can be edited.
 - **Limits on typed amounts and pieces** (QA-13, user's OK 2026-12-24):
   - Highest voucher amount (`max_voucher_amount`, pesos above 0, default 20,000.00): nobody approves above it, for a claim or an RA request, also
     when they confirm, and neither does auto-approve.
@@ -211,7 +244,9 @@ Business rules, one place each. Tables, columns, the stage table, background job
   amount and no one needs to act, unless someone has already endorsed it or the amount is over the `auto_approve_limit`
   setting. That setting is an optional cap: 0.00 (the start) means no cap of its own (the highest voucher amount above still counts). The customer's BOS code must also be **confirmed**
   (slice 15b: `bos_code_status = confirmed`, see Customers); until an admin confirms codes (15c) nothing is auto-approved. Nor is a delivery that was over 180 days old
-  by BOS's date on the day it was filed, whatever date was typed and whoever filed it (QA-24, user's OK 2026-12-24): the history says why. A claim over the cap, or at `price_check`, takes the normal path.
+  by BOS's date on the day it was filed, whatever date was typed and whoever filed it (QA-24, user's OK 2026-12-24): the history says why.
+  With `auto_approve_on` off (pilot part 6, user's OK 2026-12-27) nothing is auto-approved; turning it on again approves nothing that was
+  already waiting with a match, so no batch of vouchers is made at once. A claim over the cap, or at `price_check`, takes the normal path.
   A person's action wins (QA-02, 2026-12-24): the job writes a claim's BOS result only if the claim is still `filed` and unchanged since
   the job read it. A reject, return or endorse made while BOS is read stays as the person left it, with no BOS result or history line; a
   claim still waiting is read again on the next run.
@@ -303,10 +338,10 @@ Business rules, one place each. Tables, columns, the stage table, background job
 ## Customer emails (slice 8, user's decisions 2026-12-21)
 - Job `SendRequestEmails` (scheduler, every minute, at most 10 a run) reads `request_events` and mails the customer: `filed` -> received
   (customer-filed only), `returned` -> returned (the remarks), `rejected` -> rejected (the reason), `code_created` -> voucher (code and
-  amount). Approval alone sends nothing: the voucher email follows within a minute. Endorse, send back, fix, reopen send nothing.
+  amount), `photo_asked` -> photo (only while still filed; a button to the request screen, or reply with the photo). Approval alone sends nothing: the voucher email follows within a minute. Endorse, send back, fix, reopen send nothing.
 - No controller sends mail. `request_emails` (unique `event_id`) means an event is mailed once. A failure keeps the error and is tried again after
   15 minutes, and after 5 tries every hour until the event is 7 days old, so a mail outage loses nothing (QA-17, user's OK 2026-12-24).
-  An event never tried is not mailed after 2 days, and `source = import` requests are never mailed (the sheet import must not mail anyone).
+  An event never tried is not mailed after 2 days, and `source = import` requests are never mailed by the sheet copy, only for a person's Resend, or a return, disapproval or voucher made here (Requests, Google Form requests).
 - Voucher mails go first, then what was never tried. A late mail that is no longer true is not sent: a returned or rejected request that has moved
   on since, a voucher already used. At most 200 an hour: InMotion's shared plans refuse mail above 250 an hour, and password codes and invites,
   which this count leaves out, need room too.
@@ -318,7 +353,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `email_resent` event, and `SendRequestEmails` mails the voucher (same code and amount) within a minute. Allowed only for a request the
   person may see that is `issued` with an `active` voucher and has no earlier resend still waiting (a resend that kept failing stops
   blocking after its 5 attempts or 2 days). A used or failed code is never sent again. The sheet import's own rule is unchanged: imported
-  requests are never mailed on their own, only when a person clicks Resend.
+  requests are never mailed on their own, only when a person clicks Resend, or returns or disapproves one here.
 - Left out: the "Shop now" button (no public store address yet), an animated egg, Filipino copy.
 
 ## Notifications: the bell (slice 27a, user's decisions 2026-12-22)
@@ -339,7 +374,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   `filed` by staff or RA "We started RTV-... for you"; `returned` "needs a fix" (the remarks) while still returned, else "was returned to you"; `endorsed`, latest per request,
   "passed the first check" (the detail follows the stage); `code_created` "Your ₱X voucher is ready" with the **crack** action while the voucher is not used; `code_used`
   "Voucher used on order ..." (amount and code); `rejected` "was closed" (the reason) and `covered` "was closed" ("Another request covers this delivery.": a cover sends no email,
-  and its note, which names the other request, never leaves). Not `approved` (the code follows), fixes, send-backs, BOS checks, emails, code failures, imports.
+  and its note, which names the other request, never leaves); `photo_asked` "needs a photo" while still filed, else "We asked for a photo". Not `approved` (the code follows), fixes, send-backs, BOS checks, emails, code failures, imports.
   The two routes are shared by staff and customers (`auth:web,customer`); who hears what is still decided only in `Notifications`.
 - Stored: only what a person has read, on their `users` row (a customer: their `customers` row, the same two columns) (`notes_read_at`: everything up to then; `notes_read_ids`: single ones opened, the newest 50). A person who
   never read anything has the last 6 days unread. `POST /api/notifications/read` takes `{all: true}` or `{id}`; the id is only an event number in that person's own marker,
@@ -476,20 +511,39 @@ Business rules, one place each. Tables, columns, the stage table, background job
   values and the problems, and the problem rows go to `storage/app/private/import-dry-run.csv`.
 - Import (slice 12b-1, `php artisan vouchify:import-sheet`, user's decisions 2026-12-21): `SheetImporter` upserts on `ticket_no`;
   `voucher_requests.row_hash` (the sheet row without `sync_status` and `last_sync_check`) skips unchanged rows. A Vouchify request
-  with the same ticket is never touched; the sheet wins over `source = import` requests. Stage: approved -> `issued` when the old Shopify
+  with the same ticket is never touched; the sheet wins over `source = import` requests. Stage: approval "Disapproved" -> `rejected`;
+  approval starting "Approved" (never merely containing it) -> `issued` when the old Shopify
   code is linked (a voucher row), else `approved`; checker "Return To Maker" -> `returned`; approval "Return to Maker" with the checker
   not returning -> `filed` (Logistics sent it back to the AS); checker Endorse -> `endorsed`; else `filed`. A voucher is made only when the
   row has a Shopify discount id and a code, one per code, per DR and per request (a repeat stays a request with the flag
-  `voucher_not_created`). Imported requests are never BOS-checked, never given a new code (`CheckDrInErp` and `CreateShopifyVoucher` skip
-  `source = import`; `erp_status` stays `pending`), never mailed. Unknown customers are created (Shopify ID as text, left empty when
+  `voucher_not_created`).
+- **The sheet never takes a request backwards** (pilot part 1, user's OK 2026-12-27): a request with a voucher (`issued`, `used`) keeps
+  its stage, an approval is never undone (a later "Disapproved" or Pending is ignored), and Pending never moves one back to To verify;
+  only Logistics' "Return to Maker" does. A refused move brings none of its endorsement, approval or remarks with it, the other cells
+  still copy, and the history says "(it says ...; kept as ...)". A blank cell never empties an approved or voucher amount, and once BOS
+  was asked its figure (`amount_computed`) stays. `sheet_code` keeps the row's `voucher_code` (rows copied earlier get it on the next
+  run, with no history line). `row_hash` is set only by the sheet copy, so it marks a request as from the Google Form.
+  While the sheet switches are off, imported requests are never BOS-checked, never given a new code and never mailed (Requests, Google
+  Form requests, says what changes while they are on). Unknown customers are created (Shopify ID as text, left empty when
   another customer has it); unknown AS and approver emails become inactive users (roles Account Specialist and Logistics, activated
   in slice 14). A row with no ticket or a bad email is skipped and counted. The old photo links stay in the `imported` event; slice 12c-1
   links each `DocId` as a `drive` photo (new rows on import, older ones once with `php artisan vouchify:link-drive-photos`, no Google call). Issue types are the sheet's: Returned breakages, Un-served, Wrong SKU delivered, Underweight, Others
   (`breakages` switched off, not deleted).
-- Sync (slice 12b-2, user's decisions 2026-12-21): job `SyncSheetRequests`, scheduler every 15 minutes, runs the same importer. Off until
+- Sync (slice 12b-2, user's decisions 2026-12-21): job `SyncSheetRequests`, scheduler every 5 minutes, runs the same importer. Off until
   `php artisan vouchify:set-setting sheet_sync_on on` (default off; 1 query and no Google call while off). A run that created or
   updated nothing writes no `sync_runs` row; a Google failure is one failed row and the next run retries. A request already `used`
   never goes back to `issued` when its sheet row is edited. Rows removed from the sheet leave their request in place.
+- **Write back** (pilot part 2, user's OK 2026-12-27; `SheetWriter`): with `sheet_two_way_on` (off by default) and `sheet_sync_on`,
+  the same job then writes what Vouchify did to the request's row. Only requests with `sheet_state = due` (`sent` once written, null
+  when the old app moved it last), only rows already there, only status cells: `checker_status`, `approval_status`, `rtm_remarks`,
+  an empty `endorsement_date`, the four edited values (`type_of_concern`, `order_reference`, `si_date`, `qty` and `total_egg_in_pcs`;
+  `sheet_edited` until written, and the copy does not take them back meanwhile), and on an approval its date, approver, amount, code, discount id and the two activation times. To
+  verify = Pending/Pending (with a reason: Logistics' "Return to Maker"), returned or covered = "Return To Maker", endorsed =
+  "Endorse", rejected = "Disapproved". "Approved" is written only once the voucher exists, and never taken back. Text is written raw,
+  never as a formula. A row that changed and was not copied yet waits for the next run. Both sides moved it: Vouchify wins and is
+  written again (also over a stale copy AppSheet saved), except that an approval the old app made wins. A failed write is a failed
+  `sheet_write` row and is tried again. `php artisan vouchify:preview-sheet-writes` lists the changes and writes nothing.
+  The service account needs edit access.
 - Values in the sheet (2026-12-21, 5,563 rows): `type_of_concern` RETURNED BREAKAGES 5,523, UN-SERVED 20, WRONG SKU DELIVERED 15,
   UNDERWEIGHT 5; `checker_status` Endorse, Return To Maker, Pending; `approval_status` Approved, Pending, Return to Maker; `unit` PC only.
   Old rows hold a plain SI number (e.g. `273638`) in `si_number`, not a DR: 1,769 rows.

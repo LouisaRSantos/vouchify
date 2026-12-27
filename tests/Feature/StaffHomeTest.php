@@ -77,13 +77,13 @@ class StaffHomeTest extends TestCase
         $this->make('filed', $other);            // someone else's
         $this->make('filed', null);              // unassigned (not RA): nobody's AS sees it
         $this->make('returned', $as);            // not a turn for staff
-        $this->make('endorsed', $as, ['endorsed_by' => $other->id, 'endorsed_at' => now()]); // an AS may approve, and this is not theirs
+        $this->make('endorsed', $as, ['endorsed_by' => $other->id, 'endorsed_at' => now()]); // Logistics' turn, never an AS's
 
         $res = $this->list($as, '?stage=me');
 
-        $res->assertJsonPath('counts.me', 2)->assertJsonPath('total', 2)->assertJsonCount(2, 'items');
+        $res->assertJsonPath('counts.me', 1)->assertJsonPath('total', 1)->assertJsonCount(1, 'items');
         $this->assertContains($mine->id, array_column($res->json('items'), 'id'));
-        $this->assertSame('', $res->json('own')); // both can endorse and approve: no stage is left out of the chips
+        $this->assertSame('', $res->json('own')); // both can endorse and approve (RA): no stage is left out of the chips
     }
 
     public function test_the_endorser_does_not_need_to_approve_what_they_endorsed(): void

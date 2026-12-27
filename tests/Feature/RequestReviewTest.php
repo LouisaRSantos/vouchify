@@ -117,7 +117,7 @@ class RequestReviewTest extends TestCase
     public function test_an_imported_request_is_view_only(): void
     {
         $admin = $this->staff('admin');
-        $extra = ['remarks' => 'No.', 'amount' => '5.00'];
+        $extra = ['reason' => 'attachment', 'remarks' => 'No.', 'amount' => '5.00'];
         foreach (RequestReviewController::ACTIONS as $action => [, $froms]) {
             foreach ($froms as $from) {
                 $r = $this->make($from, null, ['source' => 'import', 'customer_dr' => null]);
@@ -156,15 +156,15 @@ class RequestReviewTest extends TestCase
         $as = $this->staff('account_specialist');
         $r = $this->make('filed', $as);
 
-        $this->review($as, $r, ['action' => 'return', 'remarks' => '  '], 1)->assertUnprocessable()->assertJsonValidationErrors('remarks');
+        $this->review($as, $r, ['action' => 'return', 'remarks' => 'x'], 1)->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->assertSame('filed', $r->refresh()->stage);
 
-        $this->review($as, $r, ['action' => 'return', 'remarks' => ' The DR number can\'t be read. '])->assertOk()->assertJsonPath('request.stage', 'returned');
+        $this->review($as, $r, ['action' => 'return', 'reason' => 'attachment', 'remarks' => ' The DR number can\'t be read. '])->assertOk()->assertJsonPath('request.stage', 'returned');
 
         $r->refresh();
-        $this->assertSame(['returned', "The DR number can't be read."], [$r->stage, $r->remarks]);
+        $this->assertSame(['returned', "Incorrect Attachments: The DR number can't be read."], [$r->stage, $r->remarks]);
         $e = RequestEvent::sole();
-        $this->assertSame(['returned', 'filed', 'returned', "The DR number can't be read."], [$e->action, $e->from_stage, $e->to_stage, $e->note]);
+        $this->assertSame(['returned', 'filed', 'returned', "Incorrect Attachments: The DR number can't be read."], [$e->action, $e->from_stage, $e->to_stage, $e->note]);
     }
 
     public function test_logistics_approves_with_an_amount_and_it_is_saved_as_a_decimal(): void
@@ -243,12 +243,12 @@ class RequestReviewTest extends TestCase
         $ra = $this->make('filed', $as, ['source' => 'ra', 'customer_dr' => null]);
 
         foreach ([$as, $this->staff('admin')] as $user) {
-            $this->review($user, $ra, ['action' => 'return', 'remarks' => 'Wrong pieces.'])->assertStatus(422)
+            $this->review($user, $ra, ['action' => 'return', 'reason' => 'attachment', 'remarks' => 'Wrong pieces.'])->assertStatus(422)
                 ->assertJsonPath('message', 'An RA request is not returned to the customer. Approve it, or ask an admin to reject it.');
         }
         $this->assertSame(['filed', null, 0], [$ra->refresh()->stage, $ra->remarks, RequestEvent::count()]);
 
-        $this->assertSame(['approve'], $this->acting($as)->getJson("/api/requests/{$ra->id}")->assertOk()->json('request.actions'));
+        $this->assertSame(['approve', 'ask_photo'], $this->acting($as)->getJson("/api/requests/{$ra->id}")->assertOk()->json('request.actions'));
         $ra->forceFill(['stage' => 'returned'])->save(); // one returned before the rule: no Fix either
         $this->assertSame([], $this->acting($as)->getJson("/api/requests/{$ra->id}")->assertOk()->json('request.actions'));
     }
@@ -416,7 +416,7 @@ class RequestReviewTest extends TestCase
         $filed = $this->make('filed', $as);
 
         $this->review($lg, $filed, ['action' => 'endorse'], 1)->assertForbidden();      // Logistics does not verify
-        $this->review($lg, $filed, ['action' => 'return', 'remarks' => 'x'], 1)->assertForbidden();
+        $this->review($lg, $filed, ['action' => 'return', 'reason' => 'attachment'], 1)->assertForbidden();
         $this->review($as, $filed, ['action' => 'bogus'], 1)->assertUnprocessable();
         $this->assertSame(0, RequestEvent::count());
     }
@@ -440,6 +440,33 @@ class RequestReviewTest extends TestCase
         $this->review($this->staff('admin'), new VoucherRequest(['id' => 999]), ['action' => 'endorse'])->assertNotFound();
     }
 
+    public function test_a_claim_is_returned_only_for_a_duplicate_or_a_wrong_attachment(): void
+    {
+        $as = $this->staff('account_specialist');
+        $r = $this->make('filed', $as);
+
+        $this->review($as, $r, ['action' => 'return', 'remarks' => 'The quantity is wrong.'], 1)->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->review($as, $r, ['action' => 'return', 'reason' => 'quantity'], 1)->assertUnprocessable()->assertJsonValidationErrors('reason');
+        $this->review($as, $r, ['action' => 'return', 'reason' => 'duplicate'])->assertOk();
+
+        $this->assertSame('Duplicate SI Number', $r->refresh()->remarks); // the old app's words
+    }
+
+    public function test_an_endorsed_claim_is_decided_by_logistics_alone(): void
+    {
+        $as = $this->staff('account_specialist');
+        $lg = $this->staff('logistics');
+        $r = $this->make('endorsed', $as, ['endorsed_by' => $this->staff('admin')->id]); // not this specialist's own endorsement
+
+        foreach (['approve' => ['amount' => '5.00'], 'send_back' => ['remarks' => 'No.'], 'reject' => ['from' => 'endorsed', 'remarks' => 'No.']] as $action => $extra) {
+            $this->review($as, $r, ['action' => $action, ...$extra], 1)->assertForbidden();
+        }
+        // Logistics disapproves an endorsed claim, and closes nothing else
+        $this->review($lg, $this->make('filed', $as), ['action' => 'reject', 'from' => 'filed', 'remarks' => 'No.'], 1)->assertForbidden();
+        $this->review($lg, $r, ['action' => 'reject', 'from' => 'endorsed', 'remarks' => 'Not on the DR.'])->assertOk()->assertJsonPath('request.stage', 'rejected');
+        $this->review($lg, $r, ['action' => 'reopen'], 1)->assertForbidden();
+    }
+
     public function test_the_detail_lists_what_this_person_may_do(): void
     {
         $as = $this->staff('account_specialist');
@@ -450,9 +477,10 @@ class RequestReviewTest extends TestCase
 
         $actions = fn (User $u, VoucherRequest $r) => $this->assertMaxQueries(3, fn () => $this->acting($u)->getJson("/api/requests/{$r->id}")->assertOk()->json());
 
-        $this->assertSame(['endorse', 'return'], $actions($as, $filed)['request']['actions']);
+        $this->assertSame(['endorse', 'return', 'edit'], $actions($as, $filed)['request']['actions']);
         $this->assertSame([], $actions($lg, $filed)['request']['actions']);
-        $this->assertSame(['approve', 'send_back'], $actions($lg, $endorsed)['request']['actions']);
+        $this->assertSame(['approve', 'send_back', 'reject'], $actions($lg, $endorsed)['request']['actions']); // reject is Disapprove
+        $this->assertSame([], $actions($as, $endorsed)['request']['actions']); // never the account specialist's to decide
         $mine = $actions($admin, $endorsed)['request'];
         $this->assertSame(['send_back', 'reject'], $mine['actions']); // the endorser cannot approve
         $this->assertTrue($mine['you_endorsed']);

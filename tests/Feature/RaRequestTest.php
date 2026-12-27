@@ -307,7 +307,7 @@ class RaRequestTest extends TestCase
         $c->update(['account_specialist_id' => $as->id]);
 
         $detail = $this->assertMaxQueries(3, fn () => $this->acting($as)->getJson("/api/requests/{$r->id}"))->assertOk();
-        $this->assertSame(['id' => $c->id, 'ticket' => $c->ticket_no, 'stage' => 'filed', 'status' => 'To verify', 'pcs' => 30, 'source' => 'customer'], $detail->json('request.other'));
+        $this->assertSame(['id' => $c->id, 'ticket' => $c->ticket_no, 'stage' => 'filed', 'status' => 'To verify', 'pcs' => 30, 'source' => 'customer', 'other_customer' => false], $detail->json('request.other'));
         $this->assertContains('cover', $detail->json('request.actions'));
 
         $this->assertMaxQueries(3, fn () => $this->acting($as)->postJson("/api/requests/{$r->id}/cover", ['other' => $c->id]))

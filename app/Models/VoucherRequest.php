@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SettingRules;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -51,10 +52,10 @@ class VoucherRequest extends Model
 
     /**
      * "Needs you" (slice 25), the one rule behind the Staff Home, the Requests list's `?stage=me` and the phone badge: a filed
-     * request waits for someone who can endorse; an endorsed one waits for someone who can approve and did not endorse it.
+     * request waits for someone who can endorse; an endorsed one waits for Logistics (User::approvesClaims) other than its endorser.
      * (The Dashboard's `need` is the same rule, worked out over its grouped rows.) A SQL condition and its bindings, with $p
-     * the table alias like 'r.'; null when this person can do neither, so nothing ever needs them. An imported request needs nobody:
-     * it is view only (QA-09).
+     * the table alias like 'r.'; null when this person can do neither, so nothing ever needs them. A request from the old sheet
+     * needs nobody while it is view only (QA-09, SettingRules::sheetOpen).
      *
      * @return array{0: string, 1: list<int>}|null
      */
@@ -65,12 +66,14 @@ class VoucherRequest extends Model
         if ($user->hasPermission('requests.endorse')) {
             $parts[] = "{$p}stage = 'filed'";
         }
-        if ($user->hasPermission('requests.approve')) {
+        if ($user->approvesClaims()) {
             $parts[] = "({$p}stage = 'endorsed' and ({$p}endorsed_by is null or {$p}endorsed_by <> ?))";
             $bind[] = $user->id;
         }
 
-        return $parts ? ["({$p}source <> 'import' and (".implode(' or ', $parts).'))', $bind] : null;
+        $mine = SettingRules::sheetOpen() ? '' : "{$p}source <> 'import' and ";
+
+        return $parts ? ["({$mine}(".implode(' or ', $parts).'))', $bind] : null;
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Mail\RequestMail;
 use App\Models\IssueType;
 use App\Models\RequestEvent;
 use App\Support\ApiLog;
+use App\Support\SheetWriter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -14,7 +15,10 @@ use Throwable;
  * Emails the customer about their request (docs/rules.md, Customer emails). Runs from the scheduler every minute,
  * inline, and is safe to run twice. It reads request_events, so no controller sends mail or spends a query on it:
  *   filed -> received, returned -> returned, rejected -> rejected, code_created -> voucher (code and amount),
- *   email_resent -> voucher again (a person asked for it; allowed for imported requests too, only while the voucher is active).
+ *   email_resent -> voucher again (a person asked for it; allowed for imported requests too, only while the voucher is active),
+ *   photo_asked -> photo (the account specialist asked for one; only while the request is still filed).
+ * A request from the old sheet is mailed only for what Vouchify did to it (docs/pilot.md): a return (file it again through the
+ * form, or that it was a duplicate), a disapproval, the voucher made here, and a resend. The sheet copy writes none of those events.
  * One request_emails row per event (unique event_id) means an event is mailed once. A failure keeps the error and is
  * tried again after RETRY_MINUTES, and after MAX_ATTEMPTS every LATER_MINUTES until the event is RETRY_DAYS old, so an outage
  * loses no mail (QA-17). An event never tried is not mailed once it is WINDOW_DAYS old (old data).
@@ -42,7 +46,7 @@ class SendRequestEmails
     public const RETRY_DAYS = 7;
 
     /** event action => email kind */
-    private const KINDS = ['filed' => 'received', 'returned' => 'returned', 'rejected' => 'rejected', 'code_created' => 'voucher', 'email_resent' => 'voucher'];
+    private const KINDS = ['filed' => 'received', 'returned' => 'returned', 'rejected' => 'rejected', 'code_created' => 'voucher', 'email_resent' => 'voucher', 'photo_asked' => 'photo'];
 
     public function handle(): void
     {
@@ -56,11 +60,13 @@ class SendRequestEmails
             ->whereIn('e.action', array_keys(self::KINDS))
             ->where('e.created_at', '>=', $now->copy()->subDays(self::RETRY_DAYS))
             ->whereNull('r.deleted_at')
-            ->where(fn ($q) => $q->where('r.source', '!=', 'import')->orWhere('e.action', 'email_resent')) // the sheet import must never mail anyone, but a person's Resend is asked for
+            ->where(fn ($q) => $q->where('r.source', '!=', 'import')->orWhereIn('e.action', ['email_resent', 'returned', 'rejected']) // the sheet copy must never mail anyone,
+                ->orWhere(fn ($q) => $q->where('e.action', 'code_created')->whereNotNull('r.sheet_state'))) // so a voucher only for one approved here
             ->where(fn ($q) => $q->where('e.action', '!=', 'email_resent')->orWhere('v.status', 'active')) // a used code is not sent again
             ->where(fn ($q) => $q->where('e.action', '!=', 'code_created')->orWhereNull('v.status')->orWhere('v.status', '!=', 'used'))
             ->where(fn ($q) => $q->whereNotIn('e.action', ['returned', 'rejected'])->orWhereColumn('r.stage', 'e.action')) // the action and the stage have the same name
-            ->where(fn ($q) => $q->where('e.action', '!=', 'filed')->orWhere('r.source', 'customer')) // an RA request was not filed by the customer
+            ->where(fn ($q) => $q->where('e.action', '!=', 'photo_asked')->orWhere('r.stage', 'filed'))
+            ->where(fn ($q) => $q->where('e.action', '!=', 'filed')->orWhere(fn ($q) => $q->where('r.source', 'customer')->whereNull('r.ra_no'))) // the RA app started it, not the customer
             ->where(fn ($q) => $q
                 ->where(fn ($q) => $q->whereNull('m.id')->where('e.created_at', '>=', $now->copy()->subDays(self::WINDOW_DAYS)))
                 ->orWhere(fn ($q) => $q->whereNull('m.sent_at')->where('m.updated_at', '<=', $now->copy()->subMinutes(self::RETRY_MINUTES))
@@ -69,7 +75,7 @@ class SendRequestEmails
             ->orderByRaw('case when m.id is null then 0 else 1 end')
             ->orderBy('e.id')
             ->limit(self::PER_RUN)
-            ->get(['e.id as event_id', 'e.request_id', 'e.action', 'e.note', 'r.ticket_no', 'r.dr_no', 'r.pcs_claimed', 'r.issue_type_id',
+            ->get(['e.id as event_id', 'e.request_id', 'e.action', 'e.note', 'r.source', 'r.ticket_no', 'r.dr_no', 'r.pcs_claimed', 'r.issue_type_id',
                 'c.email', 'c.name', 'v.id as voucher_id', 'v.code', 'v.amount', 'm.id as mail_id']);
 
         if ($work->isEmpty()) {
@@ -100,8 +106,9 @@ class SendRequestEmails
     {
         $issue = collect(IssueType::cached())->firstWhere('id', $row->issue_type_id)['name'] ?? '';
 
-        return ['name' => $row->name, 'ticket' => $row->ticket_no, 'dr' => trim($row->dr_no), 'pcs' => $row->pcs_claimed,
-            'issue' => $issue, 'note' => (string) $row->note, 'code' => $row->code, 'amount' => $row->amount];
+        return ['id' => $row->request_id, 'name' => $row->name, 'ticket' => $row->ticket_no, 'dr' => trim($row->dr_no), 'pcs' => $row->pcs_claimed,
+            'issue' => $issue, 'note' => (string) $row->note, 'code' => $row->code, 'amount' => $row->amount,
+            'old' => $row->source === 'import', 'dup' => $row->source === 'import' && str_starts_with((string) $row->note, SheetWriter::DUPLICATE), 'form' => config('sheets.form_url')];
     }
 
     private function sent(object $row, string $kind, $now): void

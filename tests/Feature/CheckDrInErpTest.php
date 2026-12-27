@@ -400,6 +400,22 @@ class CheckDrInErpTest extends TestCase
         $this->assertSame([2, 2, 1], [$counts['checked'], $counts['ok'], $counts['approved']]);
     }
 
+    public function test_with_auto_approval_off_a_matching_claim_waits_for_a_person(): void
+    {
+        Setting::find('auto_approve_on')->update(['value' => false]);
+        $this->bos('MADBDR0000000001', '14000084', '5', '50');
+        $r = $this->claim('MADBDR0000000001', 5);
+
+        $this->run_();
+
+        $this->assertSame(['filed', 'ok', null], [$r->refresh()->stage, $r->erp_status, $r->amount_approved]);
+        $this->assertStringEndsWith('auto-approval is off. Held for the AS.', RequestEvent::where('request_id', $r->id)->sole()->note);
+
+        Setting::find('auto_approve_on')->update(['value' => true]);
+        $this->run_(); // turning it on again approves nothing that was already waiting
+        $this->assertSame('filed', $r->refresh()->stage);
+    }
+
     public function test_a_held_claim_is_approved_once_its_code_is_confirmed(): void
     {
         foreach (['VICBDR1', 'VICBDR2', 'VICBDR3', 'VICBDR4'] as $dr) {

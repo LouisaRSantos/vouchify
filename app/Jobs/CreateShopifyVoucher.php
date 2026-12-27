@@ -6,6 +6,7 @@ use App\Models\RequestEvent;
 use App\Models\SyncRun;
 use App\Models\Voucher;
 use App\Support\Peso;
+use App\Support\SettingRules;
 use App\Support\Shopify;
 use App\Support\ShopifyException;
 use App\Support\VoucherCode;
@@ -29,6 +30,8 @@ use Throwable;
  * same minute end here: the earlier approval gets the voucher, the other is covered.
  * A run is failed only when nothing in it succeeded (the user's choice, 2026-12-24): one customer's problem stays on its request.
  *
+ * A Google Form request gets one only when it was approved here (`sheet_state = due`) while the sheet switches are on, with the
+ * code already in its sheet row (docs/pilot.md). One the old app approved is that app's to make.
  * Shopify writes are looped here, so a run makes at most PER_RUN of them (the user's OK, 2026-12-21).
  * Queries, per run: 1 to find the work (none = nothing else, no sync_runs row); then per request about 4 writes, 6 for a retry.
  */
@@ -50,7 +53,8 @@ class CreateShopifyVoucher
             ->join('customers as c', 'c.id', '=', 'r.customer_id')
             ->leftJoin('vouchers as v', 'v.request_id', '=', 'r.id')
             ->where('r.stage', 'approved')
-            ->where('r.source', '!=', 'import') // imported requests never get a new code (slice 12b)
+            ->where(fn ($q) => $q->where('r.source', '!=', 'import') // the old sheet's own approvals never get a new code (slice 12b)
+                ->when(SettingRules::sheetOpen(), fn ($q) => $q->orWhere(fn ($q) => $q->where('r.sheet_state', 'due')->where('r.dr_no', '!=', ''))))
             ->whereNull('r.deleted_at')
             ->where(fn ($q) => $q->whereNull('v.id')
                 ->orWhere(fn ($q) => $q->whereIn('v.status', ['pending', 'failed'])
@@ -59,7 +63,7 @@ class CreateShopifyVoucher
                     ->where(fn ($q) => $q->where('v.attempts', '<', self::MAX_ATTEMPTS)->orWhere('v.updated_at', '<=', $now->copy()->subMinutes(self::LATER_MINUTES)))))
             ->orderByRaw('case when v.id is null then 0 else 1 end')->orderBy('r.approved_at')->orderBy('r.id')
             ->limit(self::PER_RUN)
-            ->get(['r.id as request_id', 'r.dr_no', 'r.amount_approved', 'r.customer_id', 'c.email', 'c.shopify_customer_id', 'v.id as voucher_id', 'v.error']);
+            ->get(['r.id as request_id', 'r.source', 'r.sheet_code', 'r.dr_no', 'r.amount_approved', 'r.customer_id', 'c.email', 'c.shopify_customer_id', 'v.id as voucher_id', 'v.error']);
 
         if ($work->isEmpty()) {
             return;
@@ -72,7 +76,7 @@ class CreateShopifyVoucher
             $voucherId = $row->voucher_id;
             $shopify->about($row->request_id); // the API log names the request
             try {
-                $code = VoucherCode::forDr($row->dr_no);
+                $code = $row->source === 'import' && $row->sheet_code !== null ? $row->sheet_code : VoucherCode::forDr($row->dr_no);
                 $amount = bcadd((string) $row->amount_approved, '0', 2);
 
                 if ($voucherId !== null && ! $this->take($row, $amount)) {

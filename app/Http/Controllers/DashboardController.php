@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\SendRequestEmails;
 use App\Models\IssueType;
 use App\Models\VoucherRequest;
+use App\Support\SettingRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -57,7 +58,7 @@ class DashboardController extends Controller
                 ."coalesce(endorsed_by = ?, 0) as mine, source = 'import' as old, ".'count(*) as n, sum(pcs_claimed) as pcs, '
                 .'(select min(created_at) from voucher_requests where deleted_at is null) as first_at, '
                 // approved a while ago and still no voucher; mails that keep failing (QA-18: an outage shows here)
-                ."sum(case when stage = 'approved' and source <> 'import' and approved_at < ? then 1 else 0 end) as stuck, "
+                ."sum(case when stage = 'approved' and (source <> 'import' or sheet_state = 'due') and approved_at < ? then 1 else 0 end) as stuck, "
                 .'(select count(*) from request_emails where sent_at is null and attempts >= ? and created_at >= ?) as mails',
                 [$from, $p0, $user->id, now()->subMinutes(self::STUCK_MINUTES), SendRequestEmails::MAX_ATTEMPTS, now()->subDays(SendRequestEmails::RETRY_DAYS)],
             )
@@ -65,7 +66,8 @@ class DashboardController extends Controller
 
         $claims = fn (int $b) => $rows->where('b', $b)->reject(fn ($r) => in_array($r->stage, self::CLOSED, true));
         $holding = ['review' => ['filed'], 'logistics' => ['endorsed', 'approved'], 'returned' => ['returned']];
-        $active = $rows->filter(fn ($r) => ! $r->old && in_array($r->stage, self::OPEN, true));
+        $sheet = SettingRules::sheetOpen(); // else a request from the old sheet is view only: it waits on nobody here
+        $active = $rows->filter(fn ($r) => ($sheet || ! $r->old) && in_array($r->stage, self::OPEN, true));
         $names = array_column(IssueType::cached(), null, 'id');
 
         $why = $claims(1)->groupBy('issue_type_id')->map(fn ($g, $id) => [
@@ -76,7 +78,7 @@ class DashboardController extends Controller
 
         // what waits on this person: filed ones for a verifier, endorsed ones for an approver who did not endorse them
         $canVerify = $user->hasPermission('requests.endorse');
-        $canApprove = $user->hasPermission('requests.approve');
+        $canApprove = $user->approvesClaims();
         $mine = fn ($r) => ($canVerify && $r->stage === 'filed') || ($canApprove && $r->stage === 'endorsed' && ! $r->mine);
         $needN = (int) $active->filter($mine)->sum('n');
 
@@ -85,7 +87,7 @@ class DashboardController extends Controller
         $longest = DB::table('voucher_requests as r')
             ->whereNull('r.deleted_at')
             ->whereIn('r.stage', self::OPEN)
-            ->where('r.source', '!=', 'import')
+            ->when(! $sheet, fn ($q) => $q->where('r.source', '!=', 'import'))
             ->orderBy('moved')
             ->orderBy('r.id')
             ->limit(20)

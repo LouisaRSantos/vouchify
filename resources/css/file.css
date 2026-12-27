@@ -22,6 +22,8 @@
 }
 
 .form > .w { grid-column: 1 / -1; }
+/* the RA app already started this delivery's request: the button under the note */
+.form .say2 a.btn { display: inline-block; margin-top: 0.7rem; text-decoration: none; }
 
 .form fieldset {
     min-width: 0;

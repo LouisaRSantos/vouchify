@@ -48,7 +48,7 @@ Schedule::job(new RefreshShopifyCustomers)->name('refresh-shopify-customers')->d
 Schedule::job(new SyncItems)->name('sync-items')->dailyAt('02:30')->withoutOverlapping(10);
 
 // Old Google Sheet (docs/rules.md, Old data import): copies new and changed rows of the old form. Does nothing while `sheet_sync_on` is off.
-Schedule::job(new SyncSheetRequests)->name('sync-sheet-requests')->everyFifteenMinutes()->withoutOverlapping(10);
+Schedule::job(new SyncSheetRequests)->name('sync-sheet-requests')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Shopify orders (docs/rules.md, Orders): copies new and changed orders for the customer's Orders page. Only reads Shopify. Wakes every
 // 15 minutes; the job itself waits `orders_sync_minutes` between runs and does nothing while `orders_sync_on` is off.

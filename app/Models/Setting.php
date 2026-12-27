@@ -20,6 +20,8 @@ class Setting extends Model
      * @var array<string, mixed>
      */
     public const DEFAULTS = [
+        // the system approves a claim that matches BOS (docs/rules.md, Requests); off: a person approves every claim
+        'auto_approve_on' => true,
         'auto_approve_limit' => '0.00',
         // no voucher above this is approved, by a person or the system; and the most pieces one filed request may claim (QA-13)
         'max_voucher_amount' => '20000.00',
@@ -43,6 +45,8 @@ class Setting extends Model
         'notifications_poll_seconds' => 30,
         // Old Google Sheet sync (docs/rules.md, Old data import): off until the user turns it on
         'sheet_sync_on' => false,
+        // and back: what Vouchify does on a Google Form request is written to its row (docs/pilot.md); off until tried on a copy
+        'sheet_two_way_on' => false,
         // Shopify order copy for the customer's Orders page (docs/rules.md, Orders): on, and how long to wait between runs
         'orders_sync_on' => true,
         'orders_sync_minutes' => 60,

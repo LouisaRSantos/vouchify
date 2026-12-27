@@ -123,6 +123,72 @@ class SheetImportTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_a_disapproved_row_is_rejected_never_approved(): void
+    {
+        // with an amount, a code and a discount id in the row, as if it had been approved
+        $this->write([['RTV-X', '2026-11-16 3:46:23', 'new@example.com', 'New One', '', 'RETURNED BREAKAGES', 'CRS1', 'VICBDR0000029531', '11/16/2026',
+            'Endorse', 'Disapproved', 'as@x.com', 'lg@x.com', '150', '1200.75', 'VIC029531', 'gid://shopify/DiscountCodeNode/1', '', '2026-11-20 09:00:00', '', '', 'a']]);
+        $this->run_();
+
+        $r = VoucherRequest::where('ticket_no', 'RTV-X')->first();
+        $this->assertSame(['rejected', null, null, null], [$r->stage, $r->approved_by, $r->approved_at, $r->amount_approved]);
+        $this->assertSame(0, Voucher::count());
+    }
+
+    /** Rewrites cells of the sheet, by ticket. */
+    private function edit(array $changes): void
+    {
+        $rows = array_map(fn ($line) => str_getcsv($line, ',', '"', ''), file($this->csv, FILE_IGNORE_NEW_LINES));
+        $col = array_flip($rows[0]);
+        foreach (array_slice($rows, 1, preserve_keys: true) as $i => $r) {
+            foreach ($changes[$r[$col['ticket_number']]] ?? [] as $name => $value) {
+                $rows[$i][$col[$name]] = $value;
+            }
+        }
+        $this->write(array_slice($rows, 1), $rows[0]);
+    }
+
+    public function test_the_sheet_never_takes_a_request_backwards(): void
+    {
+        $this->run_();
+        $amounts = fn () => VoucherRequest::orderBy('ticket_no')->pluck('amount_approved', 'ticket_no')->all();
+        $before = [VoucherRequest::orderBy('ticket_no')->pluck('stage', 'ticket_no')->all(), $amounts(), Voucher::orderBy('id')->pluck('amount')->all()];
+
+        // an approval and its voucher, an approval with no code, an endorsement and a return are all set back to pending
+        $pending = ['checker_status' => 'Pending', 'approval_status' => 'Pending', 'approved_amount' => ''];
+        $this->edit(['RTV-A' => $pending, 'RTV-B' => $pending, 'RTV-C' => $pending, 'RTV-F' => $pending, 'RTV-G' => ['approved_amount' => '']]);
+        $this->run_();
+
+        $this->assertSame($before, [VoucherRequest::orderBy('ticket_no')->pluck('stage', 'ticket_no')->all(), $amounts(), Voucher::orderBy('id')->pluck('amount')->all()]);
+        $f = VoucherRequest::where('ticket_no', 'RTV-F')->first();
+        $this->assertNotNull($f->endorsed_by);
+        $this->assertSame('Updated from the old sheet (it says To verify; kept as Logistics)', RequestEvent::where('request_id', $f->id)->where('action', 'sheet_updated')->value('note'));
+
+        // Logistics sending it back is a real step, not a slip
+        $this->edit(['RTV-F' => ['checker_status' => 'Endorse', 'approval_status' => 'Return to Maker']]);
+        $this->run_();
+        $this->assertSame('filed', $f->fresh()->stage);
+    }
+
+    public function test_keeps_the_code_of_the_row_and_the_bos_amount(): void
+    {
+        $this->run_();
+        $this->assertSame('MAD004902', DB::table('voucher_requests')->where('ticket_no', 'RTV-B')->value('sheet_code'));
+
+        // copied before the code was kept: filled on the next run, with no history line and no other change
+        DB::table('voucher_requests')->update(['sheet_code' => null]);
+        $events = RequestEvent::count();
+        $this->run_();
+        $this->assertSame('MAD004902', DB::table('voucher_requests')->where('ticket_no', 'RTV-B')->value('sheet_code'));
+        $this->assertNull(DB::table('voucher_requests')->where('ticket_no', 'RTV-E')->value('sheet_code'));
+        $this->assertSame($events, RequestEvent::count());
+
+        DB::table('voucher_requests')->where('ticket_no', 'RTV-E')->update(['erp_status' => 'ok', 'amount_computed' => '99.50']);
+        $this->edit(['RTV-E' => ['checker_status' => 'Endorse']]);
+        $this->run_();
+        $this->assertSame(['endorsed', '99.50'], array_values(VoucherRequest::where('ticket_no', 'RTV-E')->first()->only('stage', 'amount_computed')));
+    }
+
     public function test_a_second_run_changes_nothing_and_a_changed_row_updates(): void
     {
         $this->run_();

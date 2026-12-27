@@ -53,6 +53,15 @@ class User extends Authenticatable
         return in_array($code, Role::cached($this->role_id)['permissions'], true);
     }
 
+    /**
+     * Logistics' side of a claim: approve an endorsed one, send it back, or disapprove it (docs/rules.md, Review actions). An
+     * account specialist holds `requests.approve` for RA requests only, and sees only their own.
+     */
+    public function approvesClaims(): bool
+    {
+        return $this->hasPermission('requests.approve') && $this->hasPermission('requests.every');
+    }
+
     /** The role's display name, from the same cache. */
     public function roleName(): string
     {

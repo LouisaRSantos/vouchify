@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Http\Controllers\MyFileController;
 use App\Models\CustomerBosCode;
+use App\Models\IssueType;
 use App\Models\RequestEvent;
 use App\Models\RequestLine;
 use App\Models\Setting;
@@ -20,6 +21,7 @@ use Throwable;
 /**
  * Checks filed claims against BOS (the company ERP, read-only) and auto-validates the ones that match
  * (docs/rules.md, BOS). A claim that matches BOS is approved by the system (docs/rules.md, Requests); nothing else moves a stage here.
+ * Google Form requests are checked too while the sheet switches are on, and never approved by the system (docs/pilot.md).
  *
  * Runs from the scheduler every minute, inline (no queue worker). Each run does:
  *  - new claims (erp_status pending): always;
@@ -47,13 +49,18 @@ class CheckDrInErp
         $most = bcadd((string) $s['max_voucher_amount'], '0', 2);
         $limit = bccomp($limit, '0', 2) === 0 || bccomp($limit, $most, 2) > 0 ? $most : $limit;
 
+        $sheet = $s['sheet_sync_on'] && $s['sheet_two_way_on'];
+        $on = (bool) $s['auto_approve_on'];
+
         $run = null;
         $counts = ['checked' => 0, 'ok' => 0, 'no_match' => 0, 'no_data' => 0, 'price_check' => 0, 'unchanged' => 0, 'approved' => 0, 'changed' => 0];
 
         try {
             VoucherRequest::query()
-                ->where('stage', 'filed')
-                ->where('source', '!=', 'import') // imported requests are never BOS-checked (slice 12b)
+                // and one edited, then endorsed before BOS answered: Logistics still gets the answer
+                ->where(fn ($q) => $q->where('stage', 'filed')->orWhere(fn ($q) => $q->where('stage', 'endorsed')->where('erp_status', 'pending')
+                    ->whereExists(fn ($e) => $e->select(DB::raw(1))->from('request_events as x')->whereColumn('x.request_id', 'voucher_requests.id')->where('x.action', 'edited'))))
+                ->when(! $sheet, fn ($q) => $q->where('source', '!=', 'import')) // view only, so never BOS-checked (slice 12b)
                 ->where(fn ($q) => $q->where('erp_status', 'pending')
                     ->when($recheck, fn ($q) => $q->orWhere(fn ($q) => $q
                         ->whereIn('erp_status', ['no_data', 'no_match'])
@@ -64,10 +71,11 @@ class CheckDrInErp
                         ->whereExists(fn ($e) => $e->select(DB::raw(1))->from('customer_bos_codes as b')
                             ->whereColumn('b.customer_id', 'voucher_requests.customer_id')->whereColumn('b.bos_cust_no', 'voucher_requests.bos_cust_no')
                             ->whereNotNull('b.confirmed_at'))))
-                ->select('id', 'customer_id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'bos_code_status', 'erp_checked_at', 'pcs_erp', 'amount_computed', 'endorsed_by', 'source', 'created_at', 'updated_at')
-                ->chunkById(self::CHUNK, function (Collection $chunk) use (&$run, &$counts, $recheck, $cap, $limit, $now) {
+                ->select('id', 'customer_id', 'dr_no', 'dr_date', 'pcs_claimed', 'erp_status', 'bos_code_status', 'erp_checked_at', 'pcs_erp', 'amount_computed', 'endorsed_by', 'source', 'stage', 'created_at', 'updated_at', 'ra_confirmed_at', 'issue_type_id')
+                ->selectRaw("exists(select 1 from request_events x where x.request_id = voucher_requests.id and x.action = 'edited') as edited")
+                ->chunkById(self::CHUNK, function (Collection $chunk) use (&$run, &$counts, $recheck, $cap, $limit, $on, $now) {
                     $run ??= SyncRun::create(['type' => $recheck ? 'erp_recheck' : 'erp_check', 'status' => 'running', 'started_at' => $now]);
-                    $this->check($chunk, $cap, $limit, $now, $counts);
+                    $this->check($chunk, $cap, $limit, $on, $now, $counts);
                 });
         } catch (Throwable $e) {
             // Keep the cause, never the connection details that a query error appends.
@@ -97,7 +105,7 @@ class CheckDrInErp
     }
 
     /** @param Collection<int, VoucherRequest> $chunk */
-    private function check(Collection $chunk, ?string $cap, string $limit, Carbon $now, array &$counts): void
+    private function check(Collection $chunk, ?string $cap, string $limit, bool $on, Carbon $now, array &$counts): void
     {
         // One BOS read for every DR of the chunk (dr_no is indexed). Select only the columns the check uses.
         $drs = $chunk->pluck('dr_no')->unique()->all();
@@ -139,19 +147,28 @@ class CheckDrInErp
 
             $rows = $bos->get(strtoupper($req->dr_no), collect());
 
-            // Matches BOS (an RA request never: its AS approves it, docs/rules.md), nobody has endorsed it yet, and it is within the limit: the system approves it.
-            $match = $r['status'] === 'ok' && $codeStatus === 'confirmed' && $req->source !== 'ra' && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
+            // an RA request only once its customer confirmed it unchanged (a changed one is their claim by then), and never "Others"
+            $byAs = $req->source === 'ra' && ($req->ra_confirmed_at === null
+                || (int) $req->issue_type_id === (collect(IssueType::cached())->firstWhere('code', 'others')['id'] ?? 0));
+            // Matches BOS (a Google Form one never: a person approves each; an edited one never, docs/rules.md), nobody has endorsed it yet, and it is within the limit: the system approves it.
+            $match = $r['status'] === 'ok' && $codeStatus === 'confirmed' && $req->source !== 'import' && ! $byAs && $req->endorsed_by === null && bccomp($r['amount'], '0', 2) > 0
                 && bccomp($r['amount'], $limit, 2) <= 0;
             // The customer types the date, so the 180 days (QA-24) are held against BOS's here, as they were on the day it was filed: a person looks at an older one.
             $received = $rows->first()?->dr_received_date;
             $old = $received !== null && $received < $req->created_at->copy()->subDays(MyFileController::MAX_DAYS)->toDateString();
-            $auto = $match && ! $old;
+            $auto = $match && $on && ! $old && ! $req->edited;
+            $held = match (true) {
+                $match && ! $on => ' Not approved: auto-approval is off. Held for the AS.',
+                $match && (bool) $req->edited => ' Not approved: the claim was edited. Held for the AS.',
+                $match && $old => ' Not approved: by BOS this delivery was over '.MyFileController::MAX_DAYS.' days old when it was filed. Held for the AS.',
+                default => '',
+            };
 
             $write = function (bool $auto, string $held = '') use ($req, $r, $rows, $names, $now, $cap, $codeStatus, &$counts): void {
                 DB::transaction(function () use ($req, $r, $rows, $names, $now, $cap, $auto, $held, $codeStatus, &$counts) {
                     // Written only if nobody changed the request since it was read (QA-02): a reject, return or endorse made
                     // during the BOS read wins, and a claim still waiting is read again on the next run.
-                    $written = VoucherRequest::whereKey($req->id)->where('stage', 'filed')->where('updated_at', $req->updated_at)->update([
+                    $written = VoucherRequest::whereKey($req->id)->where('stage', $req->stage)->where('updated_at', $req->updated_at)->update([
                         'erp_status' => $r['status'],
                         'erp_checked_at' => $now,
                         'pcs_erp' => $r['pcs_erp'],
@@ -198,7 +215,7 @@ class CheckDrInErp
             };
 
             try {
-                $write($auto, $match && $old ? ' Not approved: by BOS this delivery was over '.MyFileController::MAX_DAYS.' days old when it was filed. Held for the AS.' : '');
+                $write($auto, $held);
             } catch (UniqueConstraintViolationException) {
                 $write(false, ' Not approved: another request already claims this delivery. Held for the AS.');
             }
