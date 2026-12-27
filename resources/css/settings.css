@@ -95,3 +95,11 @@ fieldset.bare:disabled { opacity: 0.85; }
     .savebar .btn { padding-inline: 0.9rem; }
     .savebar .wd { display: none; }
 }
+
+/* the test email popup (shell.css dialog.inst), read left to right */
+dialog.inst .np.tmail { align-items: stretch; gap: 0.7rem; text-align: left; }
+.tmail h2, .tmail label { text-align: center; }
+.tmail input { text-align: left; }
+@media (max-width: 600px) { dialog.inst.tmd { width: 100%; max-width: 100%; } }
+.tmail ul { display: grid; gap: 0.35rem; padding-left: 1.15rem; list-style: disc; color: var(--mute); font-size: 0.875rem; }
+.tmail li b { color: var(--ink); }

@@ -41,11 +41,13 @@ const fields = [
     { key: 'preview_on', sec: 'general', type: 'switch', label: 'Customer preview', help: 'On: the tester account below can switch, from its account menu, to see the preview customer\'s orders, vouchers and requests, read only. Off: nobody can.' },
     { key: 'preview_tester', sec: 'general', type: 'email', label: 'Tester account', help: 'The customer account that may preview (its sign-in email). Leave empty for none.' },
     { key: 'preview_customer', sec: 'general', type: 'email', label: 'Preview customer', help: 'The real customer whose pages the tester sees (their email). A change ends a preview that is open.' },
+    { key: 'test_mail_on', sec: 'general', type: 'switch', label: 'Send all emails to a test address', help: 'On: every email Vouchify sends goes to the address below instead of the customer or staff member. For testing only.' },
+    { key: 'test_mail_to', sec: 'general', type: 'email', label: 'Test address', help: 'Where every email goes while the switch above is on.' },
     { key: 'notifications_poll_seconds', sec: 'general', type: 'number', unit: 'seconds', label: 'Look for new notifications every', help: 'How often every open screen checks the bell (15 to 600). A change reaches open screens on their next check.' },
 ];
 
 // which section a changed value belongs to (for the dot on the section list)
-const home = { preview_on: 'general', preview_tester: 'general', preview_customer: 'general', report_window_on: 'general', report_window_days: 'general', sheet_sync_on: 'jobs', sheet_two_way_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', orders_history_months: 'jobs', orders_history_all: 'jobs', drs_sync_on: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
+const home = { test_mail_on: 'general', test_mail_to: 'general', preview_on: 'general', preview_tester: 'general', preview_customer: 'general', report_window_on: 'general', report_window_days: 'general', sheet_sync_on: 'jobs', sheet_two_way_on: 'jobs', orders_sync_on: 'jobs', orders_sync_minutes: 'jobs', orders_history_months: 'jobs', orders_history_all: 'jobs', drs_sync_on: 'jobs', invite_valid_days: 'general', reset_code_minutes: 'general', reset_code_tries: 'general', reset_resend_seconds: 'general', reset_codes_per_hour: 'general', notifications_poll_seconds: 'general' };
 
 // a plain copy: the page's reactive objects cannot go through structuredClone
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -63,6 +65,7 @@ Alpine.data('settings', () => ({
     conn: null,
     errs: {},
     newTime: '',
+    tmTo: '', // the address typed in the test email popup
     msg: '',
     saveErr: '',
     saving: false,
@@ -100,7 +103,9 @@ Alpine.data('settings', () => ({
         this.saveErr = '';
         this.errs = {};
         let failed = 0;
-        for (const key of this.changed) {
+        // turning test email off goes before its address is saved, turning it on goes after (the server checks both)
+        const rank = (k) => (k === 'test_mail_on' ? (this.draft[k] ? 1 : -1) : 0);
+        for (const key of [...this.changed].sort((a, b) => rank(a) - rank(b))) {
             const r = await call('PUT', `/api/settings/${key}`, { value: this.draft[key] });
             if (!r) return (this.saving = false);
             if (r.data.reload) return location.reload();
@@ -133,8 +138,20 @@ Alpine.data('settings', () => ({
 
     /** A switch row of a section; one with `ask` is confirmed before it goes on. */
     flipField(f, e) {
+        if (f.key === 'test_mail_on' && e.target.checked) {
+            e.target.checked = false; // on only after the popup's Turn on
+            this.tmTo = this.draft.test_mail_to;
+            return this.$refs.tm.showModal();
+        }
         if (e.target.checked && f.ask && !confirm(f.ask)) e.target.checked = false;
         this.draft[f.key] = e.target.checked;
+    },
+
+    testOn() {
+        this.draft.test_mail_to = this.tmTo;
+        this.draft.test_mail_on = true;
+        this.$refs.tm.close();
+        this.say('Press Save changes to start.');
     },
 
     flip(j, e) {

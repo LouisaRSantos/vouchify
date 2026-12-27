@@ -151,6 +151,25 @@
                 </div>
             </div>
 
+            {{-- Turning test email on: the address, and what to remember (docs/rules.md, Test email) --}}
+            <dialog class="menu inst tmd" x-ref="tm" aria-labelledby="tm-h" @click="$event.target === $el && $el.close()">
+                <form class="np tmail" @submit.prevent="testOn()">
+                    <h2 id="tm-h">Send all emails to a test address?</h2>
+                    <label>Test address
+                        <input type="email" required autocomplete="off" spellcheck="false" placeholder="name@example.com" x-model.trim="tmTo">
+                    </label>
+                    <ul>
+                        <li>Customers and staff get <b>no emails</b> while this is on, not even password or sign-in codes. All of them go to this address.</li>
+                        <li>Those emails are not sent again later. For a voucher, use <b>Resend email</b>.</li>
+                        <li>History and logs will still say the customer was emailed.</li>
+                        <li>Voucher codes are still real in Shopify.</li>
+                        <li><b>Turn it off</b> before real customers use Vouchify.</li>
+                    </ul>
+                    <button class="btn" type="submit">Turn on</button>
+                    <button class="btn alt" type="button" @click="$refs.tm.close()">Cancel</button>
+                </form>
+            </dialog>
+
             <div class="toast" role="status" x-show="msg" x-cloak x-transition.opacity x-text="msg"></div>
         </div>
     </div>

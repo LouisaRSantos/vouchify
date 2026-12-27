@@ -660,3 +660,6 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
 - [x] Part 8, ask for photo (2026-12-27): `POST /api/requests/{id}/ask-photo` (2 queries), customer email and bell, "Add a photo" on
   the customer's request screen (`resources/js/photo.js`, shared with filing). No migration. 913 PHP and 15 JS tests pass; screens and
   the email checked on phone and desktop. This was the last part; sync stays off until `docs/pilot.md`, Before turning sync on, is done.
+- [x] Test email switch (done 2026-12-27, user's request between slices, plan approved): Settings, General sends every email to one test
+  address, with a popup of reminders (`docs/rules.md`, Test email; `TestMailTest`). No migration, no new route. 916 PHP and 15 JS
+  tests pass; the popup checked on phone and desktop.

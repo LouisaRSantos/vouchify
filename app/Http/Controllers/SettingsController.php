@@ -88,6 +88,14 @@ class SettingsController extends Controller
             return response()->json(['message' => 'Reload the page and try again.', 'reload' => true], 409);
         }
 
+        // test email needs its address: not on without one, and the address is not emptied while on
+        if ($key === 'test_mail_on' && $value && SettingRules::all()['test_mail_to'] === '') {
+            return response()->json(['message' => 'Enter the test address first.'], 422);
+        }
+        if ($key === 'test_mail_to' && $value === '' && SettingRules::all()['test_mail_on']) {
+            return response()->json(['message' => 'Turn the switch off before emptying this.'], 422);
+        }
+
         $before = SettingRules::all()[$key];
         if ($before === $value) {
             return response()->json(['ok' => true, 'changed' => false, 'value' => $value]);
@@ -173,7 +181,7 @@ class SettingsController extends Controller
             'bos_recheck_days', 'invite_valid_days' => 'Enter a whole number of days, 1 to 60.',
             'report_window_days' => 'Enter a whole number of days, 1 to 365.',
             'orders_history_months' => 'Enter a whole number of months, 2 to 36.',
-            'preview_tester', 'preview_customer' => 'Enter an email address, or leave it empty.',
+            'preview_tester', 'preview_customer', 'test_mail_to' => 'Enter an email address, or leave it empty.',
             default => isset(SettingRules::RANGES[$key]) ? 'Enter a whole number, '.SettingRules::RANGES[$key][0].' to '.SettingRules::RANGES[$key][1].'.' : 'Choose on or off.',
         };
     }

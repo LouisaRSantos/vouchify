@@ -356,6 +356,15 @@ Business rules, one place each. Tables, columns, the stage table, background job
   requests are never mailed on their own, only when a person clicks Resend, or returns or disapproves one here.
 - Left out: the "Shop now" button (no public store address yet), an animated egg, Filipino copy.
 
+## Test email (user's OK 2026-12-27)
+- Settings, General: `test_mail_on` (off by default) and `test_mail_to`. While on, **every** email Vouchify sends (customer mails,
+  invites, password and sign-in codes) goes to that one address only, with the subject "[TEST, for <real address>] …". It works on
+  every server, the live one too. One listener on Laravel's `MessageSending` does it (`AppServiceProvider`), so a new mail is covered.
+- The switch opens a popup that asks for the address and lists what to remember; it starts on Save. It cannot be on without an
+  address (422), and if it somehow is, sending fails and nothing goes out.
+- A redirected email counts as sent: it is not sent again after the switch goes off, and History and the API log still name the
+  customer. Shopify codes and sheet writes are not affected.
+
 ## Notifications: the bell (slice 27a, user's decisions 2026-12-22)
 - A notification is never stored as its own row: it is a `request_events` row, read through the person's own view of requests (`VoucherRequest::mine`, so an
   Account Specialist hears only their own requests and the unassigned RA ones). Never one about the person's own action (`actor_type = staff` and `actor_id` = them),

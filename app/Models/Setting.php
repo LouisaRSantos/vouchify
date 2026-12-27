@@ -62,6 +62,9 @@ class Setting extends Model
         'preview_on' => false,
         'preview_tester' => 'systembfpartner@bvapcloud.com',
         'preview_customer' => '',
+        // test email (docs/rules.md, Test email): while on, every email goes to this one address instead. Off until an admin turns it on
+        'test_mail_on' => false,
+        'test_mail_to' => '',
     ];
 
     protected $primaryKey = 'key';
