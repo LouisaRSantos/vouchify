@@ -24,7 +24,7 @@
                       method="post" action="{{ url('/login') }}" novalidate x-data="signIn" @submit.prevent="submit($el)">
                     <h2 tabindex="-1">Sign in</h2>
                     @if (config('services.google.client_id'))
-                        <a class="gbtn" href="{{ url('/auth/google') }}">
+                        <a class="gbtn" href="{{ url('/auth/google') }}" :href="'{{ url('/auth/google') }}' + (remember ? '?remember=1' : '')">
                             <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
                             Continue with Google
                         </a>
@@ -42,7 +42,7 @@
                         </span>
                     </label>
                     <div class="links">
-                        <a class="lnk" href="{{ url('/welcome') }}" @click.prevent="go('welcome', $el.href)">New here? Set up your account</a>
+                        <label class="keep"><input type="checkbox" name="remember" value="1" x-model="remember"> Keep me signed in</label>
                         <a class="lnk" href="{{ url('/forgot') }}" @click.prevent="go('forgot', $el.href)">Forgot password?</a>
                     </div>
                     <p :class="ok ? 'err ok' : 'err'" role="alert" :hidden="!note" x-text="note" hidden></p>
@@ -60,24 +60,10 @@
                             </a>
                             <span class="step" x-text="step === 'email' ? 'Step 1 of 2' : 'Step 2 of 2'">Step 1 of 2</span>
                         </div>
-                        <div class="ttl">
-                            <span class="badge" aria-hidden="true">
-                                @if ($welcome)
-                                    <svg viewBox="0 0 100 100"><use href="#mark"/></svg>
-                                @else
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3M18.5 4.5l2 2"/></svg>
-                                @endif
-                            </span>
-                            <div>
-                                <h2 tabindex="-1">{{ $titles[$p] }}</h2>
-                                @if ($welcome)
-                                    <small class="tag">For Shopify customers</small>
-                                @endif
-                            </div>
-                        </div>
+                        <h2 tabindex="-1">{{ $titles[$p] }}</h2>
                         <template x-if="step === 'email'">
                             <div class="fgrid">
-                                <p class="hint">{{ $welcome ? 'Enter the email on your Shopify account and we will send you a 6-digit code to set your password.' : 'Enter your email and we will send you a 6-digit code.' }}</p>
+                                <p class="hint">{{ $welcome ? 'Enter your Shopify email. We\'ll send you a 6‑digit code.' : 'Enter your email and we will send you a 6‑digit code.' }}</p>
                                 <label for="{{ $p }}-email">Email
                                     <input id="{{ $p }}-email" name="email" type="email" autocomplete="username" required x-model="email"
                                            :class="{ bad }" :aria-invalid="bad" @input="bad = false">
@@ -123,13 +109,11 @@
                     </form>
                 @endforeach
             </div>
-            <div class="foot">
+            <div class="foot" :hidden="p !== 'login'" @if ($panel !== 'login') hidden @endif>
                 <div class="tear"></div>
-                <div class="links">
-                    <p class="hint">Trouble signing in? Ask your admin.</p>
-                    <a class="lnk" href="{{ route('privacy') }}">Privacy policy</a>
-                </div>
+                <a class="lnk" href="{{ url('/welcome') }}" @click.prevent="go('welcome', $el.href)">New here? Set up your account</a>
             </div>
         </div>
+        <p class="help">Trouble signing in? Ask your admin. <a href="{{ route('privacy') }}">Privacy policy</a></p>
     </section>
 @endsection

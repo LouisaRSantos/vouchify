@@ -42,11 +42,13 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            'remember' => 60 * 24 * 30, // "Keep me signed in" lasts 30 days, in minutes (Laravel's default is 5 years)
         ],
         // customers sign in on their own guard and table (slice 30a); staff routes only accept `web`
         'customer' => [
             'driver' => 'session',
             'provider' => 'customers',
+            'remember' => 60 * 24 * 30,
         ],
     ],
 

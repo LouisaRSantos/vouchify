@@ -348,7 +348,7 @@ password shows its message on the error line with red fields. A good submit burs
 
 ## Forgot password (slice 21c-2; redesigned 2026-12-22, user's OK)
 A panel of the sign-in card (see Login), opened by the small underlined "Forgot password?" link under the password (right-aligned); `/forgot` opens the card on it. At the top a
-"‹ Sign in" chip (slides back) and "Step 1 of 2" / "Step 2 of 2"; then a coral round badge with a key and the title "Forgot password". Step 1: "Enter your email and we will send you a
+"‹ Sign in" chip (slides back) and "Step 1 of 2" / "Step 2 of 2"; then the title "Forgot password" (no icon, no stub; user's request, 2026-12-27). Step 1: "Enter your email and we will send you a
 6-digit code.", Email, "Send code". Step 2 slides in from the right (the answer is the same for every email): a soft orange box "If that email has an account, we sent a code to
 l•••@example.com. It expires in N minutes." (N is the setting) with a "Change" link (back to step 1); Code as six boxes drawn over one real field (paste and one-time-code autofill
 work; the next box is outlined); New password (eye) and Confirm password; two live checks, "8+ characters" and "Passwords match", that turn green with a tick; "Set new password"; and
@@ -357,11 +357,10 @@ red and shake). A good reset slides back to sign in (no auto sign-in, no reload)
 no data and no account detail.
 
 ## Set up your account (slice 30a)
-For customers; the same panel and steps as Forgot password (the section above), with these words: title "Set up your account" with a small "For Shopify customers" tag under it and
-the Vouchify egg on a cream badge, step 1 "Enter the email on your Shopify account and we will send you a 6-digit code to set your password.", step 2 "If that email is registered, we
-sent a code to …". Its own endpoints (`/api/welcome`, `/api/welcome/reset`); `/welcome` opens the card on it. It is reached by the small underlined link "New here? Set up your
-account", on the left of the "Forgot password?" link under the password (one row, space between; both links stay on one line at 390 px). The same panel serves a customer who forgot
-their password.
+For customers; the same panel and steps as Forgot password (the section above), with these words: title "Set up your account" (no icon, badge or stub; user's request,
+2026-12-27), step 1 "Enter your Shopify email. We'll send you a 6-digit code.", step 2 "If that email is registered, we sent a code to …". Its own endpoints
+(`/api/welcome`, `/api/welcome/reset`); `/welcome` opens the card on it. It is reached by "New here? Set up your account" in the Sign in stub. The same panel serves a
+customer who forgot their password.
 
 The customer's nav (slice 31a, `pages.customer` in `config/pages.php`) is Home, Requests and Vouchers for now (top bar on a desktop, the phone bar with Me); Orders and the File egg join with slices 33 and 34. The customer Home is the egg wallet, below.
 
@@ -419,14 +418,28 @@ Tap the ready egg on Home (Vouchers has no egg button; the bell's "crack" action
 - The shell of the egg is the login egg's: both take it from `shell3d.js` (see Heavy visuals).
 
 ## Login
-Full orange screen. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open
-once, then stays open and turning. A click closes it into a whole egg; another click opens it again. (The
-prototype loops whole and open every 9 s; changed with the user's OK, 2026-12-21.) A white voucher-stub card on the right: dotted
-perforation with side notches, a white outlined "Continue with Google" pill (inline "G" logo) and an "or" rule above email and password (shown only when Google is set up), error line. On a phone the egg sits on top and the card is a
-compact bottom sheet, only as tall as its content (tighter than the prototype, user's OK 2026-12-21). After sign-in an orange circle floods the screen, then the app appears. The card holds three panels side by side: Sign in, Forgot password and Set up your account
-(user's request, 2026-12-22). Their links slide the card without a reload (the egg keeps turning): the new panel comes in from the right, Sign in comes back from the left, and the card's
-height eases to the new panel. The address follows (`/login`, `/forgot`, `/welcome`), so Back and a direct link work, and each opens the card on its panel. The tear and "Trouble
-signing in? Ask your admin." stay at the foot of every panel. Reduced motion: no slide.
+Full orange screen that fits the visible screen (`100dvh`); it scrolls only when the content cannot fit (keyboard open, very small phone, enlarged text), and no
+field or button is ever cut off. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open once, then stays open and turning. A click
+closes it into a whole egg; another click opens it again. (The prototype loops whole and open every 9 s; changed with the user's OK, 2026-12-21.) A white
+voucher-stub card on the right, centred and only as tall as its content. The card is kept short by padding and gaps, never by smaller text; inputs are at least
+16px, inputs and buttons at least 44px tall.
+
+Sign in, top to bottom (user's request, 2026-12-27): the title; the white outlined "Continue with Google" pill (inline "G" logo) and an "or" rule (only when Google
+is set up); Email; Password; one row with the "Keep me signed in" checkbox (unchecked) on the left and "Forgot password?" on the right; the error line; "Sign in";
+and, under the dotted tear with its side notches, "New here? Set up your account", centred.
+
+"Trouble signing in? Ask your admin." and "Privacy policy" are not in the card: small, on the orange, in the lower-right corner of the page, and on a phone centred
+under the card. They show on all three panels.
+
+On a phone the Vouchify title is small and the tagline hidden, the egg and ticket are scaled into the space between the title and the card, and the card is a
+floating ticket (rounded, notched), not a sheet on the bottom edge.
+
+The card holds three panels side by side: Sign in, Forgot password and Set up your account (user's request, 2026-12-22). Their links slide the card without a
+reload (the egg keeps turning): the new panel comes in from the right, Sign in comes back from the left, and the card's height eases to the new panel. The address
+follows (`/login`, `/forgot`, `/welcome`), so Back and a direct link work, and each opens the card on its panel. The stub foot belongs to Sign in only. Reduced
+motion: no slide. After sign-in an orange circle floods the screen, then the app appears.
+
+The set-password page (`/invite/{token}`) keeps its own layout: a bottom sheet on a phone, with "Trouble? Ask your admin." inside the card.
 
 ## Privacy policy
 `/privacy` (`privacy.blade.php`, styles in `login.css`), public and the same for everyone (user's request, 2026-12-24: "the same theme and vibes"). It is the sign-in page's

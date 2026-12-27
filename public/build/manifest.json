@@ -118,7 +118,7 @@
     ]
   },
   "resources/css/login.css": {
-    "file": "assets/login-OBPPNRuy.css",
+    "file": "assets/login-D3yu7pcT.css",
     "src": "resources/css/login.css",
     "isEntry": true,
     "name": "login",
@@ -247,7 +247,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CPYpOd9G.js",
+    "file": "assets/app-55CE4jn_.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -302,7 +302,7 @@
     ]
   },
   "resources/js/egg3d.js": {
-    "file": "assets/egg3d-DwEYfTz6.js",
+    "file": "assets/egg3d-CHr9qteD.js",
     "name": "egg3d",
     "src": "resources/js/egg3d.js",
     "isDynamicEntry": true,

@@ -96,7 +96,7 @@ class ForgotPasswordController extends Controller
             ->where('reset_code_at', '>', $now->copy()->subMinutes((int) $s['reset_code_minutes']))
             ->where('reset_attempts', '<', $tries)
             ->update([
-                'password' => $password, 'reset_code_hash' => null, 'reset_code_at' => null, 'reset_attempts' => 0,
+                'password' => $password, 'remember_token' => null, 'reset_code_hash' => null, 'reset_code_at' => null, 'reset_attempts' => 0,
                 // a pending invite link is no longer needed
                 'invite_token_hash' => null, 'invite_expires_at' => null, 'invite_requested_at' => null, 'invite_attempts' => 0,
                 'updated_at' => $now,

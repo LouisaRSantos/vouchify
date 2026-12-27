@@ -141,7 +141,7 @@ class TeamController extends Controller
                     return 0;
                 }
 
-                $update = $set + (isset($data['password']) ? ['password' => Hash::make($data['password'])] : [])
+                $update = $set + (isset($data['password']) ? ['password' => Hash::make($data['password']), 'remember_token' => null] : [])
                     + ($invite ? ['invite_requested_at' => now(), 'invite_token_hash' => null, 'invite_expires_at' => null, 'invite_attempts' => 0] : []);
 
                 return DB::table('users')->where('id', $id)->update($update + ['updated_at' => now()]);

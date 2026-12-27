@@ -72,6 +72,7 @@ Alpine.data('signIn', () => ({
     note: '',
     busy: false,
     show: false, // password visible
+    remember: false, // Keep me signed in: sent with the password, and added to the Google link
     bad: false, // wrong sign-in: red borders + shake
     ok: false, // the note is good news (green)
 
@@ -104,7 +105,7 @@ Alpine.data('signIn', () => ({
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                 },
-                body: JSON.stringify({ email: form.email.value, password: form.password.value }),
+                body: JSON.stringify({ email: form.email.value, password: form.password.value, remember: this.remember }),
             });
             const body = await res.json().catch(() => ({}));
             if (res.ok) return await enter(body.redirect);

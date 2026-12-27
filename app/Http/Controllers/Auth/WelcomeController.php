@@ -95,7 +95,7 @@ class WelcomeController extends Controller
             ->where('reset_code_hash', $this->hash($email, $data['code']))
             ->where('reset_code_at', '>', $now->copy()->subMinutes((int) $s['reset_code_minutes']))
             ->where('reset_attempts', '<', $tries)
-            ->update(['password' => $password, 'reset_code_hash' => null, 'reset_code_at' => null, 'reset_attempts' => 0, 'updated_at' => $now]);
+            ->update(['password' => $password, 'remember_token' => null, 'reset_code_hash' => null, 'reset_code_at' => null, 'reset_attempts' => 0, 'updated_at' => $now]);
 
         if (! $done) {
             DB::table('customers')->where('email', $email)->whereNotNull('reset_code_hash')->where('reset_attempts', '<', $tries)->increment('reset_attempts');

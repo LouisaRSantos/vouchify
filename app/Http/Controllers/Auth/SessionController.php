@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\QueryBudget;
 use App\Models\ActivityLog;
 use App\Models\Customer;
+use Illuminate\Auth\Events\Validated;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -20,6 +22,7 @@ use Illuminate\Support\Str;
  * active staff member matched, and only once Shopify gave them an ID. Queries: staff sign-in 3 (find user, last_login_at, log),
  * customer sign-in 3 (find user, find customer, log; last_login_at is written after the response), wrong password 3,
  * throttled 0, sign-out 2 (auth, log). See docs/optimization.md.
+ * "Keep me signed in" adds no query: a first remember token is written with the row's last_login_at update.
  */
 class SessionController extends Controller
 {
@@ -39,7 +42,10 @@ class SessionController extends Controller
         $data = $request->validate([
             'email' => ['required', 'string', 'email', 'ascii', 'max:190'], // ascii: MySQL matches accented look-alikes (QA-29)
             'password' => ['required', 'string', 'max:255'],
+            'remember' => ['sometimes', 'boolean'],
         ], ['email.ascii' => 'Enter a valid email.']);
+        $remember = $request->boolean('remember');
+        unset($data['remember']);
 
         $key = Str::lower($data['email']).'|'.$request->ip();
         // ponytail: the whole address. Over IPv6 one person can switch addresses inside their /64: count the /64 if the site is ever served on IPv6
@@ -58,8 +64,13 @@ class SessionController extends Controller
 
         // inactive staff get the same answer as a wrong password; so do customers with no Shopify ID or no password yet
         $credentials = [...$data, 'is_active' => true];
-        $staff = Auth::guard('web')->attempt($credentials);
-        $customer = ! $staff && Auth::guard('customer')->attempt([...$credentials, fn ($q) => $q->whereNotNull('shopify_customer_id')]);
+        if ($remember) {
+            // Without this, login() would save a first remember token in a query of its own (a 4th). Set in memory here, it is
+            // saved below with last_login_at. Validated fires only for a right password, before login().
+            Event::listen(Validated::class, fn (Validated $e) => $e->user->getRememberToken() || $e->user->setRememberToken(Str::random(60)));
+        }
+        $staff = Auth::guard('web')->attempt($credentials, $remember);
+        $customer = ! $staff && Auth::guard('customer')->attempt([...$credentials, fn ($q) => $q->whereNotNull('shopify_customer_id')], $remember);
 
         if (! $staff && ! $customer) {
             // an email with no account or no password had nothing to check: spend the same time, or the answer shows who has one (QA-08)
@@ -77,15 +88,16 @@ class SessionController extends Controller
 
         if ($customer) {
             $who = Auth::guard('customer')->user();
-            // after the response, so the request stays at 3 queries
-            defer(fn () => DB::table('customers')->where('id', $who->id)->update(['last_login_at' => now()]));
+            // after the response, so the request stays at 3 queries; a new remember token goes with it
+            $set = ['last_login_at' => now()] + ($who->isDirty('remember_token') ? ['remember_token' => $who->getRememberToken()] : []);
+            defer(fn () => DB::table('customers')->where('id', $who->id)->update($set));
             ActivityLog::record('login', 'customer', $who->id, $who, ip: $request->ip());
 
             return response()->json(['redirect' => route('home')]);
         }
 
         $user = $request->user();
-        $user->forceFill(['last_login_at' => now()])->save();
+        $user->forceFill(['last_login_at' => now()])->save(); // also saves a new remember token
         ActivityLog::record('login', 'user', $user->id, $user, ip: $request->ip());
 
         return response()->json(['redirect' => route('home')]);

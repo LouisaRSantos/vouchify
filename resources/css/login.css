@@ -5,7 +5,10 @@
     --shell2: #f1d3a6;
     --glint: #fff;
     position: fixed;
-    inset: 0;
+    inset: 0 0 auto;
+    /* the visible screen, without the phone's address bar; it scrolls only when the content can't fit (keyboard, big text) */
+    height: 100vh;
+    height: 100dvh;
     background: #ff9a00;
     color: #2b1a0d;
     overflow: hidden auto;
@@ -219,7 +222,7 @@
 @media (max-width: 820px) {
     #login {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(12rem, 1fr) auto;
+        grid-template-rows: minmax(9rem, 1fr) auto auto;
         align-items: stretch;
         padding: 0;
     }
@@ -311,7 +314,7 @@
 #stub .panel h2:focus { outline: 0; }
 #stub .foot { display: grid; gap: 1rem; padding: 1rem var(--px) 1.5rem; }
 
-/* Forgot password and Set up your account: back chip and step, then the badge and title */
+/* Forgot password and Set up your account: back chip and step, then the title */
 #stub .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: -0.25rem; }
 #stub .back {
     display: inline-flex;
@@ -329,7 +332,6 @@
 #stub .back:hover { background: #2b1a0d1c; }
 #stub .back svg { width: 1.1rem; height: 1.1rem; }
 #stub .step { font-size: 0.8rem; font-weight: 700; color: var(--mute); letter-spacing: 0.02em; }
-#stub .ttl { display: flex; align-items: center; gap: 0.8rem; }
 #stub .badge {
     flex: none;
     display: grid;
@@ -340,19 +342,8 @@
     background: #ff8391;
     color: #2b1a0d;
 }
-#stub [data-p='welcome'] .badge { background: #fff0da; }
 #stub .badge svg { width: 1.5rem; height: 1.5rem; }
 #stub .badge svg[viewBox='0 0 100 100'] { width: 2.4rem; height: 2.4rem; }
-#stub .tag {
-    display: inline-block;
-    margin-top: 0.3rem;
-    padding: 0.1rem 0.55rem;
-    border-radius: 1rem;
-    background: #ff9a0026;
-    color: #8a4b00;
-    font-size: 0.75rem;
-    font-weight: 700;
-}
 
 /* step 2 slides in from the right */
 #stub .panel .fgrid { animation: stepin 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -451,6 +442,7 @@ body:has(.policy) { background: #ff9a00; }
 #login.policy {
     position: relative;
     min-height: 100dvh;
+    height: auto;
     overflow: visible;
     grid-template-columns: clamp(16rem, 30vw, 26rem) minmax(0, 46rem);
     justify-content: center;
@@ -530,3 +522,73 @@ body:has(.policy) { background: #ff9a00; }
 @media (prefers-reduced-motion: reduce) {
     .policy .lead img:hover { animation: none; }
 }
+
+/* Sign in, Forgot password and Set up your account fit the screen (user's request, 2026-12-27): short by padding and gaps, never
+   by smaller text; fields and buttons stay at least 44 px. "Trouble signing in?" and "Privacy policy" sit on the orange (.help). */
+#stub.slide input:not([type='checkbox']),
+#stub.slide .btn,
+#stub.slide .gbtn { min-height: 2.75rem; padding-block: 0.4rem; }
+#stub.slide input:not([type='checkbox']) { margin-top: 0.25rem; }
+#stub .foot { justify-items: center; }
+#stub .foot .tear { justify-self: stretch; }
+#stub .foot .lnk { justify-self: center; margin: 0; }
+#stub .panel .hint { margin-top: -0.2rem; }
+#stub .panel:not([data-p='login']) { padding-bottom: 1.2rem; } /* no stub under Forgot password and Set up your account */
+
+#login .help {
+    position: absolute;
+    right: clamp(1rem, 4vw, 4rem);
+    bottom: 1rem;
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #2b1a0d;
+}
+#login .help a { margin-left: 0.6rem; font-weight: 700; color: inherit; text-underline-offset: 0.15em; }
+
+@media (min-width: 821px) {
+    #login { padding-bottom: max(3rem, clamp(1rem, 4vw, 4rem)); }
+    /* centred on the right and only as tall as its content; auto margins keep the top reachable if it ever has to scroll */
+    #stub.slide { --px: 1.5rem; justify-self: end; align-self: start; margin-block: auto; width: 100%; max-width: 24rem; }
+    #stub .panel { gap: 0.75rem; padding-top: 1.4rem; }
+    #stub .foot { gap: 0.75rem; padding: 0.8rem var(--px) 1rem; }
+}
+
+@media (max-width: 820px) {
+    #login .say { padding-top: calc(0.8rem + env(safe-area-inset-top, 0px)); }
+    #login .say b { font-size: 1.4rem; }
+    #login .say svg { width: 2.1rem; height: 2.1rem; }
+    /* a ticket of its own under the egg, with the notches, instead of a sheet glued to the bottom */
+    #stub.slide {
+        --px: 1.1rem;
+        grid-row: 2;
+        justify-self: center;
+        width: min(100% - 1.5rem, 26rem);
+        border-radius: 1rem;
+        box-shadow: 0 0.6rem 0 -0.2rem #2b1a0d1f;
+    }
+    #stub.slide .panel { gap: 0.6rem; padding-top: 1rem; }
+    #stub.slide .foot { gap: 0.5rem; padding: 0.6rem var(--px) 0.8rem; }
+    #stub.slide .tear { margin-top: 0.1rem; }
+    #stub.slide .tear::before,
+    #stub.slide .tear::after { display: block; }
+    #login .help {
+        position: static;
+        grid-row: 3;
+        text-align: center;
+        padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom, 0px));
+        font-size: 0.8rem;
+    }
+    #eggflat { inset: 3rem 0 auto; height: 9rem; }
+}
+
+/* Keep me signed in: a small checkbox left of "Forgot password?" */
+#stub .keep {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+#stub .keep input { width: 1.05rem; height: 1.05rem; min-height: 0; margin: 0; padding: 0; accent-color: #2b1a0d; cursor: pointer; }

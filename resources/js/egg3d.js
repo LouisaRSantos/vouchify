@@ -147,11 +147,13 @@ export async function startLoginEgg(cv, host, stub, still, shape) {
         const vh = 2 * 8 * Math.tan((16 * Math.PI) / 180);
         const vw = vh * cam.aspect;
         const fx = nar ? 0.5 : 0.33;
-        const fy = nar ? Math.max(0.14, (Hh - stub.offsetHeight + 30) / 2 / Hh) : 0.42;
+        // phone: the band between the Vouchify title and the card's top edge (the card no longer sits on the bottom)
+        const say = host.querySelector('.say');
+        const top = nar && say ? say.offsetTop + say.offsetHeight * 0.6 : 0;
+        const band = Math.max(Hh * 0.12, stub.offsetTop - top);
+        const fy = nar ? (top + band / 2 + 6) / Hh : 0.42;
         root.position.set((fx - 0.5) * vw, (0.5 - fy) * vh, 0);
-        unit = nar
-            ? Math.min(vw / 3.9, (vh * Math.max(0.12, (Hh - stub.offsetHeight) / Hh)) / 4.6)
-            : Math.min((vw * 0.5) / 3.3, vh / 4.5);
+        unit = nar ? Math.min(vw / 3.9, (vh * (band / Hh)) / 4.6) : Math.min((vw * 0.5) / 3.3, vh / 4.5);
         const flood = document.getElementById('flood');
         if (flood) {
             flood.style.setProperty('--x', fx * 100 + '%');
