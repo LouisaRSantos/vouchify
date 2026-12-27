@@ -49,8 +49,10 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
 ## Layout and navigation
 - A role's pages come from its permissions, never from its name. The list lives in `config/pages.php`; a page
   shows in the nav only once its route exists. `GET /api/me` returns the nav and the account; the Blade shell has no data.
-- The account menu (avatar button) is the prototype's pop-up: yolk header with avatar, name, email and role, then
-  an **Appearance** row (Light, Dark, Auto; Auto follows the device and is the default), then **Log out**. Tighter than the prototype (user's request, 2026-12-21): 22 rem wide, a slim header, 2.75 rem rows. The choice is
+- The account menu (avatar button) follows `docs/design/account-menu.html` (`.acct`, user's request 2026-12-27; it replaces the prototype's pop-up):
+  one header row (avatar, name with a role tag, email under it), **Theme** (three icon buttons: Light, Dark, Auto; Auto follows the device and is the default),
+  **Sound** (a switch), **Install Vouchify** (a "New" tag), a divider, **Guide**, **Privacy policy**, a divider, **Log out** in red. 256 px wide with 36 px rows,
+  sizes in px as in the mockup; at 820 px and under a full-width bottom sheet with 44 px rows. Colours come from the theme tokens. The theme choice is
   kept in the browser (`localStorage` `vouchify-theme`, no query) and applied by a head script before first paint.
   The login page stays light in every case, as in the prototype. The store link and Language rows come with later slices. Prototype pages: Home (Dashboard for admin),
   Orders, Requests, Vouchers, Customers, RA records, File a request, Items, Issue types, Return reasons, Settings, Users, Roles,
@@ -336,7 +338,7 @@ the person can act on (filed ones for a verifier, endorsed ones for an approver 
 - **Where:** at the right end of the page pill's row with the sidebar on a desktop (a bare icon, no box; the dropdown opens right-aligned under it), in the top bar beside the avatar everywhere else (phone, a desktop without the sidebar). Orange count badge (9+). It swings once and the count pops when something new arrives. Only someone with a notification list has it (`/api/me` `bell`).
 - **Dropdown:** the account menu's frame (a bottom sheet on a phone). "Notifications", **Mark all as read**, groups New and Earlier, a row = coral, orange or green icon, bold line, detail, time ("8:15 PM" today, "Yesterday", "N days ago"), an orange dot while unread. A row opens the request (the popup with the sidebar layout, else its page) and marks that one read. Empty: the egg and "Nothing yet".
 - **Toast:** small (21 rem), one bold line and one grey line, an icon, a quiet ×. Slides in under the top bar (top right on a desktop, centred on a phone), stays full for about a second, then fades until gone (3 s in all); the ones below close the gap. Pointing at it holds it at full. Click = open the request and mark it read; × = only close it (still unread). At most 3 at once; more than 3 new in one check is one toast, "N new notifications", which opens the bell. Reduced motion: a plain fade, no swing.
-- **Sound:** two soft sine notes made in the browser (no file), once per check even when several arrive. A **Sound** On / Off row in the account menu (kept in the browser, `localStorage` `vouchify-sound`, On by default; shown only with a bell). No toast or sound for what was waiting at page load, only for what arrives afterwards.
+- **Sound:** two soft sine notes made in the browser (no file), once per check even when several arrive. A **Sound** switch in the account menu (kept in the browser, `localStorage` `vouchify-sound`, On by default; shown only with a bell). No toast or sound for what was waiting at page load, only for what arrives afterwards.
 - **Customers (slice 35):** the same bell, dropdown, toast and sound. A row opens `/my-requests/{id}`; "Your ₱X voucher is ready" opens the crack reveal instead: on Home a `crack` event, elsewhere `/home#crack` (Home opens the reveal once it has its data, if a voucher is still ready). Never a hash change on Home: it fires `popstate`, and the shell would reload Home under the open dialog. Icons `as`, `bag`, `vouchers` added to `bell.js`.
 - Differences from the prototype: no Alerts tab (see Layout and navigation). The customer's "voucher is ready" follows the code (`code_created`), not the approval, so the egg always has a code in it.
 
@@ -398,7 +400,7 @@ only when a Me tab is there).
 
 ## Customer preview (slice 34p)
 Only for the tester account (`docs/rules.md`, Customer preview). The account menu gets a **Preview** row under Sound: an eye icon, "Preview" with
-the preview customer's email under it ("No customer set in Settings" when empty, On disabled), and On / Off like Sound. While on, every page shows
+the preview customer's email under it ("No customer set in Settings" when empty, the switch disabled), and a switch like Sound. While on, every page shows
 a coral banner above the page, in the page's own `.band` edges: eye, "Viewing **NAME**'s pages. Read only.", and a dark **Stop**. On, Off and
 Stop reload the page. The crack reveal still opens (it only shows). Settings, General: the switch "Customer preview", then "Tester account" and
 "Preview customer" as left-aligned email boxes (21rem wide on a desktop).
@@ -502,7 +504,7 @@ One design everywhere (page, dialogs, drawers, lists), set in `base.css` and `sc
 
 ## Install on the phone
 Look: `docs/design/install-sample.html` (the approved sample, slice 36). Code: `resources/js/install.js`, the Install row and pop-up in `layouts/app.blade.php`, the iPhone steps in `partials/install-steps.blade.php`.
-- Two places, both signed-in only: a row in the account menu (the whole row is the button, no extra pill) and a one-time pop-up on Home, 2 seconds after Home opens
+- Two places, both signed-in only: a row in the account menu (the whole row is the button; on iPhone it opens the 3 steps under it) and a one-time pop-up on Home, 2 seconds after Home opens
   (a bottom sheet on a phone, centred on a desktop). Closing the pop-up any way (Install, Not now, the cross, outside, Esc) hides it for good on that device
   (`localStorage` `vouchify-install-off`); the row stays.
 - Android and desktop Chrome or Edge: the row and the pop-up run the browser's own install window (`beforeinstallprompt`, kept in a module variable, not in the Alpine store: the proxy breaks native events).

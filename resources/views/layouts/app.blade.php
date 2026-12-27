@@ -136,70 +136,73 @@
         </template>
     </nav>
 
-    <dialog class="menu" x-ref="menu" @click="$event.target === $el && $el.close()" @close="$refs.me.removeAttribute('aria-expanded')">
+    {{-- The account menu. Look: docs/design/account-menu.html (.acct). The padding is on the inner div: a click on the dialog itself closes it. --}}
+    <dialog class="menu acct" x-ref="menu" aria-label="Account" @click="$event.target === $el && $el.close()" @close="$refs.me.removeAttribute('aria-expanded')">
         <template x-if="me">
-            <div class="np">
-                <div class="pm">
-                    <i class="ava" x-text="initials(me.name)"></i>
-                    <div><b x-text="me.name"></b><span x-text="me.email"></span><span class="rl" x-text="me.role"></span></div>
+            <div class="acct-in">
+                <div class="acct-who">
+                    <span class="acct-av" aria-hidden="true" x-text="initials(me.name)"></span>
+                    <span class="acct-id">
+                        <b><span x-text="me.name"></span><span class="acct-role" x-text="me.role"></span></b>
+                        <small x-text="me.email" :title="me.email"></small>
+                    </span>
                 </div>
-                <div class="pl2">
-                    <div class="prf">
-                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.sun"/></svg>
-                        <span id="p-theme">Appearance</span>
-                        <div class="sg" role="group" aria-labelledby="p-theme">
-                            <template x-for="t in themes" :key="t[0]">
-                                <button type="button" @click="setTheme(t[0])" :aria-pressed="theme === t[0]" x-text="t[1]"></button>
-                            </template>
-                        </div>
-                    </div>
-                    <div class="prf" x-show="$store.bell.on">
-                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="$store.bell.icons.bell"/></svg>
-                        <span id="p-sound">Sound</span>
-                        <div class="sg" role="group" aria-labelledby="p-sound">
-                            <button type="button" @click="$store.bell.setSound(true)" :aria-pressed="$store.bell.sound">On</button>
-                            <button type="button" @click="$store.bell.setSound(false)" :aria-pressed="!$store.bell.sound">Off</button>
-                        </div>
-                    </div>
-                    {{-- Customer preview (docs/rules.md): only the tester account gets me.preview --}}
-                    <div class="prf pv" x-show="me.preview">
-                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.eye"/></svg>
-                        <span id="p-prev">Preview<small x-text="me.preview?.email || 'No customer set in Settings'"></small></span>
-                        <div class="sg" role="group" aria-labelledby="p-prev">
-                            <button type="button" @click="previewSet(true)" :disabled="!me.preview?.email" :aria-pressed="!!me.preview?.on">On</button>
-                            <button type="button" @click="previewSet(false)" :aria-pressed="!me.preview?.on">Off</button>
-                        </div>
-                    </div>
-                    <p class="pv-err" role="alert" x-show="pvErr" x-text="pvErr"></p>
-                    {{-- Install on the phone (slice 36): the whole row is the button. Shown only where the browser can install. --}}
-                    <template x-if="$store.install.kind">
-                        <div>
-                            <button class="i-row" type="button" :aria-expanded="$store.install.kind === 'ios' ? String($store.install.steps) : null"
-                                    @click="$store.install.run(); if ($store.install.kind === 'prompt') $refs.menu.close()">
-                                <span class="i-tile"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg></span>
-                                <span class="i-tx"><b>Install Vouchify</b><small x-text="$store.install.hint"></small></span>
-                                <svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                <hr class="acct-sep">
+                <div class="acct-row">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>
+                    <span class="acct-lbl" id="p-theme">Theme</span>
+                    <span class="acct-seg" role="group" aria-labelledby="p-theme">
+                        <template x-for="t in themes" :key="t[0]">
+                            <button type="button" @click="setTheme(t[0])" :aria-pressed="theme === t[0]" :aria-label="t[1]" :title="t[1]">
+                                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[t[2]]"/></svg>
                             </button>
-                            <ol class="i-how" :class="{ open: $store.install.kind === 'ios' && $store.install.steps }">
-                                @include('partials.install-steps')
-                            </ol>
-                        </div>
-                    </template>
-                    <div class="i-sep" x-show="$store.install.kind"></div>
-                    {{-- The Guide: replays the walkthrough (walkthrough.js) --}}
-                    <button class="mi guide-row" type="button" x-show="me.tour?.steps.length" @click="$refs.menu.close(); guide()">
-                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 .01 0M9.500 9.500a2.500 2.500 0 1 1 3.700 2.200c-.800.450-1.200 1-1.200 1.900M12 17v.01"/></svg>Guide
-                    </button>
-                    <a class="mi" href="{{ route('privacy') }}">
-                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6zM9 12l2.200 2.200L15.200 10"/></svg>Privacy policy
-                    </a>
-                    <form method="post" action="{{ route('logout') }}">
-                        @csrf
-                        <button class="mi" type="submit">
-                            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.exit"/></svg>Log out
-                        </button>
-                    </form>
+                        </template>
+                    </span>
                 </div>
+                <div class="acct-row" x-show="$store.bell.on">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>
+                    <span class="acct-lbl" id="p-sound">Sound</span>
+                    <button class="acct-sw" type="button" role="switch" aria-labelledby="p-sound" :aria-checked="$store.bell.sound" @click="$store.bell.setSound(!$store.bell.sound)"></button>
+                </div>
+                {{-- Customer preview (docs/rules.md): only the tester account gets me.preview --}}
+                <div class="acct-row" x-show="me.preview">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.eye"/></svg>
+                    <span class="acct-lbl"><span id="p-prev">Preview</span><small x-text="me.preview?.email || 'No customer set in Settings'"></small></span>
+                    <button class="acct-sw" type="button" role="switch" aria-labelledby="p-prev" :aria-checked="!!me.preview?.on" :disabled="!me.preview?.email && !me.preview?.on" @click="previewSet(!me.preview?.on)"></button>
+                </div>
+                <p class="pv-err" role="alert" x-show="pvErr" x-text="pvErr"></p>
+                {{-- Install on the phone (slice 36): the whole row is the button. Shown only where the browser can install. --}}
+                <template x-if="$store.install.kind">
+                    <div>
+                        <button class="acct-row acct-btn" type="button" :aria-expanded="$store.install.kind === 'ios' ? String($store.install.steps) : null"
+                                @click="$store.install.run(); if ($store.install.kind === 'prompt') $refs.menu.close()">
+                            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="13" rx="2"/><path d="M12 7.5v6M9.5 11l2.5 2.5 2.5-2.5M8 20.5h8"/></svg>
+                            <span class="acct-lbl">Install Vouchify</span>
+                            <span class="acct-new">New</span>
+                        </button>
+                        <ol class="i-how" :class="{ open: $store.install.kind === 'ios' && $store.install.steps }">
+                            @include('partials.install-steps')
+                        </ol>
+                    </div>
+                </template>
+                <hr class="acct-sep">
+                {{-- The Guide: replays the walkthrough (walkthrough.js) --}}
+                <button class="acct-row acct-btn guide-row" type="button" x-show="me.tour?.steps.length" @click="$refs.menu.close(); guide()">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7M12 17.2h.01"/></svg>
+                    <span class="acct-lbl">Guide</span>
+                </button>
+                <a class="acct-row acct-btn" href="{{ route('privacy') }}">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.7-3.2 8.3-7.5 9.7-4.3-1.4-7.5-5-7.5-9.7V6z"/></svg>
+                    <span class="acct-lbl">Privacy policy</span>
+                </a>
+                <hr class="acct-sep">
+                <form method="post" action="{{ route('logout') }}">
+                    @csrf
+                    <button class="acct-row acct-btn acct-out" type="submit">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h10"/></svg>
+                        <span class="acct-lbl">Log out</span>
+                    </button>
+                </form>
             </div>
         </template>
     </dialog>

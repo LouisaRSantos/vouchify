@@ -15,7 +15,7 @@ let evt = null; // the browser's install prompt, good for one use (kept out of t
 
 export const install = {
     kind: safari && !standalone() ? 'ios' : '', // '' (nothing), 'prompt' (the browser installs) or 'ios' (the steps)
-    steps: false, // the steps are open in the profile row (iPhone)
+    steps: false, // the steps are open under the account menu's row (iPhone)
     ready: false, // 2 seconds after the shell started: the page and its data come first
     home: false, // the Home page is on screen
     off: false, // closed for good on this device
@@ -24,10 +24,6 @@ export const install = {
     dlg: null,
     mobile: matchMedia('(pointer: coarse)').matches,
     device: /iPad/.test(ua) || (apple && !/iPhone/.test(ua)) ? 'iPad' : 'iPhone',
-
-    get hint() {
-        return this.mobile ? 'Add it to your home screen' : 'Opens in its own window';
-    },
 
     start(home) {
         this.home = home;

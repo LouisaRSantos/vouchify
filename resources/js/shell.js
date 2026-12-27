@@ -37,10 +37,12 @@ const icons = {
     me: 'M12 4a4 4 0 1 0 .01 0M4 21c0-5 4-7 8-7s8 2 8 7',
     more: 'M5.500 4.500h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM14.500 4.500h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM5.500 13.500h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM14.500 13.500h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z',
     sun: 'M12 8a4 4 0 1 0 .01 0M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400',
+    moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
+    screen: 'M5 4.5h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2zM9 21h6M12 17v4',
 };
 
-// Appearance: kept in this browser (no query). Auto removes the override, so the device's light or dark setting decides.
-const themes = [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']];
+// Theme: kept in this browser (no query). Auto removes the override, so the device's light or dark setting decides.
+const themes = [['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['auto', 'Auto', 'screen']];
 const savedTheme = () => {
     try {
         const t = localStorage.getItem('vouchify-theme');
@@ -368,7 +370,7 @@ Alpine.data('shell', () => ({
         const q = btn.getBoundingClientRect();
         const up = q.top > innerHeight / 2;
 
-        menu.className = 'menu' + (up ? ' up' : '');
+        menu.className = 'menu acct' + (up ? ' up' : '');
         menu.style.inset = up
             ? `auto auto ${innerHeight - q.top + 12}px ${q.left}px`
             : `${q.bottom + 12}px ${Math.max(12, document.documentElement.clientWidth - q.right)}px auto auto`;

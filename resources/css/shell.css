@@ -650,47 +650,6 @@ dialog.menu::backdrop { background: #2b1a0d4d; }
     max-height: inherit;
 }
 
-.pm {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 0.8rem;
-    padding: 0.8rem 1rem;
-    background: #ff9a00;
-    color: #2b1a0d;
-}
-
-.pm .ava {
-    width: 2.8rem;
-    background: #fff0da;
-    font-size: 1rem;
-}
-
-.pm b {
-    display: block;
-    font-size: 1.05rem;
-    font-weight: 800;
-    letter-spacing: -0.015em;
-    line-height: 1.2;
-}
-
-.pm span {
-    display: block;
-    font-size: 0.8125rem;
-    overflow-wrap: anywhere;
-}
-
-.pm .rl {
-    display: inline-block;
-    margin-top: 0.3rem;
-    padding: 0.05rem 0.6rem;
-    border-radius: 1rem;
-    background: #2b1a0d;
-    color: #fff;
-    font-size: max(13px, 0.8125rem);
-    font-weight: 700;
-}
-
 .pl2 {
     display: grid;
     gap: 0.1rem;
@@ -713,22 +672,6 @@ dialog.menu::backdrop { background: #2b1a0d4d; }
 .mi:hover { background: var(--soft); }
 a.mi { color: inherit; text-decoration: none; }
 
-/* the Appearance row: icon, label, and a segmented control (Light, Dark, Auto) */
-.prf {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    min-height: 2.75rem;
-    padding: 0.15rem 0 0.15rem 0.6rem;
-    font-weight: 600;
-}
-
-.prf > .ic {
-    width: 1.3rem;
-    height: 1.3rem;
-    margin-inline: 0.4rem;
-}
-
 .sg {
     display: flex;
     padding: 0.25rem;
@@ -745,27 +688,6 @@ a.mi { color: inherit; text-decoration: none; }
     font-weight: 600;
     text-align: center;
     transition: background-color 0.25s ease-in-out, color 0.25s ease-in-out;
-}
-
-.prf .sg {
-    flex: none;
-    margin-left: auto;
-}
-
-.prf .sg button[aria-pressed='true'] {
-    background: #ff9a00;
-    color: #2b1a0d;
-}
-
-/* Other screens stretch every .sg on a phone (lists.css, and requests.css under #app.side); the menu's switches stay as wide as their buttons */
-#app .pl2 .prf .sg {
-    width: auto;
-    overflow: visible;
-}
-
-#app .pl2 .prf .sg button {
-    flex: none;
-    padding-inline: 0.6rem;
 }
 
 .mi .ic { margin: 0 0.4rem; }
@@ -797,6 +719,83 @@ a.mi { color: inherit; text-decoration: none; }
             transform: translateY(100%);
         }
     }
+}
+
+/* ---------- the account menu (opens under or above the avatar). Look: docs/design/account-menu.html, .acct ---------- */
+/* Sizes are the mockup's own px; its colours come from the theme tokens. The mockup's sheet starts at 820 px, the other dialogs' at 600. */
+dialog.menu.acct {
+    --hover: color-mix(in srgb, var(--ink) 5%, transparent);
+    --rule: color-mix(in srgb, var(--ink) 8%, transparent);
+    width: min(256px, calc(100vw - 1.5rem));
+    overflow: auto;
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px var(--rule), 0 12px 32px -6px light-dark(#2b1a0d33, #0009);
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.acct-in { padding: 6px; }
+.acct :focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+.acct-who { display: flex; gap: 10px; align-items: center; padding: 8px 8px 10px; }
+.acct-av { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #ffe2b8; box-shadow: inset 0 0 0 1.5px #ff9a00; color: #7a4300; font-size: 13px; font-weight: 800; }
+.acct-id { flex: 1; min-width: 0; }
+.acct-id b { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 14px; overflow-wrap: anywhere; }
+.acct-id small { display: block; overflow: hidden; color: var(--mute); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.acct-role { padding: 1px 7px; border-radius: 20px; background: #ff9a00; color: #2b1a0d; font-size: 10.5px; font-weight: 800; }
+
+.acct-sep { height: 1px; margin: 4px 6px; border: 0; background: var(--rule); }
+.acct-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 8px; border-radius: 9px; color: inherit; font-size: 13.5px; text-align: left; text-decoration: none; }
+.acct-row > .ic { width: 17px; height: 17px; color: var(--mute); }
+.acct-btn:hover, .acct-btn:focus-visible { background: var(--hover); }
+.acct-lbl { flex: 1; min-width: 0; font-weight: 600; }
+.acct-lbl small { display: block; overflow: hidden; color: var(--mute); font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+
+/* theme: three icons */
+.acct-seg { display: flex; padding: 2px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.acct-seg button { display: grid; place-items: center; width: 28px; height: 24px; border-radius: 7px; color: var(--mute); }
+.acct-seg .ic { width: 14px; height: 14px; stroke-width: 2.2; }
+.acct-seg [aria-pressed='true'] { background: light-dark(#fff, #4a3828); box-shadow: 0 1px 2px #2b1a0d29; color: var(--ink); }
+
+/* an on/off switch; ::before makes the tap area larger than the drawing */
+.acct-sw { position: relative; flex: none; width: 32px; height: 19px; border-radius: 20px; background: var(--line); }
+.acct-sw::before { content: ''; position: absolute; inset: -12px -6px; }
+.acct-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: light-dark(#fff, var(--mute)); box-shadow: 0 1px 2px #0003; transition: transform 0.2s; }
+.acct-sw[aria-checked='true'] { background: light-dark(#2b1a0d, #ff9a00); }
+.acct-sw[aria-checked='true']::after { background: light-dark(#ff9a00, #2b1a0d); transform: translateX(13px); }
+.acct-sw:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.acct-new { padding: 1px 7px; border-radius: 20px; background: light-dark(#ffe2b8, #553508); color: light-dark(#7a4300, #ffcf8a); font-size: 10.5px; font-weight: 800; }
+.acct-out, .acct-out > .ic { color: var(--red); }
+.acct .pv-err { margin: 2px 8px 4px; }
+.acct .i-how { margin: 4px 2px; }
+
+@media (max-width: 820px) {
+    dialog.menu.acct {
+        inset: auto 0 0 !important;
+        width: 100vw;
+        max-width: 100vw;
+        max-height: 88dvh !important;
+        margin: auto 0 0;
+        padding-bottom: 0; /* the safe area is .acct-in's */
+        border-radius: 18px 18px 0 0;
+        opacity: 1;
+        transform: translateY(100%);
+    }
+
+    dialog.menu.acct[open] { transform: none; }
+
+    @starting-style {
+        dialog.menu.acct[open] { opacity: 1; transform: translateY(100%); }
+    }
+
+    .acct-in { padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+    .acct-row { min-height: 44px; font-size: 15px; }
+    .acct-seg button { width: 40px; height: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .acct-sw::after { transition: none; }
 }
 
 /* ---------- phone bar with the egg dock (820 px and under) ---------- */
@@ -1489,7 +1488,7 @@ dialog.pal::backdrop { background: #2b1a0d4d; }
 .fl .ids { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .fl .fr { display: grid; justify-items: end; gap: 0.15rem; }
 
-/* ---------- install on the phone (slice 36): the profile row and the one-time pop-up. Look: docs/design/install-sample.html ---------- */
+/* ---------- install on the phone (slice 36): the pop-up and the iPhone steps. Look: docs/design/install-sample.html ---------- */
 .i-tile {
     flex: none;
     display: grid;
@@ -1508,34 +1507,6 @@ dialog.pal::backdrop { background: #2b1a0d4d; }
     --shell: #fff4e4;
     --shell2: #ffe2bd;
 }
-
-.i-sep {
-    height: 1px;
-    margin: 0.25rem 0.6rem;
-    background: var(--rim);
-}
-
-.i-row {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    width: 100%;
-    min-height: 3.6rem;
-    padding: 0.45rem 0.6rem 0.45rem 0.5rem;
-    border-radius: 1rem;
-    background: light-dark(#fff6e8, #34261b);
-    box-shadow: inset 0 0 0 1px light-dark(#ffd9a3, #ff9a0033);
-    text-align: left;
-    transition: background-color 0.2s ease-in-out, transform 0.15s;
-}
-
-.i-row:hover { background: light-dark(#ffecd0, #3f2d1f); }
-.i-row:active { transform: scale(0.98); }
-.i-tx { display: grid; flex: 1; line-height: 1.25; }
-.i-tx b { font-weight: 800; }
-.i-tx small { color: var(--mute); font-size: 0.8125rem; font-weight: 500; }
-.i-row .chev { flex: none; color: #e98300; transition: transform 0.25s; }
-.i-row[aria-expanded='true'] .chev { transform: rotate(90deg); }
 
 /* the iPhone steps */
 .i-how {
@@ -1717,7 +1688,4 @@ dialog.inst .np > p { margin: 0.2rem 0 0.8rem; color: var(--mute); font-size: 0.
     font-weight: 600;
 }
 
-.prf.pv > span small { display: block; overflow: hidden; color: var(--mute); font-size: 0.75rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.prf.pv > span { min-width: 0; }
-.prf .sg button:disabled { opacity: 0.45; cursor: not-allowed; }
 .pv-err { margin: 0.25rem 0 0.4rem 0.6rem; color: #e0566a; font-size: 0.8rem; }

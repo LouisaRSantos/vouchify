@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Account menu: design reference</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
+<style>
+/* ============================================================
+   Vouchify account menu, compact. Design reference.
+   Everything under .acct is the component. Copy it as is.
+   Light and dark come from the tokens below (data-theme or your own theme class).
+   Desktop: 256px wide, 36px rows. Phones (<=820px): full-width sheet, 44px rows.
+   ============================================================ */
+.acct{
+  --bg:#fff; --ink:#2b1a0d; --mute:#8a7766; --icon:#6f5d50; --line:#2b1a0d14;
+  --hover:#2b1a0d0b; --seg:#2b1a0d0d; --seg-on:#fff; --seg-on-ink:#2b1a0d;
+  --sw:#2b1a0d; --knob:#ff9a00; --tag:#ffe2b8; --tag-ink:#7a4300; --danger:#b3261e;
+  --shadow:0 0 0 1px #2b1a0d14,0 12px 32px -6px #2b1a0d33;
+  width:256px; padding:6px; border-radius:14px; background:var(--bg); color:var(--ink); box-shadow:var(--shadow);
+  font:14px/1.4 'Plus Jakarta Sans',system-ui,sans-serif; -webkit-font-smoothing:antialiased;
+}
+.acct[data-theme=dark]{
+  --bg:#2a1e15; --ink:#f3e7d8; --mute:#a8978a; --icon:#bfae9e; --line:#ffffff14;
+  --hover:#ffffff0f; --seg:#ffffff12; --seg-on:#4a3828; --seg-on-ink:#fff;
+  --sw:#ff9a00; --knob:#2b1a0d; --tag:#553508; --tag-ink:#ffcf8a; --danger:#ff9c8d;
+  --shadow:0 0 0 1px #ffffff14,0 12px 32px -6px #0009;
+}
+.acct *{box-sizing:border-box}
+.acct button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.acct :focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+
+/* header */
+.acct-who{display:flex;gap:10px;align-items:center;padding:8px 8px 10px}
+.acct-av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:#ffe2b8;color:#7a4300;box-shadow:inset 0 0 0 1.5px #ff9a00}
+.acct-id{min-width:0;flex:1}
+.acct-id b{display:flex;align-items:center;gap:6px;font-size:14px}
+.acct-id small{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-role{font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:20px;background:#ff9a00;color:#2b1a0d}
+
+/* rows */
+.acct-sep{height:1px;border:0;background:var(--line);margin:4px 6px}
+.acct-row{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 8px;border-radius:9px;font-size:13.5px;text-align:left}
+.acct-row>svg{flex:none;width:17px;height:17px;color:var(--icon)}
+.acct-btn:hover,.acct-btn:focus-visible{background:var(--hover)}
+.acct-lbl{flex:1;font-weight:600}
+
+/* theme: three icons */
+.acct-seg{display:flex;padding:2px;border-radius:9px;background:var(--seg)}
+.acct-seg button{width:28px;height:24px;border-radius:7px;display:grid;place-items:center;color:var(--mute)}
+.acct-seg svg{width:14px;height:14px}
+.acct-seg [aria-checked=true]{background:var(--seg-on);color:var(--seg-on-ink);box-shadow:0 1px 2px #2b1a0d29}
+
+/* sound: one switch */
+.acct-sw{position:relative;flex:none;width:32px;height:19px;border-radius:20px;background:var(--line)}
+.acct-sw::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:var(--bg);box-shadow:0 1px 2px #0003;transition:transform .2s}
+.acct-sw[aria-checked=true]{background:var(--sw)}
+.acct-sw[aria-checked=true]::after{transform:translateX(13px);background:var(--knob)}
+
+.acct-new{font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:20px;background:var(--tag);color:var(--tag-ink)}
+.acct-out,.acct-out>svg{color:var(--danger)!important}
+
+/* phones: full-width bottom sheet, bigger tap targets */
+@media (max-width:820px){
+  .acct{width:100%;border-radius:18px 18px 0 0;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+  .acct-row{height:44px;font-size:15px}
+  .acct-seg button{width:40px;height:32px}
+}
+@media (prefers-reduced-motion:reduce){.acct-sw::after{transition:none}}
+
+/* ---- demo page only (not part of the component) ---- */
+body{margin:0;min-height:100vh;display:flex;gap:40px;align-items:center;justify-content:center;flex-wrap:wrap;padding:40px;background:#ece3d8}
+.demo-dark{padding:24px;border-radius:18px;background:#1d140d}
+</style>
+</head>
+<body>
+<div class="acct" data-theme="light" role="menu" aria-label="Account">
+  <div class="acct-who">
+    <span class="acct-av" aria-hidden="true">A</span>
+    <span class="acct-id"><b>admin <span class="acct-role">Admin</span></b><small>lasantos@bounty.com.ph</small></span>
+  </div>
+  <hr class="acct-sep">
+  <div class="acct-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg><span class="acct-lbl" id="t-light">Theme</span>
+    <span class="acct-seg" role="radiogroup" aria-labelledby="t-light">
+      <button type="button" role="radio" aria-checked="true" aria-label="Light"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button>
+      <button type="button" role="radio" aria-checked="false" aria-label="Dark"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+      <button type="button" role="radio" aria-checked="false" aria-label="Auto"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="2"/><path d="M9 21h6M12 17v4"/></svg></button>
+    </span></div>
+  <div class="acct-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span class="acct-lbl" id="s-light">Sound</span>
+    <button type="button" class="acct-sw" role="switch" aria-checked="true" aria-labelledby="s-light"></button></div>
+  <button type="button" class="acct-row acct-btn" role="menuitem"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="13" rx="2"/><path d="M12 7.5v6M9.5 11l2.5 2.5 2.5-2.5M8 20.5h8"/></svg><span class="acct-lbl">Install Vouchify</span><span class="acct-new">New</span></button>
+  <hr class="acct-sep">
+  <button type="button" class="acct-row acct-btn" role="menuitem"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7M12 17.2h.01"/></svg><span class="acct-lbl">Guide</span></button>
+  <button type="button" class="acct-row acct-btn" role="menuitem"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.7-3.2 8.3-7.5 9.7-4.3-1.4-7.5-5-7.5-9.7V6z"/></svg><span class="acct-lbl">Privacy policy</span></button>
+  <hr class="acct-sep">
+  <button type="button" class="acct-row acct-btn acct-out" role="menuitem"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h10"/></svg><span class="acct-lbl">Log out</span></button>
+</div>
+<div class="demo-dark">
+<div class="acct" data-theme="dark" role="menu" aria-label="Account">
+  <div class="acct-who">
+    <span class="acct-av" aria-hidden="true">A</span>
+    <span class="acct-id"><b>admin <span class="acct-role">Admin</span></b><small>lasantos@bounty.com.ph</small></span>
+  </div>
+  <hr class="acct-sep">
+  <div class="acct-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg><span class="acct-lbl" id="t-dark">Theme</span>
+    <span class="acct-seg" role="radiogroup" aria-labelledby="t-dark">
+      <button type="button" role="radio" aria-checked="false" aria-label="Light"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button>
+      <button type="button" role="radio" aria-checked="true" aria-label="Dark"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+      <button type="button" role="radio" aria-checked="false" aria-label="Auto"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="2"/><path d="M9 21h6M12 17v4"/></svg></button>
+    </span></div>
+  <div class="acct-row"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span class="acct-lbl" id="s-dark">Sound</span>
+    <button type="button" class="acct-sw" role="switch" aria-checked="true" aria-labelledby="s-dark"></button></div>
+  <button type="button" class="acct-row acct-btn" role="menuitem"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="13" rx="2"/><path d="M12 7.5v6M9.5 11l2.5 2.5 2.5-2.5M8 20.5h8"/></svg><span class="acct-lbl">Install Vouchify</span><span class="acct-new">New</span></button>
+  <hr class="acct-sep">
+  <button type="button" class="acct-row acct-btn" role="menuitem"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7M12 17.2h.01"/></svg><span class="acct-lbl">Guide</span></button>
+  <button type="button" class="acct-row acct-btn" role="menuitem"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.7-3.2 8.3-7.5 9.7-4.3-1.4-7.5-5-7.5-9.7V6z"/></svg><span class="acct-lbl">Privacy policy</span></button>
+  <hr class="acct-sep">
+  <button type="button" class="acct-row acct-btn acct-out" role="menuitem"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14M10 16l-4-4 4-4M6 12h10"/></svg><span class="acct-lbl">Log out</span></button>
+</div>
+</div>
+<script>
+// demo behaviour only: theme radios and the sound switch
+document.addEventListener('click',e=>{const b=e.target.closest('.acct-seg button,.acct-sw');if(!b)return;
+ if(b.role==='radio'){b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-checked',x===b))}
+ else b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true')});
+</script>
+</body>
+</html>
