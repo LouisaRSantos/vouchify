@@ -32,7 +32,8 @@
 
 <IfModule mod_headers.c>
     # Built files are named by their content (app-MPy4dmtB.js): a new build gives new names, so a year is safe.
-    <FilesMatch "-[A-Za-z0-9_-]{8}\.(js|css|woff2)$">
+    # three.min.js too: its folder is named by its version (vendor/three-r128).
+    <FilesMatch "(-[A-Za-z0-9_-]{8}\.(js|css|woff2)|^three\.min\.js)$">
         Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
     # The service worker, its list and the app's manifest are always asked for again, so an update is seen.

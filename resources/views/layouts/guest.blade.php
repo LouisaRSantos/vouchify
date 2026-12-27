@@ -11,6 +11,7 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ Vite::asset('node_modules/@fontsource-variable/anybody/files/anybody-latin-wdth-normal.woff2') }}">
     <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ Vite::asset('node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') }}">
     @vite(['resources/css/app.css', 'resources/css/login.css', 'resources/js/app.js'])
+    @yield('head')
 </head>
 <body>
 @include('partials.egg-symbols')

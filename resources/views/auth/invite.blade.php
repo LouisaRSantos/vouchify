@@ -2,12 +2,16 @@
 
 @section('title', 'Set your password · Vouchify')
 
+@section('head')
+    @include('partials.egg-preload')
+@endsection
+
 @section('content')
     {{-- No data here: setPassword (app.js) checks the link in the address with GET /api/invite/{token}. Same look as the sign-in page. --}}
     <section id="login" aria-label="Set your password"
              x-data="eggLoader('{{ asset('vendor/three-r128/three.min.js') }}')" :class="{ ready, flat }">
         <canvas id="gl" x-ref="gl" aria-hidden="true"></canvas>
-        <svg id="eggflat" viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>
+        @include('partials.egg-still')
         <div class="say">
             <b><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>Vouchify</b>
             <span>Broken or missing eggs in your delivery? Turn them into a voucher.</span>

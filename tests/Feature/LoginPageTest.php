@@ -38,12 +38,16 @@ class LoginPageTest extends TestCase
         $this->assertStringContainsString('Sign in', $html);
     }
 
-    public function test_the_egg_space_starts_empty_with_the_flat_egg_kept_as_a_fallback(): void
+    public function test_a_still_egg_is_on_the_page_before_the_3d_one(): void
     {
         $html = $this->page();
 
-        // the flat egg is in the page for the fallback, but the page starts neither `ready` (3D) nor `flat`
-        $this->assertStringContainsString('<svg id="eggflat"', $html);
+        // the picture is in the HTML, and the page starts neither `ready` (3D) nor `flat`
+        $this->assertStringContainsString('<div id="eggstill"', $html);
+        foreach (['img/egg-login.webp', 'img/egg-login-phone.webp'] as $picture) {
+            $this->assertStringContainsString($picture, $html);
+            $this->assertFileExists(public_path($picture));
+        }
         $this->assertStringContainsString('<canvas id="gl"', $html);
         $this->assertStringContainsString(':class="{ ready, flat }"', $html);
         $this->assertDoesNotMatchRegularExpression('/<section id="login"[^>]*\sclass="/', $html);
@@ -53,9 +57,11 @@ class LoginPageTest extends TestCase
     {
         $html = $this->page();
 
-        // never a <script src> or <link> for three in the HTML: app.js adds it at low priority
+        // no <script src> for three in the HTML (app.js adds it), only an early low-priority download
         $this->assertDoesNotMatchRegularExpression('/<script[^>]+src="[^"]*three/i', $html);
-        $this->assertDoesNotMatchRegularExpression('/<link[^>]+href="[^"]*three/i', $html);
+        preg_match_all('/<link[^>]+href="[^"]*three[^"]*"[^>]*>/i', $html, $links);
+        $this->assertCount(1, $links[0]);
+        $this->assertStringContainsString('rel="preload" as="script" fetchpriority="low"', $links[0][0]);
         // the loader is told where the self-hosted file is
         $this->assertStringContainsString('/vendor/three-r128/three.min.js', $html);
     }
@@ -81,6 +87,22 @@ class LoginPageTest extends TestCase
         $head = file_get_contents($file, false, null, 0, 300);
         $this->assertStringContainsString('Three.js Authors', $head);
         $this->assertFileExists(public_path('vendor/three-r128/LICENSE'));
+    }
+
+    public function test_the_invite_page_has_the_same_egg_and_costs_no_queries(): void
+    {
+        $response = $this->assertMaxQueries(0, fn () => $this->get('/invite/'.str_repeat('a', 64)));
+
+        $response->assertOk()->assertSee('id="eggstill"', false)->assertSee('rel="preload" as="script"', false);
+    }
+
+    public function test_three_js_is_cached_for_a_year_like_the_built_files(): void
+    {
+        preg_match('/<FilesMatch "([^"]+)">\s*Header set Cache-Control "public, max-age=31536000/', file_get_contents(public_path('.htaccess')), $rule);
+
+        $this->assertMatchesRegularExpression('#'.$rule[1].'#', 'three.min.js');
+        $this->assertMatchesRegularExpression('#'.$rule[1].'#', 'app-MPy4dmtB.js');
+        $this->assertDoesNotMatchRegularExpression('#'.$rule[1].'#', 'sw.js');
     }
 
     public function test_the_root_address_redirects_to_home_in_no_queries(): void

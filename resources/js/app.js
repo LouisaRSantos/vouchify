@@ -24,9 +24,9 @@ const hasWebGL = () => {
 };
 
 /*
- * The login egg. The page and the form come first; the egg's space starts empty. The 3D egg starts loading at once,
- * at low priority, and fades in when ready. The flat SVG egg shows only as a fallback: no WebGL, a failed load, or
- * not ready within 4 s. Pattern: "Heavy visuals" in docs/design.md.
+ * The login egg. The page and the form come first, with a still picture of the egg. The 3D egg loads beside them, at low
+ * priority, and takes the picture's place when ready. `flat` says it is not coming (no WebGL, a failed load, or not within
+ * 4 s): only reduced motion needs that, to show the picture it otherwise hides. Pattern: "Heavy visuals" in docs/design.md.
  */
 Alpine.data('eggLoader', (threeUrl) => ({
     ready: false,

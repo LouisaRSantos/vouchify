@@ -161,8 +161,8 @@ How to meet the performance goals. These are strict, and code enforces them (see
 - A new build changes `sw-assets.js`, so the browser installs the worker again (`updateViaCache: 'none'`). It takes over at once; a page
   that was open on the old build shows **Update available** with Reload (`install.js`, `.upd` in `layouts/app.blade.php`). The last
   build's files stay one build longer, so an old page can still load what it lazily needs.
-- `public/.htaccess`: compression for text answers, a year of caching (`immutable`) for content-named `.js`, `.css` and `.woff2`,
-  `no-cache` for `sw.js`, `sw-assets.js` and `manifest.webmanifest`. Each block is skipped where the host lacks its module.
+- `public/.htaccess`: compression for text answers, a year of caching (`immutable`) for content-named `.js`, `.css` and `.woff2`
+  and for `three.min.js` (its folder is named by its version), `no-cache` for `sw.js`, `sw-assets.js` and `manifest.webmanifest`. Each block is skipped where the host lacks its module.
   Upload `public/.htaccess` and the whole `public/build` on deploy. `php artisan serve` ignores `.htaccess`.
 - The manifest's `start_url` is `/home` (no redirect from `/`); its `id` stays `/`, so installed apps keep working.
 

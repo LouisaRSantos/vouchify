@@ -463,12 +463,15 @@ issued, used, ok, broken, mark).
 ## Heavy visuals: never block the page or its data
 The pattern for the 3D egg, and for anything like it:
 1. The page and its form render and work first. The heavy asset is never on the critical path (under 1 s).
-2. Its space starts empty (plain background). The user asked not to see the flat egg before the 3D one
-   (2026-12-21): the two looked like different pictures.
-3. Start loading the heavy asset as soon as the page script runs, at low priority, in parallel with the rest.
-4. Fade the real thing in when it is ready. Show the SVG version (the flat egg) only as a fallback: WebGL missing,
-   loading failed, or not ready within 4 s.
-5. Reduced motion still gets the 3D egg, as a still picture with no loop.
+2. Never show a stand-in that looks different from the real thing (user's request, 2026-12-21). On the sign-in and
+   set-password pages a still picture of the egg's first frame is there from the start (user's OK, 2026-12-27):
+   `partials/egg-still`, `img/egg-login.webp` and `egg-login-phone.webp`, placed by `login.css` with the same sums as
+   `size()` in `egg3d.js`. Draw both pictures again, and check the two line up, when the egg, its lights or its place change.
+3. Start downloading the heavy asset with the page, at low priority (`partials/egg-preload`), so it never holds the page back.
+4. Show the real thing when it is ready. Over the still picture it swaps at once; with nothing under it, it fades in. The
+   picture stays when the 3D egg never comes (WebGL missing, loading failed). The flat SVG egg is not used here.
+5. Reduced motion still gets the 3D egg, as a still picture with no loop. It is drawn already open, so the whole egg's
+   picture is left out unless the 3D egg is not coming (not ready within 4 s, or it cannot).
 6. Self-host the file in the project. No CDN. Name it with its version, so it caches for a long time.
 7. Heavy arithmetic runs in a worker, never on the page: the egg's shape is `eggshell.js` (plain numbers, a fixed seed, so the same egg every time; `tests/js/eggshell.test.mjs`), built by
    `eggshell.worker.js`. A browser without workers builds it on the page.

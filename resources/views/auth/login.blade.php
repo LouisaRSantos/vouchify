@@ -6,14 +6,18 @@
 @endphp
 @section('title', $titles[$panel].' · Vouchify')
 
+@section('head')
+    @include('partials.egg-preload')
+@endsection
+
 @section('content')
-    {{-- The page and the form work on their own. The 3D egg is added by eggLoader; the flat egg is its fallback (docs/design.md).
+    {{-- The page and the form work on their own. A still egg is in it from the start; eggLoader swaps in the 3D one (docs/design.md).
          No data here. The card holds Sign in, Forgot password and Set up your account; /login, /forgot and /welcome open it
          on one of them, and the links slide between them without a reload (card in app.js). --}}
     <section id="login" aria-label="Sign in"
              x-data="eggLoader('{{ asset('vendor/three-r128/three.min.js') }}')" :class="{ ready, flat }">
         <canvas id="gl" x-ref="gl" aria-hidden="true"></canvas>
-        <svg id="eggflat" viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>
+        @include('partials.egg-still')
         <div class="say">
             <b><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>Vouchify</b>
             <span>Broken or missing eggs in your delivery? Turn them into a voucher.</span>
