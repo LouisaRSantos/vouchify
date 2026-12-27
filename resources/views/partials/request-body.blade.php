@@ -84,7 +84,7 @@
                             </div>
                             <div class="stack">
                                 <template x-if="bos">
-                                    <section class="bos" :class="bos.cls">
+                                    <section class="bos" :class="bos.cls" data-tour="bos">
                                         <h2 x-text="bos.title"></h2>
                                         <p x-text="bos.text"></p>
                                         <table class="cmp" x-show="bos.rows">
@@ -122,7 +122,7 @@
 
                                 <dl>
                                     <dt>Shopify email</dt><dd x-text="r?.email"></dd>
-                                    <dt>DR number</dt><dd x-text="r?.dr"></dd>
+                                    <dt>DR number</dt><dd x-text="r?.dr" data-tour="dr"></dd>
                                     <dt>Order</dt><dd x-text="r?.order"></dd>
                                     <dt>Delivered</dt><dd x-text="r ? day(r.delivered) : ''"></dd>
                                     <dt>Issue</dt><dd x-text="r?.issue"></dd>
@@ -161,16 +161,16 @@
                             <button class="btn" type="button" :disabled="busy" @click="act('reopen')">Reopen request</button>
                         </template>
                         <template x-if="can('endorse')">
-                            <button class="btn" type="button" :disabled="busy" @click="act('endorse')">Endorse to Logistics</button>
+                            <button class="btn" type="button" data-tour="endorse" :disabled="busy" @click="act('endorse')">Endorse to Logistics</button>
                         </template>
                         <template x-if="can('approve')">
-                            <div class="stack">
-                                <label for="rv-amt">Voucher amount (₱)<input id="rv-amt" type="text" inputmode="decimal" autocomplete="off" x-model="amount" @keydown.enter.prevent="amountOk && act('approve')"></label>
-                                <button class="btn" type="button" :disabled="busy || !amountOk" @click="act('approve')" x-text="amountOk ? 'Approve ' + peso(amount) + ' voucher' : 'Enter the amount to approve'"></button>
+                            <div class="stack" data-tour="approve">
+                                <label for="rv-amt" data-tour="amount">Voucher amount (₱)<input id="rv-amt" type="text" inputmode="decimal" autocomplete="off" x-model="amount" @keydown.enter.prevent="amountOk && act('approve')"></label>
+                                <button class="btn" type="button" data-tour="approve-btn" :disabled="busy || !amountOk" @click="act('approve')" x-text="amountOk ? 'Approve ' + peso(amount) + ' voucher' : 'Enter the amount to approve'"></button>
                             </div>
                         </template>
                         <template x-if="can('return') || can('send_back')">
-                            <div class="stack">
+                            <div class="stack" data-tour="return">
                                 <h3 x-text="can('return') ? 'Something wrong?' : 'Doesn’t match?'"></h3>
                                 <label for="rv-why" x-show="reasons.length">Reason
                                     <select id="rv-why" x-model="reason" @change="remarks = reason">

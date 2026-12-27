@@ -37,6 +37,7 @@ use App\Http\Controllers\StaffHomeController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\VoucherCheckController;
 use App\Http\Controllers\VoucherController;
+use App\Http\Controllers\WalkthroughController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/home');
@@ -82,6 +83,8 @@ Route::middleware(['auth:web,customer', 'active', 'no-store'])->group(function (
     // permission in App\Support\Notifications (no requests.view: an empty list and no events query), so staff and customers share it.
     Route::get('/api/notifications', [NotificationController::class, 'index']);
     Route::post('/api/notifications/read', [NotificationController::class, 'read']);
+    // the Guide: that this account has seen it, and its language (the steps come with /api/me)
+    Route::post('/api/walkthrough', WalkthroughController::class)->middleware('throttle:30,1,walkthrough');
 });
 
 // The customer's own pages (slice 31a): the customer guard only, so staff reach none of them. Each route checks the Customer role's permission.

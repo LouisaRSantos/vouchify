@@ -217,8 +217,22 @@ Alpine.data('shell', () => ({
             this.side = this.pages.length >= 5;
             store.set('vouchify-side', this.side ? 1 : 0);
             this.preloadBar();
+            // first sign-in: the Guide starts by itself, on Home only (not under someone opening a link, nor the egg's /home#crack)
+            if (this.me.tour?.steps.length && !this.me.tour.seen && this.key === 'home' && !location.hash) {
+                Alpine.store('install').hold = true;
+                this.guide();
+            }
         } catch {
             this.me = { name: 'Account', email: '', role: '', pages: [] };
+        }
+    },
+
+    // The Guide (walkthrough.js): its code and styles load only when it is about to show
+    async guide() {
+        try {
+            (await import('./walkthrough.js')).startGuide(this);
+        } catch {
+            Alpine.store('install').hold = false; // it could not load: the page works without it
         }
     },
 

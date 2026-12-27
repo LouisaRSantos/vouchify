@@ -107,6 +107,7 @@ How to meet the performance goals. These are strict, and code enforces them (see
 | `GET /api/pulse` (`requests.view`) | 1 | count and latest change of the requests this person sees, 1 (indexed on `updated_at`) | 2 |
 | `GET /api/notifications` (staff and customers, slices 27a and 35; `requests.view` checked inside, none = an empty list and no events query; polled on `notifications_poll_seconds`, default 30 s) | 1 | the newest 20 events of the person's list joined to request, customer and issue type, scoped like the list 1 (a customer: their own requests, the voucher left-joined; the read marker is on the user or customer row; the interval from the settings cache: 0 warm, 1 cold) | 2 (3 cold) |
 | `POST /api/notifications/read` | 1 | one update of the read marker on the user or customer row | 2 |
+| `POST /api/walkthrough` (staff and customers, the Guide; 30 a minute) | 1 | one update of the seen mark or language on the user or customer row. `GET /api/me` adds `tour` from the row and permissions it already has: +0 | 2 |
 | `/logs` shell; `GET /api/logs/people` (`logs.view`; slice 23a) | 1 | shell 0; the people for the Who list 1 | 1; 2 |
 | `GET /api/logs` (`logs.view`; slice 23a) | 1 | the chips (the period) and the totals (7 days) as one `UNION ALL` of aggregates, each log from its index 1, the newest 50 of each log put together, then joined to person, role and ticket, and last to its own note and details 1. A search joins both logs first, for the counts and for the page | 3 |
 | `/api-logs` shell | 1 | 0 | 1 |

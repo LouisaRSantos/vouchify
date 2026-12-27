@@ -355,6 +355,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 - Everything outside a request (users, roles, permissions, settings, logins) writes `activity_logs`
   with before and after values in `meta`.
 - Log rows are never updated or deleted.
+- The Guide's seen mark and language are not logged (like the bell's read marker): a person's own view setting.
 - **Audit logs screen (slice 23a, user's decisions 2026-12-22).** `/logs` (`logs.view`) lists `activity_logs` and `request_events` together, newest first;
   an entry is `A-<id>` or `R-<id>` (the two tables' ids overlap). `sync_runs` is not listed (Settings, Background jobs shows it). Kind, worked out in SQL from the
   action (`config/audit.php`): `activity_logs` `login*`, `logout`, `user.*`, `password.*` are Users, `role.*` Roles, `setting.*` and `settings.*` Settings, anything else

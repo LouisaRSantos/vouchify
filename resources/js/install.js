@@ -19,6 +19,7 @@ export const install = {
     ready: false, // 2 seconds after the shell started: the page and its data come first
     home: false, // the Home page is on screen
     off: false, // closed for good on this device
+    hold: false, // the Guide is about to show or showing (walkthrough.js): the pop-up waits
     update: false, // a new version took over while this page was open: "Update available"
     dlg: null,
     mobile: matchMedia('(pointer: coarse)').matches,
@@ -42,7 +43,7 @@ export const install = {
     // the one-time pop-up: only on Home, only once, never over another dialog
     pop() {
         const d = this.dlg;
-        if (!d || !this.ready || !this.home || !this.kind || this.off || document.querySelector('dialog[open]')) return;
+        if (!d || this.hold || !this.ready || !this.home || !this.kind || this.off || document.querySelector('dialog[open]')) return;
         d.showModal();
     },
 

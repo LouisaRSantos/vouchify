@@ -512,3 +512,18 @@ Look: `docs/design/install-sample.html` (the approved sample, slice 36). Code: `
 - **Update available** (fix 8): when a new build takes over while a page is open, a dark note with an orange **Reload** sits at the bottom centre (above the tab bar on a phone),
   in the lists' toast look. It stays until tapped; Reload loads the page again.
 - The manifest has no `shortcuts`: a static list would send a customer to staff pages. The viewport has `viewport-fit=cover` so the safe-area insets work on an iPhone.
+
+## Guide
+A walkthrough over the real screens: a welcome card, then 6 steps a person. Code: `resources/js/walkthrough.js` (the dialog), `guide-steps.js` (steps, English and Tagalog words, where the card goes),
+`resources/css/walkthrough.css`, `WalkthroughController` (who gets which step).
+- **When:** the welcome card opens by itself once, the first time a person opens Home (not on a deep link); the walkthrough never starts by itself, only on **Show me around**. After that only from **Guide** in the account menu (the avatar, or the Me tab); there is no Profile screen.
+  Finish, Skip, the welcome card's cross, Esc or a phone's Back counts as seen. The install pop-up waits until it closes.
+- **Steps follow permissions, not role names.** Customer: File a request, proof, tracking, the egg, Copy code, Guide. Can endorse: Needs you, verify, Endorse, Return, From RA (also needs
+  approve), Guide. Can approve but not endorse: Needs you, DR number, amount, Approve, Return, Guide. Someone with none of these has no Guide row.
+- **Kept on the account** (`walkthrough_seen_at`, `walkthrough_lang` on `users` and `customers`), so it does not repeat on another device. `GET /api/me` carries `tour`; `POST /api/walkthrough` saves.
+- **Safe:** a modal dialog over the whole window, so the page behind cannot be clicked, typed or sent. It moves between pages and opens the oldest waiting request itself; it only reads.
+- **Missing target:** an empty list is highlighted with its own words; with no request to open, the card sits in the middle and says it shows when one is waiting. It never gets stuck.
+- **Look:** the dimmed page with a yolk ring round the highlighted item; a theme card with the egg, "1 of 6", a small EN / TL switch (instant, remembered), Skip, Back, Next / Finish.
+  Button names stay as on screen. Phone: the card sits at the bottom, or the top when the item is low; it never covers the item. No motion with reduced motion. Arrow keys move.
+- The code and CSS load only when it shows: a page load for someone who has seen it fetches neither.
+- A new screen element a step points at carries `data-tour`; a renamed button means editing its words in `guide-steps.js`.

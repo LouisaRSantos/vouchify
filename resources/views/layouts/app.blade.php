@@ -186,6 +186,10 @@
                         </div>
                     </template>
                     <div class="i-sep" x-show="$store.install.kind"></div>
+                    {{-- The Guide: replays the walkthrough (walkthrough.js) --}}
+                    <button class="mi guide-row" type="button" x-show="me.tour?.steps.length" @click="$refs.menu.close(); guide()">
+                        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 .01 0M9.500 9.500a2.500 2.500 0 1 1 3.700 2.200c-.800.450-1.200 1-1.200 1.900M12 17v.01"/></svg>Guide
+                    </button>
                     <a class="mi" href="{{ route('privacy') }}">
                         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 3v5.500c0 4.500-3 8-7.500 9.500-4.500-1.500-7.500-5-7.500-9.500V6zM9 12l2.200 2.200L15.200 10"/></svg>Privacy policy
                     </a>

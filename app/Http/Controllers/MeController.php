@@ -46,7 +46,7 @@ class MeController extends Controller
             $shown = Preview::of($user);
             $preview = Preview::allowed($user) ? ['on' => $shown !== null, 'name' => $shown['name'] ?? null, 'email' => SettingRules::all()['preview_customer']] : null;
 
-            return response()->json(['name' => $user->name, 'email' => $user->email, 'role' => 'Customer', 'pages' => $pages, 'find' => false, 'file' => $file, 'bell' => Notifications::enabled($user), 'counts' => (object) [], 'preview' => $preview]);
+            return response()->json(['name' => $user->name, 'email' => $user->email, 'role' => 'Customer', 'pages' => $pages, 'find' => false, 'file' => $file, 'bell' => Notifications::enabled($user), 'counts' => (object) [], 'preview' => $preview, 'tour' => WalkthroughController::state($user)]);
         }
 
         $counts = [];
@@ -69,6 +69,7 @@ class MeController extends Controller
             // badge numbers by page key. `home` (slice 25) is what waits for this person, on the phone's Home tab; the admin's
             // Home is the Dashboard, which has its own bar, so the admin gets none and this costs no query for them
             'counts' => (object) $counts,
+            'tour' => WalkthroughController::state($user), // the Guide: seen, language, the steps this person may see; no query
         ]);
     }
 }

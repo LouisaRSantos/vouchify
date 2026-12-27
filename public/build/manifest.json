@@ -118,7 +118,7 @@
     ]
   },
   "resources/css/login.css": {
-    "file": "assets/login-D3yu7pcT.css",
+    "file": "assets/login-DKChTjQg.css",
     "src": "resources/css/login.css",
     "isEntry": true,
     "name": "login",
@@ -468,17 +468,21 @@
     ]
   },
   "resources/js/shell.js": {
-    "file": "assets/shell-BBfd2-hU.js",
+    "file": "assets/shell-RnHwZUAy.js",
     "name": "shell",
     "src": "resources/js/shell.js",
     "isEntry": true,
     "imports": [
+      "_preload-helper-I4rgV-VL.js",
       "_module.esm-Ca-x0QIu.js",
       "_pulse-D8p_iIiP.js",
       "_http-WjhtQppw.js",
       "_rows-CbL8e8VH.js",
       "_back-eA6z5h98.js",
       "_scrollbar-Cq_n9GiT.js"
+    ],
+    "dynamicImports": [
+      "resources/js/walkthrough.js"
     ]
   },
   "resources/js/shell3d.js": {
@@ -515,6 +519,19 @@
       "_back-eA6z5h98.js",
       "_http-WjhtQppw.js",
       "_rows-CbL8e8VH.js"
+    ]
+  },
+  "resources/js/walkthrough.js": {
+    "file": "assets/walkthrough-84PbfTGp.js",
+    "name": "walkthrough",
+    "src": "resources/js/walkthrough.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_module.esm-Ca-x0QIu.js",
+      "_http-WjhtQppw.js"
+    ],
+    "css": [
+      "assets/walkthrough-BmFPDtJr.css"
     ]
   }
 }
