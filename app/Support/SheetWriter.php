@@ -118,18 +118,20 @@ class SheetWriter
             return [];
         }
 
-        [$checker, $approval, $remarks] = match (true) {
-            $approved => ['Endorse', 'Approved', ''],
-            $r->stage === 'returned' => ['Return To Maker', 'Pending', (string) $r->remarks],
-            $r->stage === 'covered' => ['Return To Maker', 'Pending', self::DUPLICATE],
-            $r->stage === 'rejected' => [null, self::DISAPPROVED, (string) $r->remarks],
-            // To verify with a reason on it: Logistics sent it back to the account specialist
-            $r->stage === 'filed' => ['Pending', $r->remarks === null ? 'Pending' : 'Return to Maker', (string) $r->remarks],
-            default => ['Endorse', 'Pending', ''], // endorsed, and approved while its voucher is not made yet
+        // the reason of a return is in `rtm_remarks`, Logistics' own (sent back, disapproved) in `remarks`; null leaves the cell alone
+        [$checker, $approval, $returned, $logistics] = match (true) {
+            $approved => ['Endorse', 'Approved', '', null],
+            $r->stage === 'returned' => ['Return To Maker', 'Pending', (string) $r->remarks, null],
+            $r->stage === 'covered' => ['Return To Maker', 'Pending', self::DUPLICATE, null],
+            $r->stage === 'rejected' => [null, self::DISAPPROVED, '', (string) $r->remarks],
+            // To verify with a reason on it: Logistics sent it back to the account specialist. With none (reopened) an old reason is
+            // cleared, or the next copy would read it as sent back
+            $r->stage === 'filed' => ['Pending', $r->remarks === null ? 'Pending' : 'Return to Maker', '', (string) $r->remarks],
+            default => ['Endorse', 'Pending', '', null], // endorsed, and approved while its voucher is not made yet
         };
 
         $cells = [];
-        foreach (['checker_status' => $checker, 'approval_status' => $approval, 'rtm_remarks' => $remarks] as $column => $value) {
+        foreach (['checker_status' => $checker, 'approval_status' => $approval, 'rtm_remarks' => $returned, 'remarks' => $logistics] as $column => $value) {
             if ($value !== null && strcasecmp($row[$column] ?? '', trim($value)) !== 0) {
                 $cells[$column] = trim($value);
             }

@@ -37,7 +37,7 @@ class SheetWriteTest extends TestCase
 
     private const HEAD = ['ticket_number', 'submission_date', 'email', 'name', 'customer_id', 'type_of_concern', 'si_number', 'si_date', 'account_specialist',
         'total_egg_in_pcs', 'checker_status', 'approval_status', 'endorsement_date', 'approval_date', 'approver_email', 'approved_amount', 'voucher_code',
-        'discount_codeid', 'discount_created_at', 'activation_date', 'rtm_remarks', 'qty', 'order_reference'];
+        'discount_codeid', 'discount_created_at', 'activation_date', 'rtm_remarks', 'qty', 'order_reference', 'remarks'];
 
     /** @var list<list<string>> */
     private array $rows = [];
@@ -176,8 +176,27 @@ class SheetWriteTest extends TestCase
         $this->run_();
 
         $this->assertSame(['Return To Maker', 'Pending', '=Wrong DR'], [$this->cell(1, 'checker_status'), $this->cell(1, 'approval_status'), $this->cell(1, 'rtm_remarks')]);
-        $this->assertSame(['Pending', 'Return to Maker', 'Check the count'], [$this->cell(2, 'checker_status'), $this->cell(2, 'approval_status'), $this->cell(2, 'rtm_remarks')]);
-        $this->assertSame(['Pending', 'Disapproved', 'Not ours'], [$this->cell(3, 'checker_status'), $this->cell(3, 'approval_status'), $this->cell(3, 'rtm_remarks')]);
+        // Logistics' reason has its own column
+        $this->assertSame(['Pending', 'Return to Maker', '', 'Check the count'], array_map(fn ($c) => $this->cell(2, $c), ['checker_status', 'approval_status', 'rtm_remarks', 'remarks']));
+        $this->assertSame(['Pending', 'Disapproved', '', 'Not ours'], array_map(fn ($c) => $this->cell(3, $c), ['checker_status', 'approval_status', 'rtm_remarks', 'remarks']));
+        $this->assertSame('', $this->cell(1, 'remarks'));
+    }
+
+    public function test_logistics_reason_stays_through_a_return_and_goes_when_reopened(): void
+    {
+        $this->act(1, ['stage' => 'filed', 'remarks' => 'Check the count']);
+        $this->act(2, ['stage' => 'rejected', 'remarks' => 'Not ours']);
+        $this->run_();
+
+        $this->act(1, ['stage' => 'returned', 'remarks' => 'Duplicate SI Number']);
+        $this->act(2, ['stage' => 'filed', 'remarks' => null]);
+        $this->run_();
+        $this->assertSame(['Duplicate SI Number', 'Check the count'], [$this->cell(1, 'rtm_remarks'), $this->cell(1, 'remarks')]);
+        $this->assertSame(['Pending', ''], [$this->cell(2, 'approval_status'), $this->cell(2, 'remarks')]);
+
+        $this->cell(2, 'qty', '12'); // the old app edits it: still not read as sent back
+        $this->run_();
+        $this->assertSame(['filed', null], [$this->request(2)->stage, $this->request(2)->remarks]);
     }
 
     public function test_both_apps_moved_it_and_vouchify_wins(): void
@@ -307,7 +326,7 @@ class SheetWriteTest extends TestCase
 
         $this->review($lg, 1, ['action' => 'send_back', 'remarks' => 'Count again'])->assertOk();
         $this->run_();
-        $this->assertSame(['Pending', 'Return to Maker', 'Count again'], [$this->cell(1, 'checker_status'), $this->cell(1, 'approval_status'), $this->cell(1, 'rtm_remarks')]);
+        $this->assertSame(['Pending', 'Return to Maker', 'Count again'], [$this->cell(1, 'checker_status'), $this->cell(1, 'approval_status'), $this->cell(1, 'remarks')]);
         $this->assertSame('filed', $this->request(1)->stage);
 
         $this->review($as, 1, ['action' => 'endorse'])->assertOk();

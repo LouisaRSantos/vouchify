@@ -544,7 +544,8 @@ Business rules, one place each. Tables, columns, the stage table, background job
   never goes back to `issued` when its sheet row is edited. Rows removed from the sheet leave their request in place.
 - **Write back** (pilot part 2, user's OK 2026-12-27; `SheetWriter`): with `sheet_two_way_on` (off by default) and `sheet_sync_on`,
   the same job then writes what Vouchify did to the request's row. Only requests with `sheet_state = due` (`sent` once written, null
-  when the old app moved it last), only rows already there, only status cells: `checker_status`, `approval_status`, `rtm_remarks`,
+  when the old app moved it last), only rows already there, only status cells: `checker_status`, `approval_status`, `rtm_remarks` (why it was
+  returned), `remarks` (Logistics' reason when sent back or disapproved; it stays after that, and is cleared when the request is reopened),
   an empty `endorsement_date`, the four edited values (`type_of_concern`, `order_reference`, `si_date`, `qty` and `total_egg_in_pcs`;
   `sheet_edited` until written, and the copy does not take them back meanwhile), and on an approval its date, approver, amount, code, discount id and the two activation times. To
   verify = Pending/Pending (with a reason: Logistics' "Return to Maker"), returned or covered = "Return To Maker", endorsed =
