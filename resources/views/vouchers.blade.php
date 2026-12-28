@@ -105,7 +105,7 @@
                         </template>
                     </tbody>
                 </table>
-                {{-- By customer: one group per customer; opening one reads that customer's tickets (GET /api/vouchers?customers=ID&per=50). --}}
+                {{-- By customer: one group per customer; opening one reads that customer's vouchers (GET /api/vouchers?customers=ID&per=50). --}}
                 <div class="vgs" x-show="view === 'who'" x-cloak>
                     <template x-for="i in (groups ? 0 : 4)" :key="i"><div class="vg sk" aria-hidden="true"><i></i></div></template>
                     <template x-for="g in groups ?? []" :key="g.id">
@@ -119,15 +119,41 @@
                             </button>
                             <div class="vgb" x-show="g.id in openG" x-cloak>
                                 <p class="mute" x-show="openG[g.id] === null">Loading…</p>
-                                <div class="tks">
-                                    <template x-for="v in openG[g.id]?.items ?? []" :key="v.id">
-                                        <button type="button" class="tk" :class="{ used: v.used }" @click="open(v)">
-                                            <span><small x-text="v.customer"></small><b x-text="peso(v.amount)"></b><em x-text="v.code"></em></span>
-                                            <span><span x-text="v.used ? 'Used' : 'Ready'"></span><span x-text="v.used ? (v.used_at ? short(v.used_at) : '') : 'to use'"></span></span>
-                                        </button>
-                                    </template>
+                                <div class="vgt" x-show="openG[g.id]?.items.length">
+                                    {{-- the counts leave the status card out, so they only fit when no card is picked --}}
+                                    <span x-text="!status && openG[g.id]?.counts ? num(openG[g.id].counts.ready.n) + ' ready, ' + num(openG[g.id].counts.used.n) + ' used' : ''"></span>
+                                    <div class="vtg" role="group" aria-label="Show vouchers as">
+                                        <button type="button" aria-label="Rows" title="Rows" :aria-pressed="show === 'rows'" @click="setShow('rows')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+                                        <button type="button" aria-label="Cards" title="Cards" :aria-pressed="show === 'cards'" @click="setShow('cards')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
+                                    </div>
                                 </div>
-                                <p class="mute" x-show="openG[g.id] && openG[g.id].total > openG[g.id].items.length" x-text="'Showing the latest ' + openG[g.id].items.length + ' of ' + num(openG[g.id].total) + '. Pick this customer in the List view to see them all.'"></p>
+                                <template x-if="show === 'rows' && openG[g.id]?.items.length">
+                                    <div>
+                                        <div class="vrw hd" aria-hidden="true"><span>Code</span><span>Issued</span><span>Used on</span><span>Status</span><span>Amount</span></div>
+                                        <template x-for="v in openG[g.id]?.items ?? []" :key="v.id">
+                                            <button type="button" class="vrw" :class="{ used: v.used }" @click="open(v)">
+                                                <span class="co"><span x-text="v.code"></span><span class="fchip" x-show="v.flag">Check amount</span></span>
+                                                <span class="d w" x-text="v.issued ? day(v.issued) : '–'"></span>
+                                                <span class="d w" x-text="usedOn(v) || '–'"></span>
+                                                <span class="d m" x-text="v.used ? usedOn(v) : v.issued ? 'Issued ' + day(v.issued) : ''"></span>
+                                                <span class="vdt" x-text="v.used ? 'Used' : 'Ready'"></span>
+                                                <b x-text="peso(v.amount)"></b>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+                                <template x-if="show === 'cards' && openG[g.id]?.items.length">
+                                    <div class="vks">
+                                        <template x-for="v in openG[g.id]?.items ?? []" :key="v.id">
+                                            <button type="button" class="vk" :class="{ used: v.used, oddv: v.flag }" @click="open(v)">
+                                                <span class="h"><span x-text="v.code"></span><span class="fchip" x-show="v.flag">Check amount</span><span class="vdt" x-show="!v.flag" x-text="v.used ? 'Used' : 'Ready'"></span></span>
+                                                <b x-text="peso(v.amount)"></b>
+                                                <span class="d" x-text="v.used ? (v.used_at ? 'Used ' + day(v.used_at) : '') : v.issued ? 'Issued ' + day(v.issued) : ''"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+                                <p class="mute" x-show="openG[g.id] && openG[g.id].total > openG[g.id].items.length" x-text="'Showing the latest ' + openG[g.id]?.items.length + ' of ' + num(openG[g.id]?.total) + '. Pick this customer in the List view to see them all.'"></p>
                             </div>
                         </div>
                     </template>

@@ -228,7 +228,7 @@
     font-weight: 700;
 }
 
-/* By customer: a group per customer, a row to open it, then its tickets */
+/* By customer: a group per customer, a row to open it, then its vouchers as rows or cards */
 .vgs { display: grid; }
 .vg + .vg { border-top: 1px solid var(--line); }
 .vg.sk { height: 4.4rem; }
@@ -259,6 +259,56 @@
 .bar i { display: block; height: 100%; border-radius: inherit; background: #ff9a00; }
 
 .vgb { padding: 0.4rem 1rem 1.1rem; }
+
+/* the line above them: the counts, and the small Rows / Cards toggle */
+.vgt { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.3rem 0 0.2rem; color: var(--mute); font-size: 0.875rem; }
+.vtg { display: flex; margin-left: auto; padding: 2px; border-radius: 0.5rem; background: light-dark(#ebe4dc, #120b07); }
+.vtg button { position: relative; display: grid; place-items: center; width: 1.9rem; min-height: 1.5rem; border-radius: 0.4rem; color: var(--mute); }
+.vtg button::after { content: ''; position: absolute; inset: -0.6rem 0 -0.35rem; } /* a bigger area to tap than to see */
+.vtg button:first-child::after { left: -0.9rem; }
+.vtg button:last-child::after { right: -0.9rem; }
+.vtg [aria-pressed='true'] { background: var(--sheet); box-shadow: 0 1px 2px #2b1a0d1f; color: var(--ink); }
+.vtg .ic { width: 0.95rem; height: 0.95rem; }
+
+/* Ready or Used: a coral dot, or a hollow one */
+.vdt { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.vdt::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--tk); }
+.used > .vdt, .used > .h .vdt { color: var(--mute); font-weight: 400; }
+.used > .vdt::before, .used > .h .vdt::before { background: none; box-shadow: inset 0 0 0 1.5px var(--mute); }
+
+.vrw {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: 0.2rem 1rem;
+    width: 100%;
+    min-height: 2.85rem;
+    padding: 0.4rem 0.6rem;
+    border-top: 1px solid var(--line);
+    text-align: left;
+}
+
+.vrw.hd { min-height: 2.2rem; border: 0; color: var(--mute); font-size: 0.8125rem; font-weight: 600; }
+.vrw.hd :last-child { text-align: right; }
+button.vrw:hover { background: var(--soft); }
+.vrw .co { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; font-weight: 600; }
+.vrw b { font-variant-numeric: tabular-nums; text-align: right; }
+.vrw.used .co, .vrw.used b { color: var(--mute); font-weight: 400; }
+.vrw .d, .vk .d { color: var(--mute); font-size: 0.875rem; }
+.vrw .m { display: none; }
+.vrw .fchip, .vk .fchip { margin: 0; }
+
+.vks { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.75rem; padding-top: 0.4rem; }
+.vk { display: grid; align-content: start; gap: 0.2rem; padding: 0.8rem 0.95rem; border: 1px solid var(--line); border-radius: 0.75rem; text-align: left; transition: border-color 0.2s ease-in-out; }
+.vk:hover { border-color: #ff9a00; }
+.vk .h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.1rem 0.5rem; font-size: 0.875rem; font-weight: 600; }
+.vk b { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.vk.used { border-color: transparent; background: light-dark(#f8f5f1, #ffffff08); }
+.vk.used:hover { border-color: var(--line); }
+.vk.used b { color: var(--mute); font-weight: 600; }
+.vk.oddv { border-color: var(--tk); background: light-dark(#fff0f2, #ff839126); }
+
+/* the coral tickets of the customer's own Vouchers page */
 .tks { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.9rem; padding-top: 0.4rem; }
 button.tk { text-align: left; transition: transform 0.2s; }
 button.tk:hover { transform: translateY(-0.25rem) rotate(-0.6deg); }
@@ -275,6 +325,15 @@ button.tk:hover { transform: translateY(-0.25rem) rotate(-0.6deg); }
     .vgh { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0.7rem; padding: 0.7rem 0.8rem; }
     .vgh .vb { display: none; }
     .tks { grid-template-columns: minmax(0, 1fr); }
+    .vgb { padding: 0.3rem 0.8rem 1rem; }
+    .vrw { grid-template-columns: minmax(0, 1fr) auto; padding: 0.6rem 0.25rem; }
+    .vrw.hd, .vrw .w { display: none; }
+    .vrw .m { display: block; grid-area: 2 / 1; }
+    .vrw .vdt { grid-area: 2 / 2; justify-self: end; }
+    .vrw b { grid-area: 1 / 2; }
+    .vks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+    .vk { padding: 0.7rem 0.75rem; }
+    .vk b { font-size: 1.1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

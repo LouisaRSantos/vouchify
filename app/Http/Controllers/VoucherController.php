@@ -119,6 +119,8 @@ class VoucherController extends Controller
         $pages = max(1, (int) ceil($total / $per));
         $page = min(max(1, (int) $request->query('page', 1)), $pages);
 
+        $can = ['check' => $user->hasPermission('vouchers.check'), 'limit' => $user->hasPermission('settings.edit')];
+
         if ($byCustomer) {
             $rows = DB::query()
                 ->fromSub($base()->when($status !== null, $statusIs)->groupByRaw(self::BY)->selectRaw(self::GROUP), 'g')
@@ -133,7 +135,7 @@ class VoucherController extends Controller
                     'total' => $this->money($g->total), 'usable' => $this->money($g->usable), 'used' => bcsub($this->money($g->total), $this->money($g->usable), 2),
                 ])->values(),
                 'vouchers' => [],
-                'counts' => $counts, 'page' => $page, 'pages' => $pages, 'total' => $total,
+                'counts' => $counts, 'flag_from' => $from, 'can' => $can, 'page' => $page, 'pages' => $pages, 'total' => $total,
             ]);
         }
 
@@ -183,7 +185,7 @@ class VoucherController extends Controller
             ])->values(),
             'counts' => $counts,
             'flag_from' => $from,
-            'can' => ['check' => $user->hasPermission('vouchers.check'), 'limit' => $user->hasPermission('settings.edit')],
+            'can' => $can,
             'page' => $page,
             'pages' => $pages,
             'total' => $total,

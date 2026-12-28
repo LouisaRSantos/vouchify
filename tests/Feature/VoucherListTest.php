@@ -134,6 +134,19 @@ class VoucherListTest extends TestCase
         $this->assertSame($big->code, $this->list('?status=flag&q=SDQ')->json('vouchers.0.code'));
     }
 
+    public function test_by_customer_sends_the_flag_amount_and_what_the_person_may_do_like_the_list(): void
+    {
+        $this->voucher('active', '285950.00', 'Ana Cruz');
+
+        foreach (['admin', 'logistics'] as $role) {
+            $list = $this->list('', $role)->json();
+            $groups = $this->list('?view=customers', $role)->json();
+            $this->assertSame('20000.00', $groups['flag_from']);
+            $this->assertSame($list['can'], $groups['can']);
+            $this->assertSame($role === 'admin', $groups['can']['check']);
+        }
+    }
+
     public function test_the_flag_amount_setting_moves_the_flag(): void
     {
         $this->voucher('active', '5000.00');

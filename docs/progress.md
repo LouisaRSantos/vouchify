@@ -692,3 +692,7 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
   page greyed labels in the shell, because its claims list shared the class `mini` (`ul.mini` now). No route, no query. 919 PHP and 15 JS tests pass, assets
   built; checked in headless Chromium (303, 390 and 720 px, dark). Not seen on a real phone yet. Then (same day, user's ask) a Search pill in its header,
   opening the page search, which now has a phone layout.
+- [x] Vouchers, By customer: rows or cards (done 2026-12-28, user's request between slices, demo and plan approved; **Next** unchanged): an opened
+  customer shows plain rows or cards, with a small toggle, in place of the coral tickets (`docs/design.md`, Vouchers). Also fixed: `?view=customers`
+  did not send `flag_from` and `can`, so the banner said "₱NaN or more" and Change the limit and Mark as checked were missing there. No new route,
+  still 3 queries. 920 PHP and 15 JS tests pass, assets built; checked in headless Edge (phone and desktop, light and dark).
