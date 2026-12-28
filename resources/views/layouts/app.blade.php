@@ -336,6 +336,7 @@
             <input x-ref="palq" x-model="palQ" @input="palType()" @keydown="palKey($event)" placeholder="Search pages and requests" aria-label="Search pages and requests" autocomplete="off"
                    role="combobox" aria-controls="pl" aria-expanded="true">
             <kbd>Esc</kbd>
+            <button type="button" class="pq-x" aria-label="Close search" @click="$refs.pal.close()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
         <div id="pl" role="listbox" aria-label="Pages">
             <template x-for="(p, i) in palList" :key="p.key">
@@ -367,6 +368,7 @@
         <div class="np mo">
             <header>
                 <h2>More</h2>
+                <button class="mo-s" type="button" aria-label="Search pages and requests" @click="$refs.more.close(); openPalette()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons.search"/></svg>Search</button>
                 <button type="button" aria-label="Close" @click="$refs.more.close()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </header>
             <div class="mo-b">
