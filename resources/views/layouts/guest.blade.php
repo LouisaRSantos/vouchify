@@ -14,6 +14,7 @@
     @yield('head')
 </head>
 <body>
+@include('partials.splash')
 @include('partials.egg-symbols')
 @yield('content')
 <div id="flood" aria-hidden="true"></div>

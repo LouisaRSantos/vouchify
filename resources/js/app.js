@@ -43,6 +43,7 @@ Alpine.data('eggLoader', (threeUrl) => ({
             const shape = import('./shell3d.js').then((m) => m.eggShape());
             await loadScript(threeUrl);
             const { startLoginEgg } = await chunk;
+            await window.splashDone; // building the egg is heavy: not under the installed app's splash
             const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
             this.egg = await startLoginEgg(this.$refs.gl, this.$root, document.getElementById('stub'), still, await shape);
             requestAnimationFrame(() => (this.ready = true));

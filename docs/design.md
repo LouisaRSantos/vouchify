@@ -507,6 +507,17 @@ One design everywhere (page, dialogs, drawers, lists), set in `base.css` and `sc
 - Each slice ports only the CSS and components its screens use, into one built file.
 - Icons and eggs are inline SVG. No image requests for them.
 
+## Splash
+"Crack open + name" (the user's choice, 2026-12-28). Look: `docs/design/splash-sample.html`, the approved demo; do not change its look or timing without the user's OK.
+- **Still part, drawn by the phone:** orange `#ff9a00` with the mark (cream egg, coral and white vouchers) 160 px wide in the middle. Android builds it from the
+  manifest's `background_color` and the maskable icon, so the home-screen icon and the splash are one picture. iPhone shows `public/splash/<width>x<height>.png`, only when
+  a size matches its screen exactly (else white): a new iPhone size needs a picture and a line in `partials/icons`.
+- **Moving part, ours:** `partials/splash.blade.php`, first in `<body>` of both layouts, styles and drawings inside. 1.4 s: the vouchers duck and spring up, "Vouchify"
+  slides out, the crack runs, the screen splits (the page shows from 0.95 s). Its first frame must equal the still part. Only `transform` and `opacity` move.
+- Plays in the installed app on a touch screen, once per launch (`sessionStorage` `vf-splash`); never in a browser tab, on a desktop, or with the sign-in flood. Reduced motion: a
+  0.18 s fade. It is gone after 3 s whatever happens. Heavy work waits for `window.splashDone` (`arrived` in `flood.js`, the 3D egg in `app.js`).
+- The centre is corrected for the phone's bars (`--sp-y`); the 48 px for Android's three buttons is a guess to check on a real phone.
+
 ## Install on the phone
 Look: `docs/design/install-sample.html` (the approved sample, slice 36). Code: `resources/js/install.js`, the Install row and pop-up in `layouts/app.blade.php`, the iPhone steps in `partials/install-steps.blade.php`.
 - Two places, both signed-in only: a row in the account menu (the whole row is the button; on iPhone it opens the 3 steps under it) and a one-time pop-up on Home, 2 seconds after Home opens

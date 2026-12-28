@@ -46,9 +46,33 @@ class PwaTest extends TestCase
             $this->get($url)->assertOk()
                 ->assertSee('viewport-fit=cover', false)
                 ->assertSee('apple-mobile-web-app-capable', false)
-                ->assertSee('rel="manifest"', false);
+                ->assertSee('rel="manifest"', false)
+                ->assertSee('<div id="splash" aria-hidden="true">', false);
         }
 
-        $this->assertStringContainsString('viewport-fit=cover', file_get_contents(resource_path('views/layouts/app.blade.php')));
+        $app = file_get_contents(resource_path('views/layouts/app.blade.php'));
+        $this->assertStringContainsString('viewport-fit=cover', $app);
+        $this->assertMatchesRegularExpression("/<body>\\s+@include\\('partials.splash'\\)/", $app); // first, so it is in the first paint
+    }
+
+    // the still splash: Android draws it from the manifest, iPhone from a picture of exactly its screen's size
+    public function test_the_still_splash_is_orange_and_every_picture_has_its_exact_size(): void
+    {
+        $m = json_decode(file_get_contents(public_path('manifest.webmanifest')), true);
+        $this->assertSame('#ff9a00', $m['background_color']);
+        $this->assertSame('#ff9a00', $m['theme_color']);
+        foreach ($m['icons'] as $icon) {
+            [$w, $h] = getimagesize(public_path(ltrim($icon['src'], '/')));
+            $this->assertSame($icon['sizes'], "{$w}x{$h}");
+        }
+
+        $this->withoutVite();
+        $html = $this->get('/login')->assertOk()->getContent();
+        preg_match_all('/apple-touch-startup-image" media="\(device-width: (\d+)px\) and \(device-height: (\d+)px\) and \(-webkit-device-pixel-ratio: (\d)\).*?href="([^"]+)"/', $html, $links, PREG_SET_ORDER);
+        $this->assertCount(13, $links);
+        foreach ($links as [, $w, $h, $ratio, $href]) {
+            $this->assertSame([$w * $ratio, $h * $ratio], array_slice(getimagesize(public_path(ltrim($href, '/'))), 0, 2), $href);
+        }
+        $this->assertStringContainsString("@include('partials.icons')", file_get_contents(resource_path('views/layouts/app.blade.php')));
     }
 }

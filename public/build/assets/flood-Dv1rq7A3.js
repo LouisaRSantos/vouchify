@@ -1,1 +1,0 @@
-const e=document.documentElement,n=(async()=>{e.classList.contains("entering")&&(await Promise.allSettled(document.getElementById("flood").getAnimations().map(t=>t.finished)),e.classList.remove("entering"))})();export{n as a};

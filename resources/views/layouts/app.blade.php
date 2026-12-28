@@ -20,6 +20,7 @@
     @vite(['resources/css/app.css', 'resources/css/shell.css', 'resources/js/shell.js'])
 </head>
 <body>
+@include('partials.splash')
 @include('partials.egg-symbols')
 {{-- The staff shell. No data here: shell.js fills the nav and the account from GET /api/me. --}}
 <div id="app" x-data="shell" data-k="@yield('page')" :class="{ side, mini: side && mini, metab: tabs.some((t) => t.key === 'me') }">
