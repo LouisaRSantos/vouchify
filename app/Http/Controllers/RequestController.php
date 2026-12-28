@@ -321,7 +321,7 @@ class RequestController extends Controller
         $need = VoucherRequest::needsYou($request->user(), 'r.');
         [$meSql, $meArgs] = $need ?? ['0 = 1', []];
         $rows = $base($q !== '')
-            ->groupBy('r.stage', 'r.auto_validated', DB::raw('r.endorsed_at is not null'), DB::raw("r.source = 'import' and r.sheet_state is null"))
+            ->groupBy('r.stage', 'r.auto_validated', 'e', 'old') // by name: the server's database does not match a repeated expression
             ->selectRaw(
                 "r.stage, r.auto_validated as auto, (r.endorsed_at is not null) as e, (r.source = 'import' and r.sheet_state is null) as old, count(*) as n, "
                 .($q === '' ? 'count(*) as hit, ' : "sum(case when {$match} then 1 else 0 end) as hit, ")
