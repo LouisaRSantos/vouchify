@@ -166,7 +166,7 @@ class SheetImporter
         if (! preg_match('/^[A-Za-z]*DR\d+$/', $dr)) {
             $flags[] = 'no_dr';
         }
-        $created = $this->time($r['submission_date'] ?? '') ?? $now;
+        $created = $this->time($r['submission_date'] ?? '', 'UTC') ?? $now; // the form's own clock is GMT; every other time in the sheet is Manila's
         $drDate = $this->date($r['si_date'] ?? '') ?? $created->copy()->startOfDay();
         $amount = $this->money($r['approved_amount'] ?? '');
         $hasCode = ($r['discount_codeid'] ?? '') !== '' && ($r['voucher_code'] ?? '') !== '' && strlen($r['voucher_code']) <= 20;
@@ -425,10 +425,10 @@ class SheetImporter
         return is_numeric($n) ? bcadd($n, '0', 2) : null;
     }
 
-    private function time(string $v): ?Carbon
+    private function time(string $v, ?string $zone = null): ?Carbon
     {
         try {
-            return $v === '' ? null : Carbon::parse($v);
+            return $v === '' ? null : Carbon::parse($v, $zone)->setTimezone(config('app.timezone'));
         } catch (Throwable) {
             return null;
         }

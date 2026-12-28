@@ -322,7 +322,7 @@ About 6,600 rows since November 2024 import as requests with `source = import`; 
 
 | Sheet column | Goes to | Rule |
 | --- | --- | --- |
-| submission\_date | voucher\_requests.created\_at |  |
+| submission\_date | voucher\_requests.created\_at | in GMT; kept in Manila time |
 | endorsement\_date | voucher\_requests.endorsed\_at |  |
 | account\_specialist | endorsed\_by, account\_specialist\_id | Matched to users by email; unknown emails create an inactive user |
 | name, email, customer\_ID | customers | Matched on email; `customer_ID` saved as text |

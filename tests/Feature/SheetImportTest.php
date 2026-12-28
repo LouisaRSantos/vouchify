@@ -92,7 +92,7 @@ class SheetImportTest extends TestCase
         $this->assertSame('1200.75', $a->amount_approved);
         $this->assertSame(150, $a->pcs_claimed);
         $this->assertSame('2026-11-16', $a->dr_date->toDateString());
-        $this->assertSame('2026-11-16 03:46:23', $a->created_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-11-16 11:46:23', $a->created_at->format('Y-m-d H:i:s'));
         $this->assertSame(IssueType::where('code', 'returned_breakages')->value('id'), $a->issue_type_id);
         $this->assertSame(IssueType::where('code', 'underweight')->value('id'), VoucherRequest::where('ticket_no', 'RTV-C')->value('issue_type_id'));
         $this->assertSame('Wrong DR', VoucherRequest::where('ticket_no', 'RTV-C')->value('remarks'));
@@ -187,6 +187,25 @@ class SheetImportTest extends TestCase
         $this->edit(['RTV-E' => ['checker_status' => 'Endorse']]);
         $this->run_();
         $this->assertSame(['endorsed', '99.50'], array_values(VoucherRequest::where('ticket_no', 'RTV-E')->first()->only('stage', 'amount_computed')));
+    }
+
+    public function test_the_filing_time_is_gmt_in_the_sheet_and_manila_here(): void
+    {
+        $this->write([['RTV-T', '2026-11-16 18:30:00', 'new@example.com', 'New One', '', 'RETURNED BREAKAGES', '', 'DDSDR0000000009', '11/16/2026', 'Endorse', 'Pending', 'as@x.com', '', '5', '', '', '', '', '', '2026-11-17 09:00:00', '', 'a']]);
+        $this->run_();
+        $r = VoucherRequest::where('ticket_no', 'RTV-T')->sole();
+        $this->assertSame(['2026-11-17 02:30:00', '2026-11-17 09:00:00'], [$r->created_at->format('Y-m-d H:i:s'), (string) $r->endorsed_at]);
+
+        // the requests copied before this was known are moved once; Vouchify's own are not
+        $own = $r->replicate()->forceFill(['ticket_no' => 'RTV-OWN', 'source' => 'customer', 'created_at' => '2026-11-16 18:30:00']);
+        $own->save();
+        VoucherRequest::whereKey($r->id)->update(['created_at' => '2026-11-16 18:30:00']);
+        $migration = require database_path('migrations/2026_12_28_000001_move_imported_requests_to_manila_time.php');
+        $migration->up();
+        $this->assertSame('2026-11-17 02:30:00', $r->refresh()->created_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-11-16 18:30:00', $own->refresh()->created_at->format('Y-m-d H:i:s'));
+        $migration->down();
+        $this->assertSame('2026-11-16 18:30:00', $r->refresh()->created_at->format('Y-m-d H:i:s'));
     }
 
     public function test_a_second_run_changes_nothing_and_a_changed_row_updates(): void

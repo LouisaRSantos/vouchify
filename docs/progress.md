@@ -665,7 +665,8 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
   - Passed: the service account can edit the file; no formula cells or protected ranges in the form tab; dates have the old app's format; every column the
     old app fills on nearly every approval is one Vouchify writes; no ticket twice.
   - Fixed 2026-12-28 (user's OK): the old app keeps Logistics' reason in `remarks` (36 of 36 rows); `SheetWriter` wrote it to `rtm_remarks`.
-  - Found, not fixed: `submission_date` looks like GMT (by its hours), but the copy reads it as Manila time, 8 hours early.
+  - Fixed 2026-12-28 (user's request): `submission_date` is GMT (25 rows match their photo's Drive time to 0.1 minute), and the copy read it as Manila time, 8
+    hours early. Migration `2026_12_28_000001` moves the requests already copied. On deploy: `php artisan migrate` right after the code, before any sheet copy runs.
   - Not settled: no row says "Disapproved" (0 of 5,565), so its spelling must come from AppSheet; `VOUCHIFY_GOOGLE_FORM_URL` is not set locally.
   - Local data (MySQL repaired 2026-12-28): 0 of 228 BOS codes confirmed; 1 of 3 account specialists and 0 of 2 Logistics users active.
   - Not run: the test on a copy, and anything on the live server.
