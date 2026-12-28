@@ -669,6 +669,11 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     hours early. Migration `2026_12_28_000001` moves the requests already copied. On deploy: `php artisan migrate` right after the code, before any sheet copy runs.
   - Not settled: no row says "Disapproved" (0 of 5,565), so its spelling must come from AppSheet; `VOUCHIFY_GOOGLE_FORM_URL` is not set locally.
   - Local data (MySQL repaired 2026-12-28): 0 of 228 BOS codes confirmed; 1 of 3 account specialists and 0 of 2 Logistics users active.
+  - Passed: write-back rehearsed on real rows in a database transaction that was undone, nothing sent: endorse, return, send back, disapprove, approve and covered
+    each give the right cells on the right row.
+  - Last 90 days: 2 account specialists had all 128 requests, from 35 customers, 33 of them with a BOS code (none confirmed).
+  - To find out: the sheet "New Replacement Concerns" (32 of the 36 columns) was last changed 1.6 seconds after the live sheet (2026-12-24 10:06), so something may
+    write to both. It is not a test copy.
   - Not run: the test on a copy, and anything on the live server.
 - [x] Test email switch (done 2026-12-27, user's request between slices, plan approved): Settings, General sends every email to one test
   address, with a popup of reminders (`docs/rules.md`, Test email; `TestMailTest`). No migration, no new route. 916 PHP and 15 JS
