@@ -47,9 +47,12 @@
         <p style="font-size:14px;color:#4a372a;margin:0 0 6px;">
             @if ($dup) This delivery was already filed, so this request is closed. <b style="color:#2b1a0d;">Reply to this email</b> if that is wrong.
             @elseif ($again) This request is closed. <b style="color:#2b1a0d;">Please file it again</b> @if ($d['form'] ?? null) with <a href="{{ $d['form'] }}" style="color:#2b1a0d;">the claim form</a>. @else with the same claim form. @endif
-            @elseif ($kind === 'returned') <b style="color:#2b1a0d;">Reply to this email</b> with the fix.
+            @elseif ($kind === 'returned') Open your request and press <b style="color:#2b1a0d;">Fix and resend</b>.
             @else Think this is a mistake? <b style="color:#2b1a0d;">Reply to this email.</b> @endif
         </p>
+        @if ($kind === 'returned' && ! $again)
+            <p style="margin:14px 0 6px;"><a href="{{ url('/my-requests/'.($d['id'] ?? '')) }}" style="display:inline-block;background:#ff9a00;color:#2b1a0d;font-weight:700;font-size:16px;text-decoration:none;border-radius:999px;padding:12px 26px;">Open my request</a></p>
+        @endif
     @endif
 @endif
 </td></tr>

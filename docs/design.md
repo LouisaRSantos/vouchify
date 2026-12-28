@@ -440,7 +440,7 @@ Sign in, top to bottom (user's request, 2026-12-27): the title; the white outlin
 is set up); Email; Password; one row with the "Keep me signed in" checkbox (unchecked) on the left and "Forgot password?" on the right; the error line; "Sign in";
 and, under the dotted tear with its side notches, "New here? Set up your account", centred.
 
-"Trouble signing in? Ask your admin." and "Privacy policy" are not in the card: small, on the orange, in the lower-right corner of the page, and on a phone centred
+"Trouble signing in? Email biu@bounty.com.ph" (a mail link; staff and customers share the page) and "Privacy policy" are not in the card: small, on the orange, in the lower-right corner of the page, and on a phone centred
 under the card. They show on all three panels.
 
 On a phone the Vouchify title is small and the tagline hidden, the egg and ticket are scaled into the space between the title and the card, and the card is a

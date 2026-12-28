@@ -66,7 +66,7 @@ const googleErrors = {
     google_off: 'Google sign-in is not set up yet.',
     google_cancelled: 'Google sign-in was cancelled.',
     google_failed: 'Google sign-in did not work. Try again.',
-    google_denied: "This Google account can't sign in. Ask your admin.",
+    google_denied: "This Google account can't sign in. Email biu@bounty.com.ph for help.",
 };
 
 Alpine.data('signIn', () => ({

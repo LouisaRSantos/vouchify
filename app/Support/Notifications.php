@@ -144,7 +144,7 @@ class Notifications
             ->orderByDesc('e.id')
             ->limit(self::LIMIT)
             ->get(['e.id', 'e.action', 'e.note', 'e.meta', 'e.created_at', 'r.id as request_id', 'r.ticket_no', 'r.pcs_claimed', 'r.dr_no', 'r.stage',
-                'it.name as issue', 'v.amount', 'v.status as voucher', 'v.used_order_name', 'v.code']);
+                'r.source', 'r.ra_confirmed_at', 'it.name as issue', 'v.amount', 'v.status as voucher', 'v.used_order_name', 'v.code']);
     }
 
     /**
@@ -160,7 +160,8 @@ class Notifications
         $open = fn (string $tone, string $icon, string $title, string $sub) => compact('tone', 'icon', 'title', 'sub') + ['action' => 'open'];
 
         return match ($e->action) {
-            'filed' => $open('', 'requests', "We started {$t} for you", "{$e->pcs_claimed} pcs, ".mb_strtolower($e->issue)." on {$e->dr_no}. Nothing for you to do."),
+            'filed' => $open('', 'requests', "We started {$t} for you", "{$e->pcs_claimed} pcs, ".mb_strtolower($e->issue)." on {$e->dr_no}. "
+                .($e->source === 'ra' && $e->stage === 'filed' && $e->ra_confirmed_at === null ? 'Please check the details and confirm.' : 'Nothing for you to do.')),
             'returned' => $e->stage === 'returned'
                 ? $open('w', 'reasons', "{$t} needs a fix", $e->note ?: 'Open it to see what to change.')
                 : $open('', 'reasons', "{$t} was returned to you", 'You’ve already sent it again.'),

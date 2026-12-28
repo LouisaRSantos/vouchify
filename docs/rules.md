@@ -337,7 +337,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
 
 ## Customer emails (slice 8, user's decisions 2026-12-21)
 - Job `SendRequestEmails` (scheduler, every minute, at most 10 a run) reads `request_events` and mails the customer: `filed` -> received
-  (customer-filed only), `returned` -> returned (the remarks), `rejected` -> rejected (the reason), `code_created` -> voucher (code and
+  (customer-filed only), `returned` -> returned (the remarks, and a button to the request screen for Fix and resend; a Google Form request is told to file again), `rejected` -> rejected (the reason), `code_created` -> voucher (code and
   amount), `photo_asked` -> photo (only while still filed; a button to the request screen, or reply with the photo). Approval alone sends nothing: the voucher email follows within a minute. Endorse, send back, fix, reopen send nothing.
 - No controller sends mail. `request_emails` (unique `event_id`) means an event is mailed once. A failure keeps the error and is tried again after
   15 minutes, and after 5 tries every hour until the event is 7 days old, so a mail outage loses nothing (QA-17, user's OK 2026-12-24).
@@ -380,7 +380,7 @@ Business rules, one place each. Tables, columns, the stage table, background job
   endorsed again is one notice. It does not hear filings, RA starts, fixes or approvals.
 - The Admin (27c, user's decisions 2026-12-22) hears the union of the two lists over every request: `filed` (not RA), `fixed`, `sent_back`, and `endorsed` while the request is still endorsed ("Ready for a DR check") or was sent back ("went back for a fix"). Not RA starts, not `approved` (a person's or the system's), not an endorsement approved since (the Dashboard shows approvals), not a closed request, not its own actions; latest endorsement per request. The first build is as `progress.md` proposed; if real traffic makes it too noisy, ask the user before narrowing it.
 - A customer (35, user's decisions 2026-12-23) hears only their own requests (not deleted, not `source = import`), never their own action (`actor_type = customer`):
-  `filed` by staff or RA "We started RTV-... for you"; `returned` "needs a fix" (the remarks) while still returned, else "was returned to you"; `endorsed`, latest per request,
+  `filed` by staff or RA "We started RTV-... for you" ("Please check the details and confirm." while an RA request can still be confirmed, else "Nothing for you to do."); `returned` "needs a fix" (the remarks) while still returned, else "was returned to you"; `endorsed`, latest per request,
   "passed the first check" (the detail follows the stage); `code_created` "Your ₱X voucher is ready" with the **crack** action while the voucher is not used; `code_used`
   "Voucher used on order ..." (amount and code); `rejected` "was closed" (the reason) and `covered` "was closed" ("Another request covers this delivery.": a cover sends no email,
   and its note, which names the other request, never leaves); `photo_asked` "needs a photo" while still filed, else "We asked for a photo". Not `approved` (the code follows), fixes, send-backs, BOS checks, emails, code failures, imports.

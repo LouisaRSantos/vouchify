@@ -550,7 +550,8 @@ body:has(.policy) { background: #ff9a00; }
     font-weight: 500;
     color: #2b1a0d;
 }
-#login .help a { margin-left: 0.6rem; font-weight: 700; color: inherit; text-underline-offset: 0.15em; }
+#login .help a { display: inline-block; margin-left: 0.6rem; font-weight: 700; color: inherit; text-underline-offset: 0.15em; }
+#login .help a.mail { margin-left: 0; }
 
 @media (min-width: 821px) {
     #login { padding-bottom: max(3rem, clamp(1rem, 4vw, 4rem)); }

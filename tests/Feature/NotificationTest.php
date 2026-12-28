@@ -413,6 +413,20 @@ class NotificationTest extends TestCase
         $this->assertStringNotContainsString('RTV-OTHER', json_encode($items));
     }
 
+    public function test_an_ra_request_asks_the_customer_to_confirm_only_while_they_can(): void
+    {
+        $c = $this->cust();
+        foreach ([[], ['ra_confirmed_at' => now()], ['stage' => 'approved']] as $with) {
+            $this->event($this->ofCustomer($c, $with + ['source' => 'ra', 'stage' => 'filed']), 'filed', 'system');
+        }
+
+        $subs = array_column($this->asCustomer($c)->getJson('/api/notifications')->assertOk()->json('items'), 'sub'); // newest first
+
+        $this->assertStringEndsWith('Nothing for you to do.', $subs[0]);
+        $this->assertStringEndsWith('Nothing for you to do.', $subs[1]);
+        $this->assertStringEndsWith('Please check the details and confirm.', $subs[2]);
+    }
+
     public function test_a_customer_hears_nothing_of_others_imports_deletions_its_own_actions_or_staff_only_events(): void
     {
         $c = $this->cust();

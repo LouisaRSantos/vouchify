@@ -103,6 +103,11 @@ class SendRequestEmailsTest extends TestCase
         $this->assertStringContainsString('1,234.00', $voucher);
 
         $this->assertStringContainsString('The photo is blurred.', (new RequestMail('returned', $data))->render());
+        $returned = (new RequestMail('returned', $data + ['id' => 7]))->render();
+        $this->assertStringContainsString('Fix and resend', $returned);
+        $this->assertStringContainsString('/my-requests/7"', $returned);
+        $this->assertStringNotContainsString('Reply to this email', $returned);
+        $this->assertStringNotContainsString('Open my request', (new RequestMail('returned', $data + ['id' => 7, 'old' => true, 'form' => 'https://example.com/form']))->render()); // Google Form: filed again there
         $this->assertStringContainsString('Reply to this email', (new RequestMail('rejected', $data))->render());
         $this->assertStringContainsString('12 pcs', (new RequestMail('received', $data))->render());
 

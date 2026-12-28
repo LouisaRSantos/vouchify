@@ -118,6 +118,6 @@
                 <a class="lnk" href="{{ url('/welcome') }}" @click.prevent="go('welcome', $el.href)">New here? Set up your account</a>
             </div>
         </div>
-        <p class="help">Trouble signing in? Ask your admin. <a href="{{ route('privacy') }}">Privacy policy</a></p>
+        <p class="help">Trouble signing in? Email <a class="mail" href="mailto:biu@bounty.com.ph">biu@bounty.com.ph</a> <a href="{{ route('privacy') }}">Privacy policy</a></p>
     </section>
 @endsection
