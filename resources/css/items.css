@@ -99,10 +99,10 @@
     .mh .btn.spin .ic { animation: none; }
 }
 
-/* the latest claims in the drawer */
-.mini { display: grid; margin: 0; padding: 0; list-style: none; }
+/* the latest claims in the drawer (ul.mini: #app.mini is the collapsed sidebar) */
+ul.mini { display: grid; margin: 0; padding: 0; list-style: none; }
 
-.mini li {
+ul.mini li {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
@@ -112,5 +112,5 @@
     font-size: 0.875rem;
 }
 
-.mini a { color: inherit; font-weight: 700; }
-.mini span:nth-child(2) { overflow: hidden; color: var(--mute); text-overflow: ellipsis; white-space: nowrap; }
+ul.mini a { color: inherit; font-weight: 700; }
+ul.mini span:nth-child(2) { overflow: hidden; color: var(--mute); text-overflow: ellipsis; white-space: nowrap; }

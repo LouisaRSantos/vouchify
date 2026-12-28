@@ -692,6 +692,78 @@ a.mi { color: inherit; text-decoration: none; }
 
 .mi .ic { margin: 0 0.4rem; }
 
+/* ---------- More on a phone: the other pages as tiles, by group ---------- */
+/* small tablets (601 to 820 px): centred above the bar; under that every dialog is a bottom sheet */
+@media (min-width: 601px) { dialog.menu:has(> .mo) { margin: auto auto 6.5rem; } }
+
+.mo header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.8rem 1rem 0.1rem;
+}
+
+.mo header h2 { margin: 0; font: 900 1.35rem/1.1 var(--disp); font-stretch: 140%; }
+
+.mo header button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-right: -0.5rem;
+    border-radius: 50%;
+}
+
+.mo-b {
+    min-height: 0;
+    padding: 0 1rem 1.2rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.mo-b section + section { margin-top: 1.1rem; }
+
+.mo-b h3 {
+    margin: 0 0 0.5rem;
+    color: var(--mute);
+    font: 700 0.875rem/1.35 'Plus Jakarta Sans', sans-serif;
+}
+
+/* three to a row; the last row always fills: one left over takes it all, two take half each */
+.mo-g {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.mo-g a {
+    display: flex;
+    flex-direction: column;
+    grid-column: span 2;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 5rem;
+    padding: 0.5rem 0.25rem;
+    border-radius: 1rem;
+    background: light-dark(#fbf2e5, #3a2c21);
+    color: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.mo-g a:last-of-type:nth-of-type(3n + 1) { grid-column: span 6; }
+.mo-g a:last-of-type:nth-of-type(3n + 2),
+.mo-g a:nth-last-of-type(2):nth-of-type(3n + 1) { grid-column: span 3; }
+
+.mo-g .ic { width: 1.55rem; height: 1.55rem; }
+.mo-g a:active { filter: brightness(0.95); }
+.mo-g a[aria-current] { background: #ff9a00; color: #2b1a0d; }
+
 /* phones: the menu becomes a bottom sheet */
 @media (max-width: 600px) {
     dialog,

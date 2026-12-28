@@ -686,3 +686,8 @@ sign-in is decided. Slice 36 (install on the phone) stands alone and can go anyw
     route, no query. 917 PHP and 15 JS tests pass, assets built; checked in headless Chromium (iPhone and Android sizes, dark, reduced motion, 6x slower
     processor). Not seen on a real phone yet. **On deploy:** upload `public` (icons, `splash`, `manifest.webmanifest`, `build`) and the views together;
     an iPhone that has the app removes it and adds it again.
+- [x] More menu as grouped tiles (done 2026-12-28, user's request between slices, demo and plan approved; **Next** unchanged): on a phone, More shows
+  its pages as tiles under Work, Reference data and System, with the current page and the More tab marked (`docs/design.md`, Layout and navigation).
+  Between 601 and 820 px it opens centred above the bar (it opened in the top left corner before). Also fixed: with the sidebar collapsed, the Items
+  page greyed labels in the shell, because its claims list shared the class `mini` (`ul.mini` now). No route, no query. 919 PHP and 15 JS tests pass, assets
+  built; checked in headless Chromium (303, 390 and 720 px, dark). Not seen on a real phone yet.

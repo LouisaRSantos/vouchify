@@ -112,7 +112,7 @@
                         </a>
                     </template>
                     <template x-if="!t.url">
-                        <button class="t new" :style="'--k:' + i" type="button" @click="tab(t, $el)">
+                        <button class="t new" :style="'--k:' + i" type="button" @click="tab(t, $el)" :aria-current="t.key === 'more' && inMore ? 'true' : null">
                             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[t.icon]"/></svg>
                             <span x-text="t.label"></span>
                         </button>
@@ -364,13 +364,26 @@
 
     {{-- "More" on a phone: the pages that did not fit in the bar --}}
     <dialog class="menu" x-ref="more" @click="$event.target === $el && $el.close()" aria-label="More pages">
-        <div class="np"><div class="pl2">
-            <template x-for="p in pages.slice(3)" :key="p.key">
-                <a class="mi" :href="p.url">
-                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[p.icon]"/></svg><span x-text="p.label"></span>
-                </a>
-            </template>
-        </div></div>
+        <div class="np mo">
+            <header>
+                <h2>More</h2>
+                <button type="button" aria-label="Close" @click="$refs.more.close()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </header>
+            <div class="mo-b">
+                <template x-for="g in moreGroups" :key="g.name">
+                    <section>
+                        <h3 x-text="g.name"></h3>
+                        <div class="mo-g">
+                            <template x-for="p in g.items" :key="p.key">
+                                <a :href="p.url" :aria-current="p.key === key ? 'page' : null">
+                                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[p.icon]"/></svg><span x-text="p.label"></span>
+                                </a>
+                            </template>
+                        </div>
+                    </section>
+                </template>
+            </div>
+        </div>
     </dialog>
 </div>
 <div id="flood" aria-hidden="true"></div>

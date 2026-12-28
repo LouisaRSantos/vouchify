@@ -86,6 +86,10 @@ Self-hosted, Latin only, preloaded. No Google Fonts request. Base size `clamp(16
   - Customer tabs: Home, Orders, Requests, Vouchers. Staff tabs: Requests, Vouchers, Alerts, Me.
     A role with more than 3 pages gets its first 3 plus More, so the bar never has more than 4 tabs beside the egg
     (with the egg and up to 4 tabs, longer page names such as "Return reasons" still fit on one line).
+  - **More** opens a bottom sheet (user's OK on the demo, 2026-12-28; it replaces the prototype's plain list): title "More" and a close button, then
+    the other pages as icon tiles under the sidebar's group names (Work, Reference data, System). Three tiles to a row and the last row fills the width.
+    The current page's tile is orange, and the More tab is marked while one of its pages is open. Planned, not built: a search box on top once
+    More holds over 12 pages.
   - Tabs are flat. The current tab is bold, with an orange tick above it and an orange icon.
     Count badges sit on Requests. The bell is in the top bar beside the avatar, not a tab (the bar is full at 4 tabs and the egg).
   - **Egg dock:** the bar is cut with a round notch in the middle and the tabs split around it. An orange egg

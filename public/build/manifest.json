@@ -108,7 +108,7 @@
     ]
   },
   "resources/css/items.css": {
-    "file": "assets/items-BslP5MfR.css",
+    "file": "assets/items-E1VmHfXQ.css",
     "src": "resources/css/items.css",
     "isEntry": true,
     "name": "items",
@@ -126,7 +126,7 @@
     ]
   },
   "resources/css/login.css": {
-    "file": "assets/login-DKChTjQg.css",
+    "file": "assets/login-puCIKoRo.css",
     "src": "resources/css/login.css",
     "isEntry": true,
     "name": "login",
@@ -216,7 +216,7 @@
     ]
   },
   "resources/css/shell.css": {
-    "file": "assets/shell-duxT-ukY.css",
+    "file": "assets/shell-CAKVozlE.css",
     "src": "resources/css/shell.css",
     "isEntry": true,
     "name": "shell",
@@ -480,7 +480,7 @@
     ]
   },
   "resources/js/shell.js": {
-    "file": "assets/shell-BG6NYo9J.js",
+    "file": "assets/shell-xY1Peze8.js",
     "name": "shell",
     "src": "resources/js/shell.js",
     "isEntry": true,

@@ -150,6 +150,21 @@ Alpine.data('shell', () => ({
             : [...p, { key: 'me', label: 'Me', icon: 'me' }];
     },
 
+    // the pages behind More, under the sidebar's group names
+    get moreGroups() {
+        const groups = [];
+        for (const p of this.pages.slice(3)) {
+            const g = groups.find((x) => x.name === p.group);
+            if (g) g.items.push(p);
+            else groups.push({ name: p.group, items: [p] });
+        }
+        return groups;
+    },
+
+    get inMore() {
+        return this.pages.slice(3).some((p) => p.key === this.key);
+    },
+
     count(t) {
         return this.me?.counts?.[t.key] || 0;
     },
