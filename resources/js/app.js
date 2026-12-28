@@ -295,6 +295,7 @@ async function enter(url) {
         }
         document.getElementById('flood').className = 'in';
         await wait(600);
+        egg?.stop(); // covered now: it must not draw while Home loads
         sessionStorage.setItem('vf-enter', '1');
     }
     location.assign(url);

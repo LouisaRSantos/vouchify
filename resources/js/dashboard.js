@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { comeBack } from './back.js';
+import { arrived } from './flood.js';
 import { read } from './http.js';
 import { startPulse } from './pulse.js';
 
@@ -65,13 +66,14 @@ Alpine.directive('roll', (el, { expression }, { effect, evaluateLater }) => {
             el.dataset.v = v;
             cancelAnimationFrame(el.raf);
             if (still.matches || from === v) return void (el.textContent = f(v));
-            const t0 = performance.now();
+            let t0;
             const step = (t) => {
-                const k = Math.min(1, (t - t0) / 650);
+                const k = Math.min(1, (t - (t0 ??= t)) / 650);
                 el.textContent = f(from + (v - from) * (1 - (1 - k) ** 3));
                 if (k < 1 && el.isConnected) el.raf = requestAnimationFrame(step);
             };
-            el.raf = requestAnimationFrame(step);
+            // after sign-in the roll waits until the orange has gone; a newer value meanwhile takes its place
+            arrived.then(() => el.dataset.v === String(v) && (el.raf = requestAnimationFrame(step)));
         }),
     );
 });

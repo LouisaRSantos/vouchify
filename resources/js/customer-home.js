@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import { arrived } from './flood.js';
 import { read } from './http.js';
 import './reveal.js';
 import { day, peso } from './rows.js';
@@ -33,6 +34,7 @@ Alpine.data('customerHome', () => ({
         }
         addEventListener('crack', this.crack);
         // the 3D egg for the reveal, when the browser is idle: nothing to crack, nothing to load
+        await arrived;
         if (this.ready) (window.requestIdleCallback ?? ((f) => setTimeout(f, 800)))(() => this.$store.reveal.warm(), { timeout: 2500 });
     },
 

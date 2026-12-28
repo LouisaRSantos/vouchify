@@ -6,6 +6,7 @@ import { install } from './install.js';
 import { call, dropRequests, painted, say } from './http.js';
 import { inApp, page as getPage, preload } from './pages.js';
 import { arrive, enter } from './back.js';
+import { arrived } from './flood.js';
 import './scrollbar.js';
 
 /*
@@ -222,7 +223,7 @@ Alpine.data('shell', () => ({
             // first sign-in: the Guide starts by itself, on Home only (not under someone opening a link, nor the egg's /home#crack)
             if (this.me.tour?.steps.length && !this.me.tour.seen && this.key === 'home' && !location.hash) {
                 Alpine.store('install').hold = true;
-                this.guide();
+                arrived.then(() => this.guide());
             }
         } catch {
             this.me = { name: 'Account', email: '', role: '', pages: [] };
@@ -273,9 +274,9 @@ Alpine.data('shell', () => ({
     preloadBar() {
         if (!matchMedia('(max-width: 820px)').matches || navigator.connection?.saveData) return;
         const urls = [...this.tabs.map((t) => t.url), this.me.file].filter(Boolean);
-        (window.requestIdleCallback ?? ((f) => setTimeout(f, 800)))(async () => {
+        arrived.then(() => (window.requestIdleCallback ?? ((f) => setTimeout(f, 800)))(async () => {
             for (const url of urls) await preload(url);
-        }, { timeout: 2500 });
+        }, { timeout: 2500 }));
     },
 
     /** The nav entry an address belongs to, known before its page is here: a request belongs to Requests. */

@@ -19,7 +19,7 @@
         Desktop: the egg in the spotlight, the activity behind chips in a glass pop-up. Phone: the hero card, then the activity sections.
     --}}
     <div class="cw" x-data="customerHome">
-        <div class="band hero" aria-live="polite">
+        <div class="band hero wait" :class="{ wait: !data && !err }" aria-live="polite">
             <div class="txt">
                 <span class="eyebrow" x-show="data" x-cloak>Your egg wallet</span>
                 <h1 x-text="heading">&nbsp;</h1>

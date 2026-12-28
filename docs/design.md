@@ -442,7 +442,9 @@ floating ticket (rounded, notched), not a sheet on the bottom edge.
 The card holds three panels side by side: Sign in, Forgot password and Set up your account (user's request, 2026-12-22). Their links slide the card without a
 reload (the egg keeps turning): the new panel comes in from the right, Sign in comes back from the left, and the card's height eases to the new panel. The address
 follows (`/login`, `/forgot`, `/welcome`), so Back and a direct link work, and each opens the card on its panel. The stub foot belongs to Sign in only. Reduced
-motion: no slide. After sign-in an orange circle floods the screen, then the app appears.
+motion: no slide. After sign-in an orange circle floods the screen, then slides up off the app from its first paint (`base.css`; do not make it wait for the
+page's scripts: that made sign-in up to 0.9 s longer on a slow phone, `flood.js`). Both move by `transform` only, the egg is freed once covered, and heavy or animated work on the first screen
+waits for `arrived`. Reduced motion: no orange.
 
 The set-password page (`/invite/{token}`) keeps its own layout: a bottom sheet on a phone, with "Trouble? Ask your admin." inside the card.
 

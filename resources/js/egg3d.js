@@ -240,6 +240,8 @@ export async function startLoginEgg(cv, host, stub, still, shape) {
             cancelAnimationFrame(raf);
             resize.disconnect();
             document.removeEventListener('pointermove', onMove);
+            ren.dispose();
+            ren.forceContextLoss(); // gives the graphics memory back at once
         },
     };
 }
