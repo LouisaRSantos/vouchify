@@ -427,7 +427,8 @@ Tap the ready egg on Home (Vouchers has no egg button; the bell's "crack" action
 - The shell of the egg is the login egg's: both take it from `shell3d.js` (see Heavy visuals).
 
 ## Login
-Full orange screen that fits the visible screen (`100dvh`); it scrolls only when the content cannot fit (keyboard open, very small phone, enlarged text), and no
+Full orange screen pinned to the four edges of the visible screen (`inset: 0`, never a height in `vh` or `dvh`: the installed
+app on Android gave `100dvh` as the whole screen and cut the card off, 2026-12-28); it scrolls only when the content cannot fit (keyboard open, very small phone, enlarged text), and no
 field or button is ever cut off. The 3D egg on the left, draggable, tilting with the cursor. It starts whole, bursts open once, then stays open and turning. A click
 closes it into a whole egg; another click opens it again. (The prototype loops whole and open every 9 s; changed with the user's OK, 2026-12-21.) A white
 voucher-stub card on the right, centred and only as tall as its content. The card is kept short by padding and gaps, never by smaller text; inputs are at least

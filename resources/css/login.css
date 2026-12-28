@@ -5,10 +5,9 @@
     --shell2: #f1d3a6;
     --glint: #fff;
     position: fixed;
-    inset: 0 0 auto;
-    /* the visible screen, without the phone's address bar; it scrolls only when the content can't fit (keyboard, big text) */
-    height: 100vh;
-    height: 100dvh;
+    /* pinned to all four edges, never a height in vh or dvh: the installed app on Android gave 100dvh as the whole screen and cut
+       the card off (2026-12-28). It scrolls only when the content can't fit. */
+    inset: 0;
     background: #ff9a00;
     color: #2b1a0d;
     overflow: hidden auto;
