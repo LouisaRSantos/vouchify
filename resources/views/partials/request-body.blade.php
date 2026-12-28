@@ -66,7 +66,7 @@
                             <b>Covered</b>
                             <p>One delivery gets one voucher. This request is covered by <a href="#" @click.prevent="go(r.covered_by.id)" x-text="r?.covered_by?.ticket"></a>.</p>
                         </div>
-                        <div class="say2" x-show="r?.other" x-cloak>
+                        <div class="say2" x-show="r?.other && !r.covered_by" x-cloak>
                             <b x-text="r?.other?.source === 'ra' ? 'The RA app also filed this DR' : 'The customer also filed this DR'"></b>
                             <p><a href="#" @click.prevent="go(r.other.id)" x-text="r?.other?.ticket"></a>, <span x-text="r?.other ? r.other.pcs + (r.other.pcs === 1 ? ' pc' : ' pcs') + ', ' + r.other.status : ''"></span>. One delivery gets one voucher. <span x-show="r?.other?.other_customer">The two are under different customer emails: check which one is right.</span></p>
                         </div>
@@ -107,7 +107,7 @@
                                                 </template>
                                             </tbody>
                                         </table>
-                                        <p class="mute" x-show="bos.rows?.length > 1">The customer code is not mapped to a customer yet, so it cannot be compared.</p>
+                                        <p class="mute" x-show="bos.unmapped">The customer code is not mapped to a customer yet, so it cannot be compared.</p>
                                         <template x-if="bos.lines.length">
                                             <div>
                                                 <table class="cmp lines">

@@ -162,7 +162,7 @@ class VoucherController extends Controller
             ->leftJoin('users as u', 'u.id', '=', 'r.approved_by')
             ->leftJoin('users as k', 'k.id', '=', 'v.looked_by'))
             ->get(['v.id', 'v.code', 'v.amount', 'v.status', 'v.issued_at', 'v.used_at', 'v.used_order_name', 'r.id as request_id', 'r.ticket_no', 'r.stage',
-                'r.approved_at', 'c.name as customer', 'c.email', 'u.name as approver', 'v.looked_at', 'k.name as looker']);
+                'r.approved_at', 'r.auto_validated', 'r.source', 'c.name as customer', 'c.email', 'u.name as approver', 'v.looked_at', 'k.name as looker']);
 
         return response()->json([
             'vouchers' => $rows->map(fn ($v) => [
@@ -177,7 +177,8 @@ class VoucherController extends Controller
                 'email' => $v->email,
                 'request' => $v->request_id,
                 'ticket' => $v->ticket_no,
-                'approver' => $v->approver,
+                // nobody's name on a match: the system approved it (never a sheet row, whose approver may not be known)
+                'approver' => $v->approver ?? ($v->auto_validated && $v->approved_at && $v->source !== 'import' ? 'The system' : null),
                 'flag' => $v->status === 'active' && $v->looked_at === null && bccomp($this->money($v->amount), $from, 2) >= 0,
                 'looked' => $v->looked_at ? ['by' => $v->looker, 'at' => Carbon::parse($v->looked_at)->toIso8601String()] : null,
                 'approved_at' => $v->approved_at ? Carbon::parse($v->approved_at)->toIso8601String() : null,

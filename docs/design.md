@@ -256,7 +256,7 @@ Issued, Amount; Status is not sortable). A row is the code in monospace, the cus
 with the date, the issued date, a Ready (green) or Used chip and the amount; 10 a page, Ready first and newest first at the start. "Showing 1–10 of 34"
 and a pager. Under 1100 px the Customer and Order columns go (the code cell then names the customer); on a phone a row is two lines (code and amount, then
 customer and chip) and the cards shrink. A row opens a drawer (a bottom sheet on a phone): the coral ticket (customer, amount, code, and a stub saying
-"Ready to use" or "Used" with the date; a used ticket is greyed with the amount struck through), then Customer, Issued, Approved by, Request (a link),
+"Ready to use" or "Used" with the date; a used ticket is greyed with the amount struck through), then Customer, Issued, Approved by ("The system" for an auto-approval, "Not recorded" for a sheet voucher with no name), Request (a link),
 Used on. **Copy code** (orange; "Copied" for 2 s) and **Resend email** (outline, only when the server says so; after a click the toast says "Queued. The
 email goes out within a minute." and the button goes). Slice 26b adds, beside the search box, a **Customer** and an **Issued** picker button (each shows what is
 picked, and turns orange with a tinted fill while on) and a List / By customer switch. A picker opens as a drawer (a bottom sheet on a phone). The Customer picker has a search box
@@ -305,7 +305,7 @@ entries can’t be edited or removed, not even by admins." No Edit or Delete any
 
 ## API logs
 `/api-logs` (slice 24b, the prototype-v2 `apiPage`, `apiRows`, `apiView`; `api.view`, Admin only by default), `api-logs.blade.php` + `api-logs.js` + `api-logs.css`, a shell with no data:
-`GET /api/api-logs` fills it. Title "API logs", four totals (Calls and Failed in the last 24 h, Failed red with "see Errors" or "all good"; Average time; BOS order API "Off, not set up yet";
+`GET /api/api-logs` fills it. Title "API logs", four totals (Calls and Failed in the last 24 h, Failed red with "see Errors" or "all good"; Average time; BOS order API "On, last test is in Settings" when its address and key are set, else "Off, not set up yet";
 2 by 2 on a phone; they follow no filter), then a card with a search box ("Search call, code or request"), a Period list (Last 24 hours, **Last 7 days** (the opening choice), Last 30 days, All time; **added to the
 prototype, the user's OK 2026-12-22**, because nothing is ever deleted) and chips All / Shopify / ERP / Email / Errors with counts (they follow the search and the period). A row is
 Time ("Today" or "Yesterday" or the date, and the time, in Manila), System (an icon: bag, box, envelope), Call (its name and the endpoint in small mono type), a Result chip (green `OK 200`, red `Error 429`; the ERP

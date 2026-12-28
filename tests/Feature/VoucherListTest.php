@@ -114,6 +114,16 @@ class VoucherListTest extends TestCase
         $this->assertNotNull($r['vouchers'][0]['issued']);
     }
 
+    public function test_a_voucher_the_system_approved_says_so_and_an_old_one_without_a_name_does_not(): void
+    {
+        foreach ([['auto_validated' => true], ['auto_validated' => true, 'source' => 'import'], []] as $i => $with) {
+            $v = $this->voucher(issued: "2026-12-1{$i} 09:00:00");
+            VoucherRequest::whereKey($v->request_id)->update($with + ['approved_by' => null]);
+        }
+
+        $this->assertSame([null, null, 'The system'], array_column($this->list()->json('vouchers'), 'approver')); // newest first
+    }
+
     public function test_needs_a_look_counts_ready_vouchers_from_the_flag_amount_and_filters_the_list(): void
     {
         $big = $this->voucher('active', '285950.00', 'Ana Cruz', code: 'SDQ285950');

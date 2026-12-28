@@ -466,6 +466,7 @@ Alpine.data('request', (opt = {}) => ({
         return {
             ...base,
             rows,
+            unmapped: c.code_status === 'unmapped', // the other cases are said beside the code (CODE_NOTE)
             cls: ok && !dateOff && !notTheirs ? '' : 'bad',
             title: notTheirs ? 'Pieces match, but it is another customer’s delivery' : dateOff ? 'Pieces match, but the delivery date is different' : ok ? 'Matches BOS' : c.status === 'price_check' ? 'Matches BOS, but the price needs a look' : 'Doesn’t match BOS',
             text: notTheirs

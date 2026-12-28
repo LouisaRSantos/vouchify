@@ -33,6 +33,7 @@ Alpine.data('apiLogs', () => ({
     total: 0,
     counts: null,
     totals: null,
+    bosApi: null, // is the BOS order API set up
     cur: null, // the call open in the drawer
     detail: null, // its Sent and Received, once read
     detailErr: '',
@@ -64,7 +65,7 @@ Alpine.data('apiLogs', () => ({
                 this.rows ??= [];
                 return;
             }
-            ({ rows: this.rows, more: this.more, total: this.total, counts: this.counts, totals: this.totals } = r.data);
+            ({ rows: this.rows, more: this.more, total: this.total, counts: this.counts, totals: this.totals, bos_api: this.bosApi } = r.data);
             this.draw(this.rows.length, anew);
             anew = false;
         }

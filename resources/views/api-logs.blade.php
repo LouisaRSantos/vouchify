@@ -26,7 +26,7 @@
                 <div><small>Calls, last 24 h</small><b x-text="totals ? num(totals.calls) : ''">&nbsp;</b><span>all systems</span></div>
                 <div><small>Failed, last 24 h</small><b :class="totals?.failed ? 'bad' : ''" x-text="totals ? num(totals.failed) : ''">&nbsp;</b><span x-text="totals ? (totals.failed ? 'see Errors' : 'all good') : ''">&nbsp;</span></div>
                 <div><small>Average time</small><b x-text="totals ? num(totals.avg_ms) + ' ms' : ''">&nbsp;</b><span>per call</span></div>
-                <div><small>BOS order API</small><b class="mute">Off</b><span>not set up yet</span></div>
+                <div><small>BOS order API</small><b :class="bosApi ? '' : 'mute'" x-text="bosApi === null ? '' : bosApi ? 'On' : 'Off'">&nbsp;</b><span x-text="bosApi === null ? '' : bosApi ? 'last test is in Settings' : 'not set up yet'">&nbsp;</span></div>
             </div>
 
             <div class="card">

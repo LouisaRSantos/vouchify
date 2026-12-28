@@ -248,4 +248,13 @@ class ApiLogListTest extends TestCase
         $r = $this->acting($this->admin())->getJson('/api/roles')->assertOk();
         $this->assertContains('api', collect($r->json('groups'))->flatMap(fn ($g) => $g['pages'])->pluck('key')->all());
     }
+
+    public function test_the_bos_order_api_card_follows_the_server_settings_and_never_sends_them(): void
+    {
+        $me = $this->acting($this->admin());
+        $me->getJson('/api/api-logs')->assertOk()->assertJsonPath('bos_api', false);
+
+        config(['services.azure_ra' => ['url' => 'https://bos.example.com', 'key' => 'sample-key']]);
+        $this->assertStringNotContainsString('sample-key', $me->getJson('/api/api-logs')->assertOk()->assertJsonPath('bos_api', true)->getContent());
+    }
 }

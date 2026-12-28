@@ -95,6 +95,7 @@ class ApiLogController extends Controller
             'total' => $counts[$system ?? 'all'],
             'counts' => $counts,
             'totals' => ['calls' => $dayN, 'failed' => (int) $stats->sum('day_bad'), 'avg_ms' => $dayN ? (int) round($stats->sum('day_ms') / $dayN) : 0],
+            'bos_api' => (bool) (config('services.azure_ra.url') && config('services.azure_ra.key')), // set up or not; its last test is on Settings
             'step' => self::STEP,
         ]);
     }
