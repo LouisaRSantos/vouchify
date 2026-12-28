@@ -158,7 +158,7 @@ prototype, until the slice that needs them:
   yet" under it; a filed one is faded with "Already filed" and cannot be picked; the last block is "Another DR / Type it below", which shows the DR
   field, with "Not on your order yet? Your account specialist will check it." under it (QA-07). A pick is yolk like a picked issue type. No list: the DR field as before.
 - **Requests** (the prototype's admin list): title and subtitle, search, stage chips with counts (All, To verify,
-  Logistics, Returned, Ready, Used; a select instead with the top-bar layout; **No voucher** beside All only while an approved request has none, QA-18), sortable headers (Request, Issue, Filed,
+  Logistics, Returned, Ready, Used, Auto validated (it overlaps the others, and is not in the Home's chip row); a select instead with the top-bar layout; **No voucher** beside All only while an approved request has none, QA-18), sortable headers (Request, Issue, Filed,
   Amount, Status), an avatar per row, "Auto validated" under what was claimed, "Today / 1 day ago" for the age, "Not set"
   for an amount, 10 rows a page with "Showing 1–10 of 18" and a pager. Phone: the chip row scrolls sideways and a row
   is avatar, name, status and age on one grid. A row (or the customer name) opens the request screen.
